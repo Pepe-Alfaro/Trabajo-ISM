@@ -7,6 +7,8 @@ from app.core.config import settings
 from app.core.deps import DbSession
 from app.core.errors import AppError, register_error_handlers
 from app.routers import auth
+from app.routers.social import social_router
+from app.routers.workouts import workouts_router
 
 app = FastAPI(title="ISM API")
 
@@ -29,6 +31,9 @@ def health(db: DbSession) -> dict[str, str]:
         raise AppError(503, "DB_UNAVAILABLE", "Base de datos no disponible") from exc
     return {"status": "ok"}
 
+
+api.include_router(workouts_router)
+api.include_router(social_router)
 
 api.include_router(auth.router)
 app.include_router(api)
