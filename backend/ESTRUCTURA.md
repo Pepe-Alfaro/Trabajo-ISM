@@ -8,83 +8,90 @@ Guía rápida de dónde va cada cosa para que el código no acabe siendo un desa
 backend/
 ├── pyproject.toml      # Dependencias y config del proyecto (gestionado con uv)
 ├── uv.lock             # Versiones exactas (NO editar a mano, sí subir a git)
-├── alembic/            # Migraciones de la BBDD (solo las crea Jorge)
-├── tests/              # Tests con pytest, conftest.py con las fixtures comunes
-└── app/
-    ├── main.py         # Crea la app, CORS, errores y un include_router por módulo
-    ├── core/           # Config, BBDD, seguridad, dependencias y errores comunes
-    ├── db/             # Modelos (uno por tabla), base.py y seed
-    ├── auth/           # Módulo de Jorge: cuenta y perfil
-    ├── social/         # Módulo de Carlos
-    └── <módulo>/       # Cada módulo nuevo con la misma forma
+├── .python-version
+├── ESTRUCTURA.md       # Este archivo
+└── app/                # Todo el código vive aquí
+    ├── __init__.py
+    ├── main.py         # Punto de entrada: crea la app y registra los routers
+    ├── db/             # Conexión y sesión con la base de datos
+    ├── models/         # Modelos de datos (tablas y esquemas)
+    ├── routers/        # Endpoints, un archivo por recurso
+    └── utils/          # Funciones auxiliares reutilizables
 ```
-
-## Módulos
-
-Cada parte de la app es una carpeta dentro de `app/` con:
-
-- `router.py` → los endpoints, con su `router = APIRouter(prefix="/users", tags=["users"])`.
-- `schemas.py` → esquemas Pydantic de entrada y salida (`UserCreate`, `UserRead`...).
-- `service.py` → la lógica y las consultas. Lo que otro módulo necesite de este se pide aquí, nunca a su `router.py`.
-
-El router se registra en `main.py`:
-
-```python
-from app.auth import router as auth
-api.include_router(auth.router)
-```
-
-Los endpoints deben ser **finos**: reciben la petición, llaman al `service` y devuelven la respuesta.
-
-## Lo común (`app/core/`)
-
-```python
-from app.core.deps import CurrentUser, DbSession
-from app.core.errors import AppError
-
-@router.get("/me")
-def read_me(user: CurrentUser, db: DbSession): ...
-
-raise AppError(409, "EMAIL_TAKEN", "Ese correo ya está registrado", field="email")
-```
-
-- `DbSession` es una sesión por petición: hace commit al terminar el endpoint y rollback si salta cualquier excepción, incluido un `AppError`. Si algo tiene que guardarse aunque luego devuelvas un error, haz `db.commit()` antes de lanzarlo.
-- `CurrentUser` exige un `Authorization: Bearer <token>` válido; si no, 401 `INVALID_TOKEN`.
-
-## Base de datos
-
-- Los modelos están en `app/db/models/`, uno por tabla, y todos importados en `app/db/base.py`.
-- Cualquier cambio en un modelo va con una migración nueva de Alembic. Nunca se edita una migración que ya esté en `main`.
-
-## Tests
-
-En `tests/`, un fichero por módulo (`test_auth.py`, `test_social.py`...). Usan una BBDD aparte (`ism_test`) que se crea sola y se vacía entre tests.
-
-```python
-def test_algo(client, auth_client):
-    anonimo = client.get("/api/v1/health")
-    jorge = auth_client(username="jorge_m")
-    carlos = auth_client()
-    jorge.get("/api/v1/users/me")
-    jorge.user
-```
-
-`auth_client()` crea un usuario (contraseña `Sentadilla123`) y devuelve un cliente ya autenticado. Lleva `.user`, `.refresh_token` y `.session_id`.
 
 ## Imports
 
-**Siempre absolutos desde `app`**: `from app.core.deps import CurrentUser`. **Nunca** relativos (`from ..core import deps`).
+**Siempre absolutos desde `app`**:
 
-Todo se ejecuta **desde la carpeta `backend/`**.
+```python
+from app.utils.security import hash_password
+from app.models.user import User
+from app.db.session import get_session
+```
+
+**Nunca** relativos (`from ..utils import algo`) ni sin el prefijo (`from utils import algo`).
+
+Para que funcionen, todo se ejecuta **desde la carpeta `backend/`**:
+
+```bash
+cd backend
+uv run python -m app.main
+# con FastAPI:
+uv run uvicorn app.main:app --reload
+```
+
+## Qué va en cada carpeta
+
+### `app/db/`
+Solo lo relacionado con la **conexión** a la base de datos.
+- `session.py` → engine, sesión y la dependencia `get_session()`.
+- `init_db.py` → creación de tablas / datos iniciales (si hace falta).
+
+No hay lógica de negocio ni endpoints aquí.
+
+### `app/models/`
+Definición de los **datos**. Un archivo por entidad (`user.py`, `product.py`...).
+- Modelos de tabla (ORM).
+- Esquemas de entrada/salida (Pydantic): `UserCreate`, `UserRead`, etc. Pueden ir en el mismo archivo que su entidad.
+
+Los modelos **no** importan de `routers`.
+
+### `app/routers/`
+Los **endpoints**. Un archivo por recurso, cada uno con su propio `router`:
+
+```python
+# app/routers/users.py
+from fastapi import APIRouter
+
+router = APIRouter(prefix="/users", tags=["users"])
+
+@router.get("/")
+def list_users(): ...
+```
+
+Y se registran en `main.py`:
+
+```python
+from app.routers import users
+app.include_router(users.router)
+```
+
+Los endpoints deben ser **finos**: reciben la petición, llaman a lo que haga falta y devuelven la respuesta. Si una función crece mucho o se repite, sácala a `utils/`.
+
+### `app/utils/`
+Funciones **genéricas y reutilizables** que no encajan en otro sitio: hashing de contraseñas, formateo de fechas, validaciones, etc. Agrúpalas por tema (`security.py`, `dates.py`...), **no** un `utils.py` gigante con todo.
 
 ## Reglas de dependencias
 
+Para evitar imports circulares, el flujo va en una sola dirección:
+
 ```
-main  →  módulos  →  core / db
+main  →  routers  →  models / db / utils
 ```
 
-- Un módulo puede usar el `service.py` de otro, nunca su `router.py`.
-- `core` y `db` nunca importan de los módulos ni de `main`.
+- `routers` puede importar de `models`, `db` y `utils`.
+- `models`, `db` y `utils` **nunca** importan de `routers` ni de `main`.
+- `utils` no debería depender de nada del proyecto salvo, como mucho, `models`.
 
 ## Normas generales
 
