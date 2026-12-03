@@ -114,7 +114,7 @@ def test_invalid_token(probe, headers):
     assert response.json()["error"]["code"] == "INVALID_TOKEN"
 
 
-def test_session_commits_before_response(probe):
+def test_session_commits(probe):
     assert probe.post("/exercise").status_code == 200
     assert exercise_count() == 1
 
