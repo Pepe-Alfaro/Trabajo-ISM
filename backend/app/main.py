@@ -6,7 +6,7 @@ from sqlalchemy.exc import OperationalError
 from app.core.config import settings
 from app.core.deps import DbSession
 from app.core.errors import AppError, register_error_handlers
-from app.routers import auth
+from app.routers import auth, exercises, history, progress, routines
 
 app = FastAPI(title="ISM API")
 
@@ -31,4 +31,8 @@ def health(db: DbSession) -> dict[str, str]:
 
 
 api.include_router(auth.router)
+api.include_router(exercises.router)
+api.include_router(routines.router)
+api.include_router(history.router)
+api.include_router(progress.router)
 app.include_router(api)
