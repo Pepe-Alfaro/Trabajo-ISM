@@ -37,6 +37,22 @@ uv run uvicorn app.main:app --reload
 
 De momento solo existe `/health`; todavía no hay frontend.
 
+Para levantar la API en Docker en vez de con `uvicorn` (aplica las migraciones al arrancar):
+
+```bash
+docker compose --profile api up -d --build --wait
+```
+
+## Tests
+
+Con la base de datos en marcha:
+
+```bash
+uv run pytest
+```
+
+Usan una base de datos aparte, `ism_test`, que se crea de cero en cada ejecución. La fixture `auth_client()` de `tests/conftest.py` crea un usuario y devuelve un cliente ya autenticado.
+
 ## Catálogo de ejercicios
 
 Va en `app/db/seed_data/exercises.json` (`description`, `equipment` e `is_bodyweight` son opcionales):
