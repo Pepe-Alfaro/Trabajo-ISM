@@ -1,13 +1,10 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.db import get_db
+from app.core.deps import DbSession
 from app.core.errors import AppError, register_error_handlers
 
 app = FastAPI(title="ISM API")
@@ -24,7 +21,7 @@ api = APIRouter(prefix="/api/v1")
 
 
 @api.get("/health", tags=["health"])
-def health(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
+def health(db: DbSession) -> dict[str, str]:
     try:
         db.execute(text("SELECT 1"))
     except OperationalError as exc:
