@@ -51,7 +51,7 @@ Con la base de datos en marcha:
 uv run pytest
 ```
 
-Usan una base de datos aparte, `ism_test`, que se crea de cero en cada ejecución. Cómo se escriben: ver `ESTRUCTURA.md`.
+Usan una base de datos aparte, `ism_test`, que se crea de cero en cada ejecución. La fixture `auth_client()` de `tests/conftest.py` crea un usuario y devuelve un cliente ya autenticado.
 
 ## Catálogo de ejercicios
 

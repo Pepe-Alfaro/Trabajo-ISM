@@ -2,7 +2,7 @@ from typing import Annotated
 
 import jwt
 from fastapi import Depends
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -12,7 +12,7 @@ from app.db.models.user import User
 
 DbSession = Annotated[Session, Depends(get_db, scope="function")]
 
-bearer = HTTPBearer(auto_error=False)
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
 
 def invalid_token() -> AppError:
@@ -20,12 +20,12 @@ def invalid_token() -> AppError:
 
 
 def get_token_payload(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    token: Annotated[str | None, Depends(oauth2_scheme)],
 ) -> AccessTokenPayload:
-    if credentials is None:
+    if token is None:
         raise invalid_token()
     try:
-        return decode_access_token(credentials.credentials)
+        return decode_access_token(token)
     except jwt.InvalidTokenError as exc:
         raise invalid_token() from exc
 
