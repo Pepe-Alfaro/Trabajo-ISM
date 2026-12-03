@@ -7,7 +7,7 @@ Desde `backend/`, con Docker en marcha:
 ```bash
 cp .env.example .env               # solo la primera vez
 docker compose up -d --wait        # PostgreSQL 16 en localhost:5432
-uv run python -m app.db.init_db    # crea las tablas
+uv run alembic upgrade head        # crea o actualiza las tablas
 uv run python -m app.db.seed       # grupos musculares y ejercicios
 ```
 
@@ -15,7 +15,27 @@ uv run python -m app.db.seed       # grupos musculares y ejercicios
 - Parar: `docker compose down`
 - Borrar todos los datos y empezar de cero: `docker compose down -v`
 
-De momento no hay migraciones: si cambia un modelo, hay que recrear la BBDD.
+Si ya tenías las tablas creadas con `init_db`, ejecuta una sola vez `uv run alembic stamp head` en lugar de `upgrade head`.
+
+Si cambia un modelo, se crea una migración nueva; nunca se edita una que ya esté en `main`:
+
+```bash
+uv run alembic revision --autogenerate -m "add something"
+```
+
+## Arrancar la app
+
+Hace falta [uv](https://docs.astral.sh/uv/), que instala Python 3.14 si no lo tienes. Desde `backend/`:
+
+```bash
+uv sync                     # instala las dependencias
+uv run uvicorn app.main:app --reload
+```
+
+- Comprobar que funciona: http://localhost:8000/api/v1/health (503 si la base de datos no está en marcha)
+- Documentación de la API: http://localhost:8000/docs
+
+De momento solo existe `/health`; todavía no hay frontend.
 
 ## Catálogo de ejercicios
 
