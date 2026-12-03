@@ -15,7 +15,7 @@ uv run python -m app.db.seed       # grupos musculares y ejercicios
 - Parar: `docker compose down`
 - Borrar todos los datos y empezar de cero: `docker compose down -v`
 
-Si ya tenías las tablas creadas con `init_db`, haz antes `docker compose down -v` (borra los datos locales).
+Si ya tenías las tablas creadas con `init_db`, ejecuta una sola vez `uv run alembic stamp head` en lugar de `upgrade head`.
 
 Si cambia un modelo, se crea una migración nueva; nunca se edita una que ya esté en `main`:
 
