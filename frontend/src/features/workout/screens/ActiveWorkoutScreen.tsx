@@ -31,17 +31,10 @@ import { RestTimerBar } from '../components/RestTimerBar';
 import { cancelRestNotification } from '../restNotifications';
 import { useCurrentMuscleGroupId, useWorkoutStore } from '../store';
 import type { FinishWorkoutResponse } from '../types';
-import { formatElapsedTime } from '../utils';
+import { computeElapsedSeconds, formatElapsedTime } from '../utils';
 import { WorkoutSummaryScreen } from './WorkoutSummaryScreen';
 
 type ActiveWorkoutNavProp = NativeStackNavigationProp<RootStackParamList, 'ActiveWorkout'>;
-
-function computeElapsedSeconds(startedAt: string | null): number {
-  if (!startedAt) return 0;
-  const startedMs = new Date(startedAt).getTime();
-  if (!Number.isFinite(startedMs)) return 0;
-  return Math.max(0, Math.floor((Date.now() - startedMs) / 1000));
-}
 
 export function ActiveWorkoutScreen(): React.JSX.Element {
   const navigation = useNavigation<ActiveWorkoutNavProp>();

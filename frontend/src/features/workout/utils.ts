@@ -7,6 +7,13 @@ export function createLocalId(prefix: string): string {
   return `${prefix}-${Date.now()}-${idCounter}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+export function computeElapsedSeconds(startedAt: string | null): number {
+  if (!startedAt) return 0;
+  const startedMs = new Date(startedAt).getTime();
+  if (!Number.isFinite(startedMs)) return 0;
+  return Math.max(0, Math.floor((Date.now() - startedMs) / 1000));
+}
+
 export function formatElapsedTime(totalSeconds: number): string {
   const safeSeconds = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(safeSeconds / 3600);
