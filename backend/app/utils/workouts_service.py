@@ -350,10 +350,8 @@ def discard_workout(db: Session, user_id: UUID, workout_id: UUID) -> None:
 def cleanup_stale_active_workouts(db: Session, max_age_hours: int = 12) -> int:
     """Delete active workouts older than `max_age_hours` (abandoned sessions)."""
     cutoff = datetime.now(UTC) - timedelta(hours=max_age_hours)
-    result = db.execute(
-        delete(Workout).where(
-            Workout.status == WorkoutStatus.active,
-            Workout.started_at < cutoff,
-        )
-    )
+    stale = (Workout.status == WorkoutStatus.active, Workout.started_at < cutoff)
+    for user_id in db.scalars(select(Workout.user_id).where(*stale)).all():
+        social_service.deactivate_visibility(db, user_id)
+    result = db.execute(delete(Workout).where(*stale))
     return int(result.rowcount or 0)
