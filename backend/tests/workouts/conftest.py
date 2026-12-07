@@ -26,7 +26,7 @@ def _make_access_token(user_id: uuid.UUID) -> str:
     header = b64(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
     payload = b64(
         json.dumps(
-            {"sub": str(user_id), "exp": int(time.time()) + 900},
+            {"sub": str(user_id), "sid": str(uuid.uuid4()), "exp": int(time.time()) + 900},
             separators=(",", ":"),
         ).encode()
     )
