@@ -18,6 +18,7 @@ from app.core.security import (
 )
 from app.db.base import RefreshToken, User
 from app.models.auth import RefreshRequest, RegisterRequest, TokenResponse, UserPublic
+from app.utils import social_service
 from app.utils.accounts import TAKEN, flush_user, is_taken
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -112,3 +113,4 @@ def logout(body: RefreshRequest, user: CurrentUser, db: DbSession) -> None:
         )
         .values(revoked_at=func.now())
     )
+    social_service.deactivate_visibility(db, user.id)
