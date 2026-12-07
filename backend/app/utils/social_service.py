@@ -98,15 +98,6 @@ def _get_usernames(db: Session, user_ids: list[UUID]) -> dict[UUID, str]:
     if not unique_ids:
         return {}
 
-    for module_path in ("app.utils.auth_service", "app.auth.service"):
-        try:
-            module = __import__(module_path, fromlist=["get_usernames"])
-            helper = getattr(module, "get_usernames", None)
-            if callable(helper):
-                return helper(db, unique_ids)
-        except ImportError:
-            continue
-
     rows = db.execute(select(User.id, User.username).where(User.id.in_(unique_ids))).all()
     return {uid: username for uid, username in rows}
 
