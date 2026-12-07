@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -78,20 +79,28 @@ def get_previous_sets(
     return result
 
 
-def start_workout(db: Session, user_id: UUID, data: WorkoutStartIn) -> WorkoutStartOut:
-    """Start a new active workout from a routine or from scratch (CU-10, RF-07)."""
-    active = db.scalar(
+def _get_active(db: Session, user_id: UUID) -> Workout | None:
+    return db.scalar(
         select(Workout).where(Workout.user_id == user_id, Workout.status == WorkoutStatus.active)
     )
+
+
+def _active_workout_exists(active: Workout | None) -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail={
+            "code": "ACTIVE_WORKOUT_EXISTS",
+            "message": "Ya existe un entrenamiento activo",
+            "active_workout_id": str(active.id) if active is not None else None,
+        },
+    )
+
+
+def start_workout(db: Session, user_id: UUID, data: WorkoutStartIn) -> WorkoutStartOut:
+    """Start a new active workout from a routine or from scratch (CU-10, RF-07)."""
+    active = _get_active(db, user_id)
     if active is not None:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "code": "ACTIVE_WORKOUT_EXISTS",
-                "message": "Ya existe un entrenamiento activo",
-                "active_workout_id": str(active.id),
-            },
-        )
+        raise _active_workout_exists(active)
 
     routine = (
         get_routine_for_workout(db, user_id, data.routine_id)
@@ -107,8 +116,15 @@ def start_workout(db: Session, user_id: UUID, data: WorkoutStartIn) -> WorkoutSt
         status=WorkoutStatus.active,
         started_at=now,
     )
-    db.add(workout)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(workout)
+            db.flush()
+    except IntegrityError as exc:
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        if constraint != "uq_workouts_user_id_active":
+            raise
+        raise _active_workout_exists(_get_active(db, user_id)) from exc
 
     exercises_out: list[WorkoutStartExerciseOut] = []
     if routine is not None and routine.exercises:
@@ -144,9 +160,7 @@ def start_workout(db: Session, user_id: UUID, data: WorkoutStartIn) -> WorkoutSt
 
 def get_active_workout(db: Session, user_id: UUID) -> ActiveWorkoutOut:
     """Return the user's current active workout or raise 404 NO_ACTIVE_WORKOUT (RF-11)."""
-    active = db.scalar(
-        select(Workout).where(Workout.user_id == user_id, Workout.status == WorkoutStatus.active)
-    )
+    active = _get_active(db, user_id)
     if active is None:
         raise AppError(404, "NO_ACTIVE_WORKOUT", "No hay ningún entrenamiento activo")
     return ActiveWorkoutOut.model_validate(active)
