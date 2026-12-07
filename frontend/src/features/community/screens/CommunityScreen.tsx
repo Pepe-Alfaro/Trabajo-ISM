@@ -8,7 +8,7 @@ import { isApiError } from '@/core/api';
 import { Button, EmptyState, ErrorState, LoadingView, Screen } from '@/core/components';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { useTheme } from '@/core/theme';
-import { useActiveWorkout } from '@/features/workout';
+import { useActiveWorkout, useCurrentMuscleGroupId } from '@/features/workout';
 
 import { getNearbyUsers, getVisibility } from '../api';
 import { useCommunity } from '../CommunityContext';
@@ -24,6 +24,7 @@ const NEARBY_REFRESH_MS = 30_000;
 export function CommunityScreen(): React.JSX.Element {
   const navigation = useNavigation<CommunityNavProp>();
   const { hasActive } = useActiveWorkout();
+  const currentMuscleGroupId = useCurrentMuscleGroupId();
   const { colors, spacing, borderRadius } = useTheme();
   const { isVisible, setVisible: setIsVisible, incomingCount } = useCommunity();
 
@@ -153,7 +154,7 @@ export function CommunityScreen(): React.JSX.Element {
       >
         <VisibilityToggle
           workoutActive={hasActive}
-          muscleGroupId={null}
+          muscleGroupId={currentMuscleGroupId}
           onVisibilityChange={(nextVisible) => {
             setIsVisible(nextVisible);
             if (nextVisible) {

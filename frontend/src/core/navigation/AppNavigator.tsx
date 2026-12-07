@@ -3,10 +3,10 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/core/auth';
-import { EmptyState, LoadingView, Screen } from '@/core/components';
+import { LoadingView, Screen } from '@/core/components';
 import { useTheme } from '@/core/theme';
 import { LoginScreen, RegisterScreen, WelcomeScreen } from '@/features/auth';
 import {
@@ -28,7 +28,7 @@ import {
   RoutineEditorScreen,
   RoutinesScreen,
 } from '@/features/routines';
-import { useActiveWorkout } from '@/features/workout';
+import { ActiveWorkoutScreen, WorkoutMiniBar } from '@/features/workout';
 
 import type { AuthStackParamList, MainTabParamList, RootStackParamList } from './types';
 
@@ -36,62 +36,7 @@ const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 
-function ActiveWorkoutPlaceholderScreen({
-  navigation,
-}: {
-  navigation: { goBack: () => void };
-}): React.JSX.Element {
-  return (
-    <Screen>
-      <EmptyState
-        icon="barbell-outline"
-        title="Entrenamiento activo"
-        message="La pantalla de entrenamiento activo se integrará cuando se incorpore el módulo workout."
-        actionLabel="Volver"
-        onAction={navigation.goBack}
-      />
-    </Screen>
-  );
-}
-
-function ActiveWorkoutMiniBar({
-  onPress,
-}: {
-  onPress: () => void;
-}): React.JSX.Element | null {
-  const { hasActive } = useActiveWorkout();
-  const { colors, spacing } = useTheme();
-
-  if (!hasActive) return null;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[
-        styles.miniBar,
-        {
-          backgroundColor: colors.primary,
-          paddingHorizontal: spacing.md,
-          paddingVertical: spacing.sm,
-        },
-      ]}
-    >
-      <View style={styles.miniBarLeft}>
-        <Ionicons name="barbell" size={16} color={colors.primaryText} />
-        <Text style={[styles.miniBarText, { color: colors.primaryText }]}>
-          Entrenamiento en curso · Toca para volver
-        </Text>
-      </View>
-      <Ionicons name="chevron-up" size={18} color={colors.primaryText} />
-    </Pressable>
-  );
-}
-
-function MainTabs({
-  navigation,
-}: {
-  navigation: { navigate: (screen: keyof RootStackParamList) => void };
-}): React.JSX.Element {
+function MainTabs(): React.JSX.Element {
   const { colors } = useTheme();
   const { incomingCount } = useCommunity();
 
@@ -150,7 +95,7 @@ function MainTabs({
         </Tab.Navigator>
       </View>
 
-      <ActiveWorkoutMiniBar onPress={() => navigation.navigate('ActiveWorkout')} />
+      <WorkoutMiniBar />
     </View>
   );
 }
@@ -204,8 +149,8 @@ function RootNavigator(): React.JSX.Element {
         />
         <RootStack.Screen
           name="ActiveWorkout"
-          component={ActiveWorkoutPlaceholderScreen}
-          options={{ presentation: 'modal', title: 'Entrenamiento activo' }}
+          component={ActiveWorkoutScreen}
+          options={{ presentation: 'modal', headerShown: false }}
         />
         <RootStack.Screen
           name="RoutineDetail"
@@ -287,19 +232,5 @@ export function AppNavigator(): React.JSX.Element {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
-  },
-  miniBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  miniBarLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  miniBarText: {
-    fontSize: 13,
-    fontWeight: '700',
   },
 });

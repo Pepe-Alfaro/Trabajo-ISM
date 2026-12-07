@@ -5,6 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { isApiError } from '@/core/api';
 import { Button, EmptyState, ErrorState, LoadingView, Screen, useToast } from '@/core/components';
 import { useTheme } from '@/core/theme';
+import { setSharedPartner } from '@/features/workout';
 
 import { acceptRequest, cancelRequest, listRequests, rejectRequest } from '../api';
 import { useCommunity } from '../CommunityContext';
@@ -57,6 +58,10 @@ export function RequestsScreen(): React.JSX.Element {
     setBusyId(item.id);
     try {
       const res = await acceptRequest(item.id);
+      setSharedPartner({
+        userId: res.partner.user_id,
+        username: res.partner.username,
+      });
       showToast({
         message: `Entrenando con @${res.partner.username}`,
         type: 'success',

@@ -185,7 +185,15 @@ export const useWorkoutStore = create<WorkoutStore>()(
           openActiveWorkoutModal();
         } catch (error) {
           if (isActiveWorkoutConflict(error)) {
-            const activeId = extractActiveWorkoutId(error) ?? get().workoutId;
+            let activeId = extractActiveWorkoutId(error) ?? get().workoutId;
+            if (!activeId) {
+              try {
+                const remoteActive = await getActiveWorkoutRequest();
+                activeId = remoteActive?.id ?? null;
+              } catch {
+                activeId = null;
+              }
+            }
             set({
               conflictPrompt: {
                 pendingRoutineId: routineId,
@@ -213,7 +221,15 @@ export const useWorkoutStore = create<WorkoutStore>()(
       resolveConflictDiscardAndStart: async () => {
         const prompt = get().conflictPrompt;
         if (!prompt) return;
-        const idToDiscard = prompt.activeWorkoutId ?? get().workoutId;
+        let idToDiscard = prompt.activeWorkoutId ?? get().workoutId;
+        if (!idToDiscard) {
+          try {
+            const remoteActive = await getActiveWorkoutRequest();
+            idToDiscard = remoteActive?.id ?? null;
+          } catch {
+            idToDiscard = null;
+          }
+        }
         if (idToDiscard) {
           try {
             await discardWorkoutRequest(idToDiscard);
