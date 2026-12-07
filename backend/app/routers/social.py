@@ -2,11 +2,10 @@ import math
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Query, status
 from pydantic import AfterValidator
-from sqlalchemy.orm import Session
 
-from app.core.db import get_db
+from app.core.deps import CurrentUser, DbSession
 from app.db.models.training_request import RequestStatus
 from app.models.social import (
     NearbyUserOut,
@@ -19,7 +18,6 @@ from app.models.social import (
     VisibilityOut,
 )
 from app.utils import social_service
-from app.utils.auth_deps import CurrentUser
 
 social_router = APIRouter(prefix="/social", tags=["social"])
 
@@ -37,7 +35,7 @@ FiniteLon = Annotated[float, Query(ge=-180.0, le=180.0), AfterValidator(_check_f
 @social_router.get("/visibility", response_model=VisibilityOut)
 def get_visibility(
     current_user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+    db: DbSession,
 ) -> VisibilityOut:
     return social_service.get_visibility(db, current_user.id)
 
@@ -46,7 +44,7 @@ def get_visibility(
 def activate_visibility(
     body: VisibilityIn,
     current_user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+    db: DbSession,
 ) -> VisibilityActiveOut:
     return social_service.activate_visibility(db, current_user.id, body)
 
@@ -55,7 +53,7 @@ def activate_visibility(
 def update_visibility(
     body: VisibilityIn,
     current_user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+    db: DbSession,
 ) -> VisibilityActiveOut:
     return social_service.update_visibility(db, current_user.id, body)
 
@@ -63,7 +61,7 @@ def update_visibility(
 @social_router.delete("/visibility", status_code=status.HTTP_204_NO_CONTENT)
 def deactivate_visibility(
     current_user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+    db: DbSession,
 ) -> None:
     social_service.deactivate_visibility(db, current_user.id)
 
@@ -73,7 +71,7 @@ def get_nearby_users(
     lat: FiniteLat,
     lon: FiniteLon,
     current_user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+    db: DbSession,
 ) -> list[NearbyUserOut]:
     return social_service.get_nearby_users(db, current_user.id, lat, lon)
 
@@ -81,7 +79,7 @@ def get_nearby_users(
 @social_router.get("/requests", response_model=list[TrainingRequestOut])
 def list_training_requests(
     current_user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+    db: DbSession,
     box: Annotated[Literal["received", "sent"], Query()] = "received",
     request_status: Annotated[RequestStatus | None, Query(alias="status")] = None,
 ) -> list[TrainingRequestOut]:
@@ -96,7 +94,7 @@ def list_training_requests(
 def create_training_request(
     body: TrainingRequestCreateIn,
     current_user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+    db: DbSession,
 ) -> TrainingRequestOut:
     return social_service.create_training_request(db, current_user.id, body)
 
@@ -105,7 +103,7 @@ def create_training_request(
 def accept_training_request(
     request_id: UUID,
     current_user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+    db: DbSession,
 ) -> TrainingRequestAcceptOut:
     return social_service.accept_training_request(db, current_user.id, request_id)
 
@@ -114,7 +112,7 @@ def accept_training_request(
 def reject_training_request(
     request_id: UUID,
     current_user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+    db: DbSession,
 ) -> TrainingRequestActionOut:
     return social_service.reject_training_request(db, current_user.id, request_id)
 
@@ -123,6 +121,6 @@ def reject_training_request(
 def cancel_training_request(
     request_id: UUID,
     current_user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+    db: DbSession,
 ) -> TrainingRequestActionOut:
     return social_service.cancel_training_request(db, current_user.id, request_id)
