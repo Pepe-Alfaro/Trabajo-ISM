@@ -1,1 +1,492 @@
-[]
+[
+  {
+    "name": "Press banca con barra",
+    "description": "Empuje horizontal en banco plano con barra para trabajar el pectoral mayor.",
+    "muscle_group": "Pecho",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Press inclinado con mancuernas",
+    "description": "Empuje en banco inclinado a 30-45 grados con mancuernas enfocado en la porción clavicular.",
+    "muscle_group": "Pecho",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Press declinado con barra",
+    "description": "Empuje en banco declinado con barra dirigido a la parte inferior del pectoral.",
+    "muscle_group": "Pecho",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Aperturas con mancuernas",
+    "description": "Aducción horizontal en banco plano con codos ligeramente flexionados.",
+    "muscle_group": "Pecho",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Cruce de poleas",
+    "description": "Aducción de brazos en polea alta o media manteniendo tensión constante en el pecho.",
+    "muscle_group": "Pecho",
+    "equipment": "polea",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Press de pecho en máquina",
+    "description": "Empuje horizontal guiado en máquina sentado.",
+    "muscle_group": "Pecho",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Flexiones",
+    "description": "Empuje clásico con el peso corporal en el suelo manteniendo el tronco alineado.",
+    "muscle_group": "Pecho",
+    "equipment": "peso corporal",
+    "is_bodyweight": true
+  },
+  {
+    "name": "Dominadas",
+    "description": "Tracción vertical en barra fija con agarre prono.",
+    "muscle_group": "Espalda",
+    "equipment": "peso corporal",
+    "is_bodyweight": true
+  },
+  {
+    "name": "Jalón al pecho",
+    "description": "Tracción vertical en polea alta llevando la barra hacia la parte superior del pecho.",
+    "muscle_group": "Espalda",
+    "equipment": "polea",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Remo con barra",
+    "description": "Tracción horizontal inclinado hacia delante con barra para dorsal y romboides.",
+    "muscle_group": "Espalda",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Remo con mancuerna a una mano",
+    "description": "Tracción unilateral apoyando una mano y rodilla en banco.",
+    "muscle_group": "Espalda",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Remo sentado en polea",
+    "description": "Tracción horizontal en polea baja con agarre neutro o estrecho.",
+    "muscle_group": "Espalda",
+    "equipment": "polea",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Remo en máquina",
+    "description": "Tracción horizontal guiada con apoyo pectoral en máquina.",
+    "muscle_group": "Espalda",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Pull-over en polea alta",
+    "description": "Extensión de hombro con brazos casi estirados en polea alta.",
+    "muscle_group": "Espalda",
+    "equipment": "polea",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Press militar con barra",
+    "description": "Empuje vertical de pie o sentado con barra por delante de la cabeza.",
+    "muscle_group": "Hombro",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Press de hombros con mancuernas",
+    "description": "Empuje vertical sentado en banco con respaldo usando mancuernas.",
+    "muscle_group": "Hombro",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Elevaciones laterales con mancuernas",
+    "description": "Abducción de hombro hasta la altura paralela al suelo para deltoides lateral.",
+    "muscle_group": "Hombro",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Elevaciones laterales en polea",
+    "description": "Abducción unilateral en polea baja con resistencia constante.",
+    "muscle_group": "Hombro",
+    "equipment": "polea",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Pájaros con mancuernas",
+    "description": "Abducción horizontal inclinado para trabajar el deltoides posterior.",
+    "muscle_group": "Hombro",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Face pull en polea",
+    "description": "Tracción hacia la cara con cuerda en polea alta para deltoides posterior y manguito rotador.",
+    "muscle_group": "Hombro",
+    "equipment": "polea",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Press de hombros en máquina",
+    "description": "Empuje vertical guiado en máquina sentado.",
+    "muscle_group": "Hombro",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Curl de bíceps con barra",
+    "description": "Flexión de codo de pie con barra recta o Z manteniendo los codos fijos.",
+    "muscle_group": "Bíceps",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Curl alterno con mancuernas",
+    "description": "Flexión alterna de codos con supinación de muñeca usando mancuernas.",
+    "muscle_group": "Bíceps",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Curl martillo con mancuernas",
+    "description": "Flexión de codo con agarre neutro para bíceps y braquiorradial.",
+    "muscle_group": "Bíceps",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Curl en banco inclinado",
+    "description": "Curl con mancuernas sentado en banco inclinado para estirar la cabeza larga del bíceps.",
+    "muscle_group": "Bíceps",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Curl en polea baja",
+    "description": "Flexión de codo en polea baja con barra recta o cuerda.",
+    "muscle_group": "Bíceps",
+    "equipment": "polea",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Curl predicador en máquina",
+    "description": "Flexión de codo con brazos apoyados en pupitre guiado.",
+    "muscle_group": "Bíceps",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Dominadas supinas",
+    "description": "Tracción vertical en barra con agarre supino cerrado enfatizando el bíceps.",
+    "muscle_group": "Bíceps",
+    "equipment": "peso corporal",
+    "is_bodyweight": true
+  },
+  {
+    "name": "Extensión de tríceps en polea",
+    "description": "Extensión de codo en polea alta con cuerda o barra.",
+    "muscle_group": "Tríceps",
+    "equipment": "polea",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Press francés con barra",
+    "description": "Extensión de codos tumbado en banco plano llevando la barra hacia la frente.",
+    "muscle_group": "Tríceps",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Extensión por encima de la cabeza con mancuerna",
+    "description": "Extensión vertical de tríceps sentado o de pie sujetando una mancuerna.",
+    "muscle_group": "Tríceps",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Fondos en paralelas",
+    "description": "Empuje vertical con el tronco erguido para enfatizar el tríceps.",
+    "muscle_group": "Tríceps",
+    "equipment": "peso corporal",
+    "is_bodyweight": true
+  },
+  {
+    "name": "Press banca agarre cerrado",
+    "description": "Empuje horizontal con barra y manos a la anchura de los hombros.",
+    "muscle_group": "Tríceps",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Extensión de tríceps en máquina",
+    "description": "Extensión guiada de codos sentado en máquina.",
+    "muscle_group": "Tríceps",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Patada de tríceps en polea",
+    "description": "Extensión unilateral de codo con el tronco inclinado en polea baja.",
+    "muscle_group": "Tríceps",
+    "equipment": "polea",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Sentadilla con barra",
+    "description": "Flexión profunda de rodillas y cadera con barra sobre la espalda.",
+    "muscle_group": "Cuádriceps",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Sentadilla frontal con barra",
+    "description": "Sentadilla con barra apoyada sobre los deltoides anteriores para mayor énfasis en cuádriceps.",
+    "muscle_group": "Cuádriceps",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Prensa de piernas",
+    "description": "Empuje bilateral de piernas en máquina inclinada.",
+    "muscle_group": "Cuádriceps",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Extensión de cuádriceps en máquina",
+    "description": "Extensión aislada de rodillas sentado en máquina.",
+    "muscle_group": "Cuádriceps",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Zancadas con mancuernas",
+    "description": "Desplante alterno o estático sujetando mancuernas a los lados.",
+    "muscle_group": "Cuádriceps",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Sentadilla búlgara con mancuernas",
+    "description": "Sentadilla unilateral con el empeine trasero elevado sobre un banco.",
+    "muscle_group": "Cuádriceps",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Sentadilla con peso corporal",
+    "description": "Sentadilla libre sin carga adicional.",
+    "muscle_group": "Cuádriceps",
+    "equipment": "peso corporal",
+    "is_bodyweight": true
+  },
+  {
+    "name": "Peso muerto rumano con barra",
+    "description": "Bisagra de cadera con rodillas semirrígidas y barra pegada a las piernas.",
+    "muscle_group": "Isquiotibiales",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Peso muerto rumano con mancuernas",
+    "description": "Bisagra de cadera controlada utilizando dos mancuernas.",
+    "muscle_group": "Isquiotibiales",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Curl femoral tumbado",
+    "description": "Flexión de rodilla boca abajo en máquina de isquiotibiales.",
+    "muscle_group": "Isquiotibiales",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Curl femoral sentado",
+    "description": "Flexión de rodilla sentado con cadera flexionada para mayor estiramiento.",
+    "muscle_group": "Isquiotibiales",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Buenos días con barra",
+    "description": "Inclinación controlada del tronco hacia delante con barra en la espalda.",
+    "muscle_group": "Isquiotibiales",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Peso muerto convencional",
+    "description": "Levantamiento de barra desde el suelo mediante extensión de cadera y rodillas.",
+    "muscle_group": "Isquiotibiales",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Puente femoral deslizante",
+    "description": "Extensión de cadera y flexión de rodillas en el suelo con peso corporal.",
+    "muscle_group": "Isquiotibiales",
+    "equipment": "peso corporal",
+    "is_bodyweight": true
+  },
+  {
+    "name": "Hip thrust con barra",
+    "description": "Empuje de cadera con espalda alta apoyada en banco y barra sobre la pelvis.",
+    "muscle_group": "Glúteo",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Puente de glúteo con peso corporal",
+    "description": "Elevación de cadera tumbado boca arriba en colchoneta.",
+    "muscle_group": "Glúteo",
+    "equipment": "peso corporal",
+    "is_bodyweight": true
+  },
+  {
+    "name": "Patada de glúteo en polea",
+    "description": "Extensión de cadera hacia atrás con tobillera conectada a polea baja.",
+    "muscle_group": "Glúteo",
+    "equipment": "polea",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Abducción de cadera en máquina",
+    "description": "Separación de muslos sentado en máquina para glúteo medio.",
+    "muscle_group": "Glúteo",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Hip thrust en máquina",
+    "description": "Empuje guiado de cadera en máquina específica de glúteo.",
+    "muscle_group": "Glúteo",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Subida al cajón con mancuernas",
+    "description": "Ascenso unilateral a un banco o cajón sujetando mancuernas.",
+    "muscle_group": "Glúteo",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Peso muerto sumo con barra",
+    "description": "Levantamiento desde el suelo con postura amplia de piernas.",
+    "muscle_group": "Glúteo",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Elevación de talones de pie en máquina",
+    "description": "Flexión plantar con piernas extendidas en máquina de gemelos.",
+    "muscle_group": "Gemelo",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Elevación de talones sentado en máquina",
+    "description": "Flexión plantar con rodillas flexionadas a 90 grados para el sóleo.",
+    "muscle_group": "Gemelo",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Elevación de talones en prensa",
+    "description": "Empuje de punteras en máquina prensa manteniendo las rodillas casi rectas.",
+    "muscle_group": "Gemelo",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Elevación de talones con barra",
+    "description": "Flexión plantar de pie sujetando una barra sobre los hombros.",
+    "muscle_group": "Gemelo",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Elevación de talones a una pierna con mancuerna",
+    "description": "Flexión plantar unilateral en escalón sujetando una mancuerna.",
+    "muscle_group": "Gemelo",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Elevación de talones con peso corporal",
+    "description": "Flexión plantar de pie sin carga en el borde de un escalón.",
+    "muscle_group": "Gemelo",
+    "equipment": "peso corporal",
+    "is_bodyweight": true
+  },
+  {
+    "name": "Elevación de talones en multipower",
+    "description": "Flexión plantar guiada sobre disco o escalón.",
+    "muscle_group": "Gemelo",
+    "equipment": "barra",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Plancha abdominal",
+    "description": "Isométrico en antebrazos y puntas de los pies manteniendo el core firme.",
+    "muscle_group": "Abdomen",
+    "equipment": "peso corporal",
+    "is_bodyweight": true
+  },
+  {
+    "name": "Crunch en polea alta",
+    "description": "Flexión de columna de rodillas sujetando una cuerda en polea alta.",
+    "muscle_group": "Abdomen",
+    "equipment": "polea",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Elevación de piernas colgado",
+    "description": "Flexión de cadera y pelvis colgado de una barra fija.",
+    "muscle_group": "Abdomen",
+    "equipment": "peso corporal",
+    "is_bodyweight": true
+  },
+  {
+    "name": "Crunch abdominal",
+    "description": "Flexión corta del tronco tumbado boca arriba en colchoneta.",
+    "muscle_group": "Abdomen",
+    "equipment": "peso corporal",
+    "is_bodyweight": true
+  },
+  {
+    "name": "Crunch en máquina",
+    "description": "Flexión guiada de tronco sentado en máquina de abdomen.",
+    "muscle_group": "Abdomen",
+    "equipment": "máquina",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Giros rusos con mancuerna",
+    "description": "Rotación controlada de tronco sentado para oblicuos.",
+    "muscle_group": "Abdomen",
+    "equipment": "mancuerna",
+    "is_bodyweight": false
+  },
+  {
+    "name": "Press Pallof en polea",
+    "description": "Ejercicio antirrotacional de pie empujando el agarre frente al pecho.",
+    "muscle_group": "Abdomen",
+    "equipment": "polea",
+    "is_bodyweight": false
+  }
+]

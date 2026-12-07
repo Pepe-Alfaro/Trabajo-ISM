@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     cors_origins: list[str] = []
+    cleanup_interval_seconds: int = 60
 
 
 settings = Settings()
