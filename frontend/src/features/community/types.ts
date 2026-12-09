@@ -52,3 +52,28 @@ export type AcceptRequestResponse = {
   shared_session_id: string;
   partner: RequestUserRef;
 };
+
+export type PartnerStatus = 'training' | 'finished' | 'left';
+
+export type PartnerProgress = {
+  current_exercise: string | null;
+  completed_sets: number;
+  total_sets: number;
+  resting_until: string | null;
+  updated_at: string | null;
+};
+
+export type SharedSession = {
+  id: string;
+  partner: RequestUserRef;
+  started_at: string;
+  partner_status: PartnerStatus;
+  partner_progress: PartnerProgress | null;
+};
+
+export type LiveProgressPayload = {
+  current_exercise: string | null;
+  completed_sets: number;
+  total_sets: number;
+  resting_until: string | null;
+};

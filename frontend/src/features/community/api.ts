@@ -12,7 +12,9 @@ import type {
   AcceptRequestResponse,
   MuscleGroupRef,
   NearbyUser,
+  LiveProgressPayload,
   RequestStatus,
+  SharedSession,
   TrainingRequestItem,
   VisibilityPayload,
   VisibilityStatus,
@@ -24,6 +26,7 @@ let mockUpdatedAt = new Date().toISOString();
 let mockNearby: NearbyUser[] = INITIAL_MOCK_NEARBY.map((u) => ({ ...u }));
 let mockReceived: TrainingRequestItem[] = INITIAL_MOCK_RECEIVED_REQUESTS.map((r) => ({ ...r }));
 let mockSent: TrainingRequestItem[] = INITIAL_MOCK_SENT_REQUESTS.map((r) => ({ ...r }));
+let mockSession: SharedSession | null = null;
 
 function resolveMuscleGroup(id: number | null): MuscleGroupRef | null {
   if (!id) return null;
@@ -204,10 +207,23 @@ export async function acceptRequest(id: string): Promise<AcceptRequestResponse> 
           ? { ...r, status: 'cancelled' }
           : r,
     );
+    mockSession = {
+      id: `shared-mock-${Date.now()}`,
+      partner: { ...target.from },
+      started_at: new Date().toISOString(),
+      partner_status: 'training',
+      partner_progress: {
+        current_exercise: 'Press banca',
+        completed_sets: 4,
+        total_sets: 14,
+        resting_until: new Date(Date.now() + 75_000).toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+    };
     return {
       request_id: id,
       status: 'accepted',
-      shared_session_id: `shared-mock-${Date.now()}`,
+      shared_session_id: mockSession.id,
       partner: { ...target.from },
     };
   }
@@ -241,3 +257,30 @@ export async function cancelRequest(id: string): Promise<{ status: 'cancelled' }
   }
   return apiClient.post<{ status: 'cancelled' }>(`/social/requests/${id}/cancel`);
 }
+
+export async function getSharedSession(): Promise<SharedSession | null> {
+  if (USE_MOCKS) {
+    await mockDelay(120);
+    return mockSession ? { ...mockSession } : null;
+  }
+  const res = await apiClient.get<{ session: SharedSession | null }>('/social/session');
+  return res.session;
+}
+
+export async function updateLiveProgress(payload: LiveProgressPayload): Promise<void> {
+  if (USE_MOCKS) {
+    await mockDelay(60);
+    return;
+  }
+  await apiClient.put<void>('/social/session/progress', payload);
+}
+
+export async function leaveSharedSession(): Promise<void> {
+  if (USE_MOCKS) {
+    await mockDelay(150);
+    mockSession = null;
+    return;
+  }
+  await apiClient.post<void>('/social/session/leave');
+}
+
