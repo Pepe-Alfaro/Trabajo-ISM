@@ -7,7 +7,7 @@ import { useAuth } from '@/core/auth';
 import { LoadingView, Screen } from '@/core/components';
 import { useTheme } from '@/core/theme';
 import { LoginScreen, RegisterScreen, WelcomeScreen } from '@/features/auth';
-import { CommunityProvider, CommunityScreen, RequestsScreen } from '@/features/community';
+import { AddFriendsScreen, CommunityProvider, CommunityScreen } from '@/features/community';
 import { HistoryScreen, WorkoutDetailScreen } from '@/features/history';
 import {
   ChangePasswordScreen,
@@ -40,6 +40,7 @@ function MainTabs(): React.JSX.Element {
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Routines" component={RoutinesScreen} />
+      <Tab.Screen name="Community" component={CommunityScreen} />
       <Tab.Screen name="History" component={HistoryScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
@@ -89,11 +90,10 @@ function RootNavigator(): React.JSX.Element {
         <RootStack.Screen name="WorkoutDetail" component={WorkoutDetailScreen} />
         <RootStack.Screen name="Progress" component={ProgressScreen} />
         <RootStack.Screen name="ExerciseProgress" component={ExerciseProgressScreen} />
-        <RootStack.Screen name="Community" component={CommunityScreen} />
+        <RootStack.Screen name="AddFriends" component={AddFriendsScreen} />
         <RootStack.Screen name="EditProfile" component={EditProfileScreen} />
         <RootStack.Screen name="ChangePassword" component={ChangePasswordScreen} />
         <RootStack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
-        <RootStack.Screen name="Requests" component={RequestsScreen} />
       </RootStack.Navigator>
     </CommunityProvider>
   );

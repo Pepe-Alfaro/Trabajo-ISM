@@ -16,7 +16,6 @@ import { isApiError } from "@/core/api";
 import { useAuth } from "@/core/auth";
 import {
   ActionSheet,
-  Badge,
   Button,
   ConfirmDialog,
   ErrorState,
@@ -37,7 +36,6 @@ import {
   WEIGHT_INCREMENT_OPTIONS,
 } from "@/core/settings";
 import { ACCENTS, font, useTheme } from "@/core/theme";
-import { useCommunity } from "@/features/community";
 import { useActiveWorkout } from "@/features/workout";
 
 import { getProfile, updateProfile } from "../api";
@@ -125,7 +123,6 @@ export function ProfileScreen(): React.JSX.Element {
   const navigation = useNavigation<ProfileNavProp>();
   const { user, setUser, logout } = useAuth();
   const { hasActive } = useActiveWorkout();
-  const { incomingCount } = useCommunity();
   const { colors, isDark } = useTheme();
   const { showToast } = useToast();
   const settings = useSettings();
@@ -412,25 +409,8 @@ export function ProfileScreen(): React.JSX.Element {
             onPress={() => navigation.navigate("Progress")}
           />
           <Row
-            icon="people-outline"
-            label="Comunidad"
-            onPress={() => navigation.navigate("Community")}
-            right={
-              <View style={styles.rowRight}>
-                {incomingCount > 0 ? (
-                  <Badge label={String(incomingCount)} tone="solid" />
-                ) : null}
-                <Ionicons
-                  name="chevron-forward"
-                  size={18}
-                  color={colors.textFaint}
-                />
-              </View>
-            }
-          />
-          <Row
             icon="mail-unread-outline"
-            label="Aceptar solicitudes"
+            label="Recibir invitaciones"
             right={
               <View style={styles.switchWrap}>
                 <Switch
@@ -445,7 +425,7 @@ export function ProfileScreen(): React.JSX.Element {
                   }}
                   thumbColor="#FFFFFF"
                   ios_backgroundColor={colors.surfaceStrong}
-                  accessibilityLabel="Aceptar solicitudes para entrenar"
+                  accessibilityLabel="Recibir invitaciones para entrenar"
                 />
               </View>
             }

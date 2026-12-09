@@ -29,7 +29,7 @@ import { FinishWorkoutDialog } from '../components/FinishWorkoutDialog';
 import { Keypad, type KeypadField } from '../components/Keypad';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { cancelRestNotification } from '../restNotifications';
-import { useCurrentMuscleGroupId, useWorkoutStore } from '../store';
+import { useWorkoutStore } from '../store';
 import type { FinishWorkoutResponse } from '../types';
 import { computeElapsedSeconds, formatElapsedTime } from '../utils';
 import { WorkoutSummaryScreen } from './WorkoutSummaryScreen';
@@ -78,7 +78,6 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const finishWorkout = useWorkoutStore((state) => state.finishWorkout);
   const discardWorkout = useWorkoutStore((state) => state.discardWorkout);
 
-  const currentMuscleGroupId = useCurrentMuscleGroupId();
 
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(() =>
     computeElapsedSeconds(startedAt),
@@ -374,7 +373,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         style={styles.progress}
       />
       <View style={styles.socialRow}>
-        <VisibilityToggle workoutActive={workoutId !== null} muscleGroupId={currentMuscleGroupId} />
+        <VisibilityToggle />
         <InviteFriendButton routineName={routineName} />
       </View>
       <PendingInviteCard />

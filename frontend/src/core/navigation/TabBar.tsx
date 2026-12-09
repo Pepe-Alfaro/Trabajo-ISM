@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { font, useTheme } from '@/core/theme';
+import { useOptionalCommunity } from '@/features/community/CommunityContext';
 import { WorkoutMiniBar } from '@/features/workout';
 
 import type { MainTabParamList } from './types';
@@ -15,6 +16,7 @@ const TABS: Record<
 > = {
   Home: { label: 'Inicio', icon: 'home-outline', activeIcon: 'home' },
   Routines: { label: 'Rutinas', icon: 'barbell-outline', activeIcon: 'barbell' },
+  Community: { label: 'Comunidad', icon: 'people-outline', activeIcon: 'people' },
   History: { label: 'Historial', icon: 'calendar-clear-outline', activeIcon: 'calendar-clear' },
   Profile: { label: 'Perfil', icon: 'person-outline', activeIcon: 'person' },
 };
@@ -22,6 +24,10 @@ const TABS: Record<
 export function TabBar({ state, navigation }: BottomTabBarProps): React.JSX.Element {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const community = useOptionalCommunity();
+  const badges: Partial<Record<keyof MainTabParamList, number>> = {
+    Community: community?.friendRequestCount ?? 0,
+  };
 
   return (
     <View style={{ backgroundColor: colors.background }}>
@@ -62,7 +68,21 @@ export function TabBar({ state, navigation }: BottomTabBarProps): React.JSX.Elem
               onPress={onPress}
               style={styles.tab}
             >
-              <Ionicons name={focused ? tab.activeIcon : tab.icon} size={24} color={color} />
+              <View>
+                <Ionicons name={focused ? tab.activeIcon : tab.icon} size={24} color={color} />
+                {badges[route.name as keyof MainTabParamList] ? (
+                  <View
+                    style={[
+                      styles.badge,
+                      { backgroundColor: colors.primary, borderColor: colors.tabBar },
+                    ]}
+                  >
+                    <Text style={[styles.badgeText, { color: colors.primaryText }]}>
+                      {badges[route.name as keyof MainTabParamList]}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
               <Text style={[styles.label, focused ? styles.labelActive : null, { color }]}>
                 {tab.label}
               </Text>
@@ -75,6 +95,22 @@ export function TabBar({ state, navigation }: BottomTabBarProps): React.JSX.Elem
 }
 
 const styles = StyleSheet.create({
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -10,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    ...font('700'),
+    fontSize: 10,
+  },
   bar: {
     flexDirection: 'row',
     borderTopWidth: 1,

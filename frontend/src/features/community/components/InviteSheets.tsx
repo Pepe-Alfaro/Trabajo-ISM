@@ -15,11 +15,15 @@ const SEARCH_DEBOUNCE_MS = 300;
 export function InviteFriendSheet({
   visible,
   routineName,
+  subtitle,
+  actionLabel = 'Invitar',
   onSelect,
   onClose,
 }: {
   visible: boolean;
   routineName: string | null;
+  subtitle?: string;
+  actionLabel?: string;
   onSelect: (candidate: PartnerCandidate) => void;
   onClose: () => void;
 }): React.JSX.Element {
@@ -62,9 +66,10 @@ export function InviteFriendSheet({
     <Sheet visible={visible} onClose={onClose}>
       <Text style={[styles.title, { color: colors.text }]}>Entrenar juntos</Text>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-        {routineName
-          ? `Tu amigo empezará ${routineName} contigo y veréis el progreso del otro.`
-          : 'Tu amigo se unirá a tu entreno y veréis el progreso del otro.'}
+        {subtitle ??
+          (routineName
+            ? `Tu amigo empezará ${routineName} contigo y veréis el progreso del otro.`
+            : 'Tu amigo se unirá a tu entreno y veréis el progreso del otro.')}
       </Text>
       <SearchField
         value={query}
@@ -73,7 +78,7 @@ export function InviteFriendSheet({
         style={styles.search}
       />
       <Text style={[styles.section, { color: colors.textMuted }]}>
-        {searching ? 'Resultados' : 'Con quién sueles entrenar'}
+        {searching ? 'Resultados' : 'Tus amigos'}
       </Text>
       <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
         {loading && results.length === 0 ? (
@@ -82,7 +87,7 @@ export function InviteFriendSheet({
           <Text style={[styles.empty, { color: colors.textSecondary }]}>
             {searching
               ? 'No hay nadie con ese usuario.'
-              : 'Aún no has entrenado con nadie. Busca a tu amigo por su nombre de usuario.'}
+              : 'Aún no tienes amigos. Busca a tu amigo por su nombre de usuario.'}
           </Text>
         ) : (
           results.map((candidate) => (
@@ -90,13 +95,13 @@ export function InviteFriendSheet({
               key={candidate.user_id}
               onPress={() => onSelect(candidate)}
               accessibilityRole="button"
-              accessibilityLabel={`Invitar a ${candidate.username}`}
+              accessibilityLabel={`${actionLabel} a ${candidate.username}`}
               style={({ pressed }) => [
                 styles.row,
                 { backgroundColor: pressed ? colors.surfaceVariant : 'transparent' },
               ]}
             >
-              <Avatar name={candidate.username} size={44} />
+              <Avatar name={candidate.username} url={candidate.avatar_url} size={44} />
               <View style={styles.rowText}>
                 <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
                   @{candidate.username}
@@ -112,7 +117,7 @@ export function InviteFriendSheet({
                 </Text>
               </View>
               <View style={[styles.invite, { backgroundColor: colors.primary }]}>
-                <Text style={[styles.inviteText, { color: colors.primaryText }]}>Invitar</Text>
+                <Text style={[styles.inviteText, { color: colors.primaryText }]}>{actionLabel}</Text>
               </View>
             </Pressable>
           ))
@@ -150,7 +155,7 @@ export function IncomingInviteSheet({
       {invite ? (
         <>
           <View style={styles.header}>
-            <Avatar name={invite.from.username} />
+            <Avatar name={invite.from.username} url={invite.from.avatar_url} />
             <View style={styles.headerText}>
               <Text style={[styles.overline, { color: colors.textMuted }]}>Invitación</Text>
               <Text style={[styles.inviteTitle, { color: colors.text }]} numberOfLines={2}>

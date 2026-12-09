@@ -1,33 +1,42 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState, Linking } from 'react-native';
 
 import { isApiError } from '@/core/api';
-import { useToast } from '@/core/components';
-import { setSharedPartner, useWorkoutStore } from '@/features/workout/store';
+import { ConfirmDialog, useToast } from '@/core/components';
+import { startWorkout, useCurrentMuscleGroupId, useWorkoutStore } from '@/features/workout/store';
 
-import { acceptRequest, getVisibility, listRequests, rejectRequest } from './api';
+import {
+  activateVisibility,
+  deactivateVisibility,
+  getVisibility,
+  listFriendRequests,
+} from './api';
 import { IncomingInviteSheet } from './components/InviteSheets';
-import { IncomingRequestSheet, PartnerJoinedSheet } from './components/SocialPopups';
-import { useIncomingRequests } from './hooks/useIncomingRequests';
+import { PartnerJoinedSheet } from './components/SocialPopups';
 import { useSharedSession } from './hooks/useSharedSession';
+import { useVisibilityHeartbeat } from './hooks/useVisibilityHeartbeat';
 import { useWorkoutInvites } from './hooks/useWorkoutInvites';
-import type { PartnerCandidate, SharedSession, TrainingRequestItem, WorkoutInvite } from './types';
+import { getCurrentLocationCoords, isLocationError, requestLocationPermission } from './location';
+import type { FriendRequests, PartnerCandidate, SharedSession, WorkoutInvite } from './types';
 
-const SENT_POLL_MS = 8_000;
+const FRIEND_REQUESTS_POLL_MS = 20_000;
+const EMPTY_REQUESTS: FriendRequests = { received: [], sent: [] };
 
 type CommunityContextValue = {
   isVisible: boolean;
-  setVisible: (visible: boolean) => void;
-  incomingCount: number;
-  incomingRequests: TrainingRequestItem[];
-  reloadIncomingRequests: () => Promise<void>;
+  visibilityBusy: boolean;
+  toggleVisibility: () => Promise<void>;
+  friendRequests: FriendRequests;
+  friendRequestCount: number;
+  reloadFriendRequests: () => Promise<void>;
   session: SharedSession | null;
   refreshSession: () => Promise<SharedSession | null>;
   leaveSession: () => Promise<void>;
   dismissSession: () => void;
-  markAcceptedByMe: (sessionId: string) => void;
   sentInvite: WorkoutInvite | null;
   inviteFriend: (candidate: PartnerCandidate) => Promise<boolean>;
   cancelSentInvite: () => Promise<void>;
+  trainTogether: (candidate: PartnerCandidate, routineId: string | null) => Promise<boolean>;
 };
 
 const CommunityContext = createContext<CommunityContextValue | null>(null);
@@ -38,17 +47,17 @@ export function CommunityProvider({
   children: React.ReactNode;
 }): React.JSX.Element {
   const { showToast } = useToast();
-  const [isVisible, setIsVisible] = useState(false);
   const workoutId = useWorkoutStore((state) => state.workoutId);
-  const { count, requests, reload } = useIncomingRequests(isVisible);
+  const muscleGroupId = useCurrentMuscleGroupId();
   const { session, refresh, leave, dismiss } = useSharedSession();
 
-  const [laterIds, setLaterIds] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState<'accept' | 'reject' | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
+  const [visibilityBusy, setVisibilityBusy] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [friendRequests, setFriendRequests] = useState<FriendRequests>(EMPTY_REQUESTS);
   const [joinedPartner, setJoinedPartner] = useState<string | null>(null);
   const knownSessionRef = useRef<string | null>(null);
   const acceptedByMeRef = useRef<Set<string>>(new Set());
-  const pendingSentRef = useRef<Map<string, string>>(new Map());
 
   const invites = useWorkoutInvites({
     onSessionStarted: (sessionId) => {
@@ -57,18 +66,42 @@ export function CommunityProvider({
     },
   });
 
-  const syncInitialVisibility = useCallback(async () => {
+  const syncVisibility = useCallback(async () => {
     try {
       const status = await getVisibility();
       setIsVisible(status.visible);
     } catch {
-      setIsVisible(false);
+      return;
     }
   }, []);
 
   useEffect(() => {
-    void syncInitialVisibility();
-  }, [syncInitialVisibility, workoutId]);
+    void syncVisibility();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void syncVisibility();
+    });
+    return () => subscription.remove();
+  }, [syncVisibility]);
+
+  useVisibilityHeartbeat({
+    active: isVisible,
+    muscleGroupId: workoutId ? muscleGroupId : null,
+    onLostVisibility: () => setIsVisible(false),
+  });
+
+  const reloadFriendRequests = useCallback(async () => {
+    try {
+      setFriendRequests(await listFriendRequests());
+    } catch {
+      return;
+    }
+  }, []);
+
+  useEffect(() => {
+    void reloadFriendRequests();
+    const intervalId = setInterval(() => void reloadFriendRequests(), FRIEND_REQUESTS_POLL_MS);
+    return () => clearInterval(intervalId);
+  }, [reloadFriendRequests]);
 
   useEffect(() => {
     if (!session) return;
@@ -78,102 +111,96 @@ export function CommunityProvider({
     if (session.partner_status === 'training') setJoinedPartner(session.partner.username);
   }, [session]);
 
-  useEffect(() => {
-    if (!isVisible) {
-      pendingSentRef.current = new Map();
+  const turnOff = useCallback(async () => {
+    setVisibilityBusy(true);
+    setIsVisible(false);
+    try {
+      await deactivateVisibility();
+      showToast({ message: 'Ya no eres visible', type: 'info' });
+    } catch {
+      await deactivateVisibility().catch(() => undefined);
+    } finally {
+      setVisibilityBusy(false);
+    }
+  }, [showToast]);
+
+  const toggleVisibility = useCallback(async () => {
+    if (visibilityBusy) return;
+    if (isVisible) {
+      await turnOff();
       return;
     }
-    const check = async () => {
-      try {
-        const sent = await listRequests('sent');
-        const next = new Map<string, string>();
-        for (const item of sent) {
-          const tracked = pendingSentRef.current.get(item.id);
-          if (item.status === 'pending') {
-            next.set(item.id, item.to.username);
-          } else if (tracked && item.status === 'rejected') {
-            showToast({ message: `@${tracked} no puede entrenar ahora`, type: 'info' });
-          } else if (tracked && item.status === 'accepted') {
-            void refresh();
-          }
-        }
-        pendingSentRef.current = next;
-      } catch {
-        return;
-      }
-    };
-    void check();
-    const intervalId = setInterval(() => void check(), SENT_POLL_MS);
-    return () => clearInterval(intervalId);
-  }, [isVisible, refresh, showToast]);
-
-  const popupRequest =
-    session && session.partner_status === 'training'
-      ? null
-      : (requests.find((item) => !laterIds.has(item.id)) ?? null);
-
-  const handleLater = () => {
-    if (!popupRequest) return;
-    setLaterIds((prev) => new Set(prev).add(popupRequest.id));
-  };
-
-  const handleAccept = async () => {
-    if (!popupRequest || busy) return;
-    setBusy('accept');
-    try {
-      const res = await acceptRequest(popupRequest.id);
-      acceptedByMeRef.current.add(res.shared_session_id);
-      setSharedPartner({ userId: res.partner.user_id, username: res.partner.username });
-      showToast({ message: `Entrenando con @${res.partner.username}`, type: 'success' });
-      await Promise.all([refresh(), reload()]);
-    } catch (err) {
+    const granted = await requestLocationPermission();
+    if (!granted) {
       showToast({
-        message:
-          isApiError(err) && err.status === 409
-            ? 'La solicitud ya no está disponible'
-            : 'No se pudo aceptar la solicitud.',
+        message: 'Necesitamos tu ubicación para mostrarte a la gente de tu gimnasio.',
         type: 'error',
       });
-      setLaterIds((prev) => new Set(prev).add(popupRequest.id));
-      await reload();
-    } finally {
-      setBusy(null);
+      void Linking.openSettings();
+      return;
     }
-  };
+    setConfirmOpen(true);
+  }, [isVisible, showToast, turnOff, visibilityBusy]);
 
-  const handleReject = async () => {
-    if (!popupRequest || busy) return;
-    setBusy('reject');
+  const confirmActivate = async () => {
+    setVisibilityBusy(true);
     try {
-      await rejectRequest(popupRequest.id);
-    } catch {
-      setLaterIds((prev) => new Set(prev).add(popupRequest.id));
+      const coords = await getCurrentLocationCoords({ allowCached: true });
+      await activateVisibility({
+        lat: coords.lat,
+        lon: coords.lon,
+        muscle_group_id: workoutId ? muscleGroupId : null,
+      });
+      setIsVisible(true);
+      setConfirmOpen(false);
+      showToast({ message: 'Ahora eres visible en tu gimnasio', type: 'success' });
+    } catch (err) {
+      setConfirmOpen(false);
+      showToast({
+        message:
+          isApiError(err) || isLocationError(err)
+            ? err.message
+            : 'No se pudo activar la visibilidad.',
+        type: 'error',
+      });
     } finally {
-      setBusy(null);
-      await reload();
+      setVisibilityBusy(false);
     }
   };
 
-  const markAcceptedByMe = useCallback((sessionId: string) => {
-    acceptedByMeRef.current.add(sessionId);
-  }, []);
+  const trainTogether = useCallback(
+    async (candidate: PartnerCandidate, routineId: string | null) => {
+      if (!useWorkoutStore.getState().workoutId) {
+        try {
+          await startWorkout(routineId);
+        } catch {
+          showToast({ message: 'No se pudo iniciar el entrenamiento', type: 'error' });
+          return false;
+        }
+      }
+      if (!useWorkoutStore.getState().workoutId) return false;
+      return invites.inviteFriend(candidate);
+    },
+    [invites, showToast],
+  );
 
   return (
     <CommunityContext.Provider
       value={{
         isVisible,
-        setVisible: setIsVisible,
-        incomingCount: count,
-        incomingRequests: requests,
-        reloadIncomingRequests: reload,
+        visibilityBusy,
+        toggleVisibility,
+        friendRequests,
+        friendRequestCount: friendRequests.received.length,
+        reloadFriendRequests,
         session,
         refreshSession: refresh,
         leaveSession: leave,
         dismissSession: dismiss,
-        markAcceptedByMe,
         sentInvite: invites.sentInvite,
         inviteFriend: invites.inviteFriend,
         cancelSentInvite: invites.cancelSentInvite,
+        trainTogether,
       }}
     >
       {children}
@@ -185,14 +212,17 @@ export function CommunityProvider({
         onReject={() => void invites.rejectIncoming()}
         onLater={invites.postponeIncoming}
       />
-      <IncomingRequestSheet
-        request={joinedPartner || invites.incomingInvite ? null : popupRequest}
-        busy={busy}
-        onAccept={() => void handleAccept()}
-        onReject={() => void handleReject()}
-        onLater={handleLater}
-      />
       <PartnerJoinedSheet username={joinedPartner} onClose={() => setJoinedPartner(null)} />
+      <ConfirmDialog
+        visible={confirmOpen}
+        title="Hacerte visible"
+        message="La gente que esté en tu gimnasio verá tu nombre, a qué distancia aproximada estás y si estás entrenando. Nunca verán tu ubicación exacta. Se desactiva sola cuando cierras la app."
+        confirmText="Hacerme visible"
+        cancelText="Cancelar"
+        loading={visibilityBusy}
+        onConfirm={() => void confirmActivate()}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </CommunityContext.Provider>
   );
 }

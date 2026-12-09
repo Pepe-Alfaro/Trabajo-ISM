@@ -24,6 +24,10 @@ export type VisibilityPayload = {
 export type NearbyUser = {
   user_id: string;
   username: string;
+  display_name?: string | null;
+  avatar_url?: string | null;
+  training?: boolean;
+  friend_relation?: FriendRelation;
   distance_label: string;
   muscle_group: MuscleGroupRef | null;
   accepts_requests: boolean;
@@ -35,24 +39,7 @@ export type RequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
 export type RequestUserRef = {
   user_id: string;
   username: string;
-};
-
-export type TrainingRequestItem = {
-  id: string;
-  from: RequestUserRef;
-  to: RequestUserRef;
-  message: string | null;
-  status: RequestStatus;
-  created_at: string;
-  from_muscle_group: string | null;
-  distance_label: string | null;
-};
-
-export type AcceptRequestResponse = {
-  request_id: string;
-  status: 'accepted';
-  shared_session_id: string;
-  partner: RequestUserRef;
+  avatar_url?: string | null;
 };
 
 export type PartnerStatus = 'training' | 'finished' | 'left';
@@ -109,6 +96,8 @@ export type PartnerCandidate = {
   user_id: string;
   username: string;
   display_name: string | null;
+  avatar_url?: string | null;
+  is_friend?: boolean;
   sessions_together: number;
   last_trained_at: string | null;
 };
@@ -118,3 +107,44 @@ export type InviteAcceptResponse = {
   shared_session_id: string;
   partner: RequestUserRef;
 };
+
+export type FriendRelation = 'none' | 'friend' | 'sent' | 'received';
+
+export type FriendActivity = 'training' | 'visible' | 'offline';
+
+export type UserCard = {
+  user_id: string;
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
+};
+
+export type Friend = UserCard & {
+  activity: FriendActivity;
+  muscle_group: MuscleGroupRef | null;
+  sessions_together: number;
+  last_trained_at: string | null;
+  friends_since: string | null;
+};
+
+export type FriendRequest = {
+  id: string;
+  user: UserCard;
+  created_at: string;
+};
+
+export type FriendRequests = {
+  received: FriendRequest[];
+  sent: FriendRequest[];
+};
+
+export type FriendRequestResult = {
+  relation: FriendRelation;
+  request_id: string | null;
+};
+
+export type UserSearchResult = UserCard & {
+  relation: FriendRelation;
+  request_id: string | null;
+};
+

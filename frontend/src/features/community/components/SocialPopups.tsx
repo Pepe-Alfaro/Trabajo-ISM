@@ -3,10 +3,8 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/core/components';
+import { Button, UserAvatar } from '@/core/components';
 import { font, useTheme } from '@/core/theme';
-
-import type { TrainingRequestItem } from '../types';
 
 export function Sheet({
   visible,
@@ -37,83 +35,16 @@ export function Sheet({
   );
 }
 
-export function Avatar({ name, size = 64 }: { name: string; size?: number }): React.JSX.Element {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={[
-        styles.avatar,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.primary },
-      ]}
-    >
-      <Text style={[styles.avatarText, { color: colors.primaryText, fontSize: size * 0.4 }]}>
-        {name.charAt(0).toUpperCase()}
-      </Text>
-    </View>
-  );
-}
-
-export function IncomingRequestSheet({
-  request,
-  busy,
-  onAccept,
-  onReject,
-  onLater,
+export function Avatar({
+  name,
+  url,
+  size = 64,
 }: {
-  request: TrainingRequestItem | null;
-  busy: 'accept' | 'reject' | null;
-  onAccept: () => void;
-  onReject: () => void;
-  onLater: () => void;
+  name: string;
+  url?: string | null;
+  size?: number;
 }): React.JSX.Element {
-  const { colors } = useTheme();
-  const details = [request?.from_muscle_group, request?.distance_label ? `a ${request.distance_label}` : null]
-    .filter(Boolean)
-    .join(' · ');
-  return (
-    <Sheet visible={request !== null} onClose={busy ? () => undefined : onLater}>
-      {request ? (
-        <>
-          <View style={styles.header}>
-            <Avatar name={request.from.username} />
-            <View style={styles.headerText}>
-              <Text style={[styles.overline, { color: colors.textMuted }]}>Solicitud para entrenar</Text>
-              <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-                @{request.from.username}
-              </Text>
-              {details ? (
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>{details}</Text>
-              ) : null}
-            </View>
-          </View>
-          {request.message ? (
-            <View style={[styles.message, { backgroundColor: colors.surfaceVariant }]}>
-              <Text style={[styles.messageText, { color: colors.text }]}>“{request.message}”</Text>
-            </View>
-          ) : null}
-          <Text style={[styles.body, { color: colors.textSecondary }]}>
-            Si aceptas, veréis en vuestro entreno por qué ejercicio va cada uno y cuándo está
-            descansando.
-          </Text>
-          <View style={styles.actions}>
-            <Button
-              title="Aceptar"
-              onPress={onAccept}
-              loading={busy === 'accept'}
-              disabled={busy !== null}
-            />
-            <Button
-              title="Ahora no"
-              variant="secondary"
-              onPress={onReject}
-              loading={busy === 'reject'}
-              disabled={busy !== null}
-            />
-          </View>
-        </>
-      ) : null}
-    </Sheet>
-  );
+  return <UserAvatar name={name} url={url} size={size} tone="primary" />;
 }
 
 export function PartnerJoinedSheet({
