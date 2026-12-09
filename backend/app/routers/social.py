@@ -8,6 +8,11 @@ from pydantic import AfterValidator
 from app.core.deps import CurrentUser, DbSession
 from app.db.models.training_request import RequestStatus
 from app.models.social import (
+    PartnerCandidateOut,
+    WorkoutInviteAcceptIn,
+    WorkoutInviteAcceptOut,
+    WorkoutInviteCreateIn,
+    WorkoutInviteOut,
     LiveProgressIn,
     SharedSessionStatusOut,
     NearbyUserOut,
@@ -19,7 +24,7 @@ from app.models.social import (
     VisibilityIn,
     VisibilityOut,
 )
-from app.utils import shared_session_service, social_service
+from app.utils import invite_service, shared_session_service, social_service
 
 social_router = APIRouter(prefix="/social", tags=["social"])
 
@@ -151,4 +156,59 @@ def leave_shared_session(
     db: DbSession,
 ) -> None:
     shared_session_service.leave_session(db, current_user.id)
+
+
+@social_router.get("/partners", response_model=list[PartnerCandidateOut])
+def list_partner_candidates(
+    current_user: CurrentUser,
+    db: DbSession,
+    q: Annotated[str | None, Query(max_length=30)] = None,
+) -> list[PartnerCandidateOut]:
+    return invite_service.list_partner_candidates(db, current_user.id, q)
+
+
+@social_router.get("/invites", response_model=list[WorkoutInviteOut])
+def list_invites(
+    current_user: CurrentUser,
+    db: DbSession,
+    box: Annotated[Literal["received", "sent"], Query()] = "received",
+) -> list[WorkoutInviteOut]:
+    return invite_service.list_invites(db, current_user.id, box)
+
+
+@social_router.post("/invites", response_model=WorkoutInviteOut, status_code=status.HTTP_201_CREATED)
+def create_invite(
+    body: WorkoutInviteCreateIn,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> WorkoutInviteOut:
+    return invite_service.create_invite(db, current_user.id, body)
+
+
+@social_router.post("/invites/{invite_id}/accept", response_model=WorkoutInviteAcceptOut)
+def accept_invite(
+    invite_id: UUID,
+    current_user: CurrentUser,
+    db: DbSession,
+    body: WorkoutInviteAcceptIn | None = None,
+) -> WorkoutInviteAcceptOut:
+    return invite_service.accept_invite(db, current_user.id, invite_id, body or WorkoutInviteAcceptIn())
+
+
+@social_router.post("/invites/{invite_id}/reject", status_code=status.HTTP_204_NO_CONTENT)
+def reject_invite(
+    invite_id: UUID,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> None:
+    invite_service.reject_invite(db, current_user.id, invite_id)
+
+
+@social_router.post("/invites/{invite_id}/cancel", status_code=status.HTTP_204_NO_CONTENT)
+def cancel_invite(
+    invite_id: UUID,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> None:
+    invite_service.cancel_invite(db, current_user.id, invite_id)
 

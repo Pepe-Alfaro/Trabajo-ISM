@@ -10,6 +10,7 @@ from app.db.models.training_request import RequestStatus, TrainingRequest
 from app.db.models.user import User
 from app.db.models.workout import Workout, WorkoutStatus
 from app.db.models.workout_exercise import WorkoutExercise
+from app.db.models.workout_invite import WorkoutInvite
 from app.db.models.workout_set import WorkoutSet
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
     "User",
     "Workout",
     "WorkoutExercise",
+    "WorkoutInvite",
     "WorkoutSet",
     "WorkoutStatus",
 ]

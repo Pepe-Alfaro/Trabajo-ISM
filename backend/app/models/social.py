@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.db.models.training_request import RequestStatus
-from app.models.workouts import MuscleGroupOut
+from app.models.workouts import MuscleGroupOut, WorkoutStartOut
 
 
 class VisibilityIn(BaseModel):
@@ -133,3 +133,38 @@ class SharedSessionOut(BaseModel):
 
 class SharedSessionStatusOut(BaseModel):
     session: SharedSessionOut | None
+
+
+class WorkoutInviteCreateIn(BaseModel):
+    receiver_id: UUID
+
+
+class WorkoutInviteOut(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: UUID
+    from_user: RequestUserOut = Field(alias="from", serialization_alias="from")
+    to_user: RequestUserOut = Field(alias="to", serialization_alias="to")
+    routine_name: str | None
+    exercise_count: int
+    muscle_groups: list[str]
+    status: RequestStatus
+    created_at: datetime
+
+
+class WorkoutInviteAcceptIn(BaseModel):
+    discard_active: bool = False
+
+
+class WorkoutInviteAcceptOut(BaseModel):
+    workout: WorkoutStartOut
+    shared_session_id: UUID
+    partner: RequestUserOut
+
+
+class PartnerCandidateOut(BaseModel):
+    user_id: UUID
+    username: str
+    display_name: str | None
+    sessions_together: int
+    last_trained_at: datetime | None
