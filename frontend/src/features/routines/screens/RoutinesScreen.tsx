@@ -1,33 +1,29 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { CompositeNavigationProp } from '@react-navigation/native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useState } from 'react';
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useState } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import {
+  ActionSheet,
   Button,
   ConfirmDialog,
   EmptyState,
   ErrorState,
+  LargeTitle,
   LoadingView,
   Screen,
   useToast,
 } from '@/core/components';
+import { formatRelativeDays, pluralize } from '@/core/format';
 import type { MainTabParamList, RootStackParamList } from '@/core/navigation/types';
-import { useTheme } from '@/core/theme';
-import { startWorkout } from '@/features/workout';
+import { font, useTheme } from '@/core/theme';
+import { lastDoneFor, useTrainingOverview } from '@/features/home';
+import { startWorkout, useActiveWorkout } from '@/features/workout';
 
-import { deleteRoutine, listRoutines } from '../api';
+import { deleteRoutine } from '../api';
 import type { RoutineSummary } from '../types';
 
 type RoutinesNavProp = CompositeNavigationProp<
@@ -37,56 +33,31 @@ type RoutinesNavProp = CompositeNavigationProp<
 
 export function RoutinesScreen(): React.JSX.Element {
   const navigation = useNavigation<RoutinesNavProp>();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors } = useTheme();
   const { showToast } = useToast();
+  const { hasActive } = useActiveWorkout();
+  const { data, loading, refreshing, error, reload } = useTrainingOverview();
 
-  const [routines, setRoutines] = useState<RoutineSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [startingEmptyWorkout, setStartingEmptyWorkout] = useState(false);
-
+  const [startingId, setStartingId] = useState<string | null>(null);
   const [menuRoutine, setMenuRoutine] = useState<RoutineSummary | null>(null);
   const [routineToDelete, setRoutineToDelete] = useState<RoutineSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadRoutines = useCallback(async (isRefresh = false) => {
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
+  const routines = data?.routines ?? [];
+
+  const handleStart = async (routine: RoutineSummary) => {
+    if (hasActive) {
+      navigation.navigate('ActiveWorkout');
+      return;
     }
-    setError(null);
-
+    if (startingId) return;
+    setStartingId(routine.id);
     try {
-      const data = await listRoutines();
-      setRoutines(data);
+      await startWorkout(routine.id);
     } catch {
-      setError('No se pudieron cargar tus rutinas. Inténtalo de nuevo.');
+      showToast({ message: 'No se pudo empezar el entrenamiento', type: 'error' });
     } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadRoutines(false);
-    }, [loadRoutines]),
-  );
-
-  const handleStartEmptyWorkout = async () => {
-    if (startingEmptyWorkout) return;
-    setStartingEmptyWorkout(true);
-    try {
-      await startWorkout(null);
-    } catch {
-      showToast({
-        message: 'No se pudo iniciar el entrenamiento libre',
-        type: 'error',
-      });
-    } finally {
-      setStartingEmptyWorkout(false);
+      setStartingId(null);
     }
   };
 
@@ -95,9 +66,9 @@ export function RoutinesScreen(): React.JSX.Element {
     setDeleting(true);
     try {
       await deleteRoutine(routineToDelete.id);
-      setRoutines((prev) => prev.filter((r) => r.id !== routineToDelete.id));
       showToast({ message: 'Rutina eliminada', type: 'success' });
       setRoutineToDelete(null);
+      await reload(false);
     } catch {
       showToast({ message: 'No se pudo eliminar la rutina', type: 'error' });
     } finally {
@@ -106,194 +77,149 @@ export function RoutinesScreen(): React.JSX.Element {
   };
 
   const renderRoutineCard = ({ item }: { item: RoutineSummary }) => {
-    const exerciseLabel =
-      item.exercise_count === 1 ? '1 ejercicio' : `${item.exercise_count} ejercicios`;
-
+    const lastDone = lastDoneFor(data, item.name);
+    const starting = startingId === item.id;
     return (
       <Pressable
         onPress={() => navigation.navigate('RoutineDetail', { routineId: item.id })}
         onLongPress={() => setMenuRoutine(item)}
+        accessibilityRole="button"
+        accessibilityHint="Mantén pulsado para ver opciones"
         style={({ pressed }) => [
           styles.card,
-          {
-            backgroundColor: colors.card,
-            borderColor: colors.border,
-            borderRadius: borderRadius.md,
-            padding: spacing.md,
-            marginBottom: spacing.sm,
-            opacity: pressed ? 0.9 : 1,
-          },
+          { backgroundColor: colors.surface, transform: [{ scale: pressed ? 0.985 : 1 }] },
         ]}
       >
-        <View style={styles.cardHeader}>
-          <View style={styles.cardTitleWrap}>
-            <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>
-              {item.name}
+        <View style={styles.cardText}>
+          <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>
+            {item.name}
+          </Text>
+          <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+            {pluralize(item.exercise_count, 'ejercicio', 'ejercicios')}
+            {' · '}
+            {lastDone ? formatRelativeDays(lastDone) : 'Sin hacer aún'}
+          </Text>
+          {item.muscle_groups.length > 0 ? (
+            <Text style={[styles.cardMuscles, { color: colors.textMuted }]} numberOfLines={1}>
+              {item.muscle_groups.join(' · ')}
             </Text>
-            <Text style={[styles.cardSubtitle, { color: colors.textSecondary }]}>
-              {exerciseLabel}
-            </Text>
-          </View>
-
-          <Pressable
-            onPress={() => setMenuRoutine(item)}
-            hitSlop={10}
-            style={styles.moreButton}
-            accessibilityLabel={`Opciones para ${item.name}`}
-          >
-            <Ionicons name="ellipsis-vertical" size={20} color={colors.textSecondary} />
-          </Pressable>
+          ) : null}
         </View>
-
-        {item.muscle_groups.length > 0 && (
-          <View style={[styles.chipsRow, { marginTop: spacing.sm, gap: spacing.xs }]}>
-            {item.muscle_groups.map((mg) => (
-              <View
-                key={mg}
-                style={[
-                  styles.muscleChip,
-                  {
-                    backgroundColor: colors.chipBackground,
-                    borderRadius: borderRadius.full,
-                  },
-                ]}
-              >
-                <Text style={[styles.muscleChipText, { color: colors.chipText }]}>{mg}</Text>
-              </View>
-            ))}
-          </View>
-        )}
+        <Pressable
+          onPress={() => handleStart(item)}
+          accessibilityRole="button"
+          accessibilityLabel={`Empezar ${item.name}`}
+          disabled={starting}
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.play,
+            {
+              backgroundColor: colors.primary,
+              opacity: starting ? 0.6 : 1,
+              transform: [{ scale: pressed ? 0.94 : 1 }],
+            },
+          ]}
+        >
+          <Ionicons name="play" size={20} color={colors.primaryText} />
+        </Pressable>
       </Pressable>
     );
   };
 
-  if (loading && routines.length === 0) {
+  const body = (() => {
+    if (loading && !data) return <LoadingView message="Cargando rutinas..." />;
+    if (error && !data) {
+      return (
+        <ErrorState
+          title="Sin conexión"
+          message="No hemos podido cargar tus rutinas. Comprueba tu conexión."
+          onRetry={() => reload(false)}
+        />
+      );
+    }
+    if (routines.length === 0) {
+      return (
+        <EmptyState
+          icon="barbell-outline"
+          title="Aún no tienes rutinas"
+          message="Crea una con tus ejercicios y series objetivo, o empieza un entreno libre desde Inicio."
+        />
+      );
+    }
     return (
-      <Screen>
-        <LoadingView message="Cargando rutinas..." />
-      </Screen>
+      <FlatList
+        data={routines}
+        keyExtractor={(item) => item.id}
+        renderItem={renderRoutineCard}
+        contentContainerStyle={styles.list}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => reload(true)}
+            tintColor={colors.primary}
+          />
+        }
+      />
     );
-  }
+  })();
+
+  const empty = !loading && !error && routines.length === 0;
 
   return (
     <Screen>
-      <View style={[styles.container, { paddingHorizontal: spacing.md }]}>
-        {/* Header actions */}
-        <View style={[styles.header, { paddingVertical: spacing.md, gap: spacing.sm }]}>
-          <View style={styles.headerTopRow}>
-            <Text style={[styles.screenTitle, { color: colors.text }]}>Rutinas</Text>
-            <Button
-              title="+ Crear rutina"
-              onPress={() => navigation.navigate('RoutineEditor', {})}
-              style={styles.createButton}
+      <LargeTitle title="Mis rutinas" />
+      <View style={styles.flex}>{body}</View>
+      <View style={styles.footer}>
+        <Button
+          title={empty ? 'Crear primera rutina' : 'Crear rutina'}
+          variant={empty ? 'primary' : 'secondary'}
+          icon={
+            <Ionicons
+              name="add"
+              size={22}
+              color={empty ? colors.primaryText : colors.text}
             />
-          </View>
-
-          <Button
-            title="Entrenamiento vacío"
-            variant="secondary"
-            loading={startingEmptyWorkout}
-            onPress={handleStartEmptyWorkout}
-            icon={<Ionicons name="flash-outline" size={18} color={colors.text} />}
-          />
-        </View>
-
-        {error ? (
-          <ErrorState message={error} onRetry={() => loadRoutines(false)} />
-        ) : routines.length === 0 ? (
-          <EmptyState
-            icon="clipboard-outline"
-            title="Sin rutinas"
-            message="Crea tu primera rutina"
-            actionLabel="+ Crear rutina"
-            onAction={() => navigation.navigate('RoutineEditor', {})}
-          />
-        ) : (
-          <FlatList
-            data={routines}
-            keyExtractor={(item) => item.id}
-            renderItem={renderRoutineCard}
-            contentContainerStyle={{ paddingBottom: spacing.xl }}
-            showsVerticalScrollIndicator={false}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={() => loadRoutines(true)}
-                tintColor={colors.primary}
-              />
-            }
-          />
-        )}
+          }
+          onPress={() => navigation.navigate('RoutineEditor', {})}
+        />
       </View>
 
-      {/* Card options modal */}
-      <Modal
+      <ActionSheet
         visible={menuRoutine !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setMenuRoutine(null)}
-      >
-        <Pressable style={styles.menuBackdrop} onPress={() => setMenuRoutine(null)}>
-          <View
-            style={[
-              styles.menuCard,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderRadius: borderRadius.md,
-                padding: spacing.sm,
-              },
-            ]}
-          >
-            <Text
-              style={[styles.menuTitle, { color: colors.textSecondary, padding: spacing.sm }]}
-              numberOfLines={1}
-            >
-              {menuRoutine?.name}
-            </Text>
+        title={menuRoutine?.name}
+        onClose={() => setMenuRoutine(null)}
+        options={
+          menuRoutine
+            ? [
+                {
+                  label: 'Empezar',
+                  icon: 'play',
+                  tone: 'primary',
+                  onPress: () => handleStart(menuRoutine),
+                },
+                {
+                  label: 'Editar',
+                  icon: 'create-outline',
+                  onPress: () =>
+                    navigation.navigate('RoutineEditor', { routineId: menuRoutine.id }),
+                },
+                {
+                  label: 'Eliminar',
+                  icon: 'trash-outline',
+                  tone: 'danger',
+                  onPress: () => setRoutineToDelete(menuRoutine),
+                },
+              ]
+            : []
+        }
+      />
 
-            <Pressable
-              onPress={() => {
-                const target = menuRoutine;
-                setMenuRoutine(null);
-                if (target) {
-                  navigation.navigate('RoutineEditor', { routineId: target.id });
-                }
-              }}
-              style={({ pressed }) => [
-                styles.menuOption,
-                { borderRadius: borderRadius.sm, opacity: pressed ? 0.7 : 1 },
-              ]}
-            >
-              <Ionicons name="create-outline" size={20} color={colors.text} />
-              <Text style={[styles.menuOptionText, { color: colors.text }]}>Editar</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                const target = menuRoutine;
-                setMenuRoutine(null);
-                if (target) {
-                  setRoutineToDelete(target);
-                }
-              }}
-              style={({ pressed }) => [
-                styles.menuOption,
-                { borderRadius: borderRadius.sm, opacity: pressed ? 0.7 : 1 },
-              ]}
-            >
-              <Ionicons name="trash-outline" size={20} color={colors.danger} />
-              <Text style={[styles.menuOptionText, { color: colors.danger }]}>Eliminar</Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Modal>
-
-      {/* Delete confirmation */}
       <ConfirmDialog
         visible={routineToDelete !== null}
-        title="Eliminar rutina"
-        message="No se puede deshacer. Tu historial se conserva."
+        title="¿Eliminar rutina?"
+        message={`Se eliminará «${routineToDelete?.name ?? ''}». Tu historial de entrenos se conserva.`}
         confirmText="Eliminar"
         cancelText="Cancelar"
         variant="danger"
@@ -306,81 +232,51 @@ export function RoutinesScreen(): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  flex: {
     flex: 1,
   },
-  header: {},
-  headerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+  list: {
+    paddingHorizontal: 16,
+    paddingBottom: 24,
   },
-  screenTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-  },
-  createButton: {
-    minWidth: 136,
+  separator: {
+    height: 12,
   },
   card: {
-    borderWidth: 1,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  cardTitleWrap: {
-    flex: 1,
-    gap: 4,
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  cardSubtitle: {
-    fontSize: 13,
-  },
-  moreButton: {
-    padding: 4,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  muscleChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  muscleChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  menuBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  menuCard: {
-    borderWidth: 1,
-  },
-  menuTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  menuOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 14,
+    borderRadius: 20,
+    padding: 20,
+    gap: 16,
   },
-  menuOptionText: {
-    fontSize: 16,
-    fontWeight: '600',
+  cardText: {
+    flex: 1,
+  },
+  cardTitle: {
+    ...font('600'),
+    fontSize: 20,
+    letterSpacing: -0.2,
+  },
+  cardMeta: {
+    ...font('500'),
+    fontSize: 14,
+    marginTop: 6,
+  },
+  cardMuscles: {
+    ...font('400'),
+    fontSize: 13,
+    marginTop: 6,
+  },
+  play: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
 });
-

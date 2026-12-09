@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/core/components';
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 
 import { formatRestSeconds } from '../utils';
 
@@ -19,6 +20,8 @@ export type ExerciseConfigSheetProps = {
   initialValues: ExerciseConfigValues;
   onConfirm: (values: ExerciseConfigValues) => void;
   onCancel: () => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 };
 
 const MIN_SETS = 1;
@@ -35,8 +38,11 @@ export function ExerciseConfigSheet({
   initialValues,
   onConfirm,
   onCancel,
+  onMoveUp,
+  onMoveDown,
 }: ExerciseConfigSheetProps): React.JSX.Element {
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const [sets, setSets] = useState(initialValues.sets);
   const [reps, setReps] = useState(initialValues.reps);
@@ -50,38 +56,28 @@ export function ExerciseConfigSheet({
     setRestSeconds(Math.min(MAX_REST, Math.max(MIN_REST, snappedRest)));
   }, [visible, initialValues]);
 
-  const handleConfirm = () => {
-    onConfirm({
-      sets,
-      reps,
-      rest_seconds: restSeconds,
-    });
-  };
-
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} />
-        <View
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onCancel}
+    >
+      <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onCancel}>
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
           style={[
             styles.sheet,
-            {
-              backgroundColor: colors.surface,
-              borderTopLeftRadius: borderRadius.lg,
-              borderTopRightRadius: borderRadius.lg,
-              padding: spacing.lg,
-            },
+            { backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, 16) + 12 },
           ]}
         >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+          <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
             {exerciseName}
           </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Configura las series, repeticiones y tiempo de descanso
-          </Text>
 
-          <View style={[styles.controlsContainer, { gap: spacing.md, marginVertical: spacing.lg }]}>
+          <View style={styles.controls}>
             <StepperRow
               label="Series"
               displayValue={String(sets)}
@@ -90,7 +86,6 @@ export function ExerciseConfigSheet({
               onDecrement={() => setSets((v) => Math.max(MIN_SETS, v - 1))}
               onIncrement={() => setSets((v) => Math.min(MAX_SETS, v + 1))}
             />
-
             <StepperRow
               label="Repeticiones"
               displayValue={String(reps)}
@@ -99,7 +94,6 @@ export function ExerciseConfigSheet({
               onDecrement={() => setReps((v) => Math.max(MIN_REPS, v - 1))}
               onIncrement={() => setReps((v) => Math.min(MAX_REPS, v + 1))}
             />
-
             <StepperRow
               label="Descanso"
               displayValue={formatRestSeconds(restSeconds)}
@@ -110,16 +104,35 @@ export function ExerciseConfigSheet({
             />
           </View>
 
-          <View style={[styles.actions, { gap: spacing.sm }]}>
-            <View style={styles.actionItem}>
-              <Button title="Cancelar" variant="secondary" onPress={onCancel} />
+          {onMoveUp || onMoveDown ? (
+            <View style={styles.moveRow}>
+              <Button
+                title="Subir"
+                variant="secondary"
+                size="md"
+                disabled={!onMoveUp}
+                onPress={() => onMoveUp?.()}
+                icon={<Ionicons name="arrow-up" size={18} color={colors.text} />}
+                style={styles.flex}
+              />
+              <Button
+                title="Bajar"
+                variant="secondary"
+                size="md"
+                disabled={!onMoveDown}
+                onPress={() => onMoveDown?.()}
+                icon={<Ionicons name="arrow-down" size={18} color={colors.text} />}
+                style={styles.flex}
+              />
             </View>
-            <View style={styles.actionItem}>
-              <Button title="Aceptar" onPress={handleConfirm} />
-            </View>
-          </View>
-        </View>
-      </View>
+          ) : null}
+
+          <Button
+            title="Aplicar"
+            onPress={() => onConfirm({ sets, reps, rest_seconds: restSeconds })}
+          />
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }
@@ -141,119 +154,104 @@ function StepperRow({
   onDecrement,
   onIncrement,
 }: StepperRowProps): React.JSX.Element {
-  const { colors, borderRadius, spacing } = useTheme();
+  const { colors } = useTheme();
 
-  return (
-    <View
-      style={[
-        styles.stepperRow,
+  const renderButton = (icon: 'remove' | 'add', enabled: boolean, onPress: () => void) => (
+    <Pressable
+      onPress={onPress}
+      disabled={!enabled}
+      accessibilityRole="button"
+      accessibilityLabel={`${icon === 'add' ? 'Aumentar' : 'Reducir'} ${label.toLowerCase()}`}
+      style={({ pressed }) => [
+        styles.stepButton,
         {
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-          borderRadius: borderRadius.md,
-          paddingHorizontal: spacing.md,
-          paddingVertical: spacing.sm,
+          backgroundColor: colors.surfaceStrong,
+          opacity: enabled ? 1 : 0.35,
+          transform: [{ scale: pressed ? 0.94 : 1 }],
         },
       ]}
     >
-      <Text style={[styles.stepperLabel, { color: colors.text }]}>{label}</Text>
-      <View style={styles.stepperControls}>
-        <Pressable
-          onPress={onDecrement}
-          disabled={!canDecrement}
-          style={({ pressed }) => [
-            styles.stepperButton,
-            {
-              backgroundColor: colors.surfaceVariant,
-              borderRadius: borderRadius.sm,
-              opacity: !canDecrement ? 0.35 : pressed ? 0.7 : 1,
-            },
-          ]}
-          accessibilityLabel={`Reducir ${label.toLowerCase()}`}
-        >
-          <Ionicons name="remove" size={20} color={colors.text} />
-        </Pressable>
+      <Ionicons name={icon} size={22} color={colors.text} />
+    </Pressable>
+  );
 
-        <Text style={[styles.stepperValue, { color: colors.text }]}>{displayValue}</Text>
-
-        <Pressable
-          onPress={onIncrement}
-          disabled={!canIncrement}
-          style={({ pressed }) => [
-            styles.stepperButton,
-            {
-              backgroundColor: colors.surfaceVariant,
-              borderRadius: borderRadius.sm,
-              opacity: !canIncrement ? 0.35 : pressed ? 0.7 : 1,
-            },
-          ]}
-          accessibilityLabel={`Aumentar ${label.toLowerCase()}`}
-        >
-          <Ionicons name="add" size={20} color={colors.text} />
-        </Pressable>
+  return (
+    <View style={[styles.stepRow, { backgroundColor: colors.surfaceVariant }]}>
+      <Text style={[styles.stepLabel, { color: colors.textSecondary }]}>{label}</Text>
+      <View style={styles.stepControls}>
+        {renderButton('remove', canDecrement, onDecrement)}
+        <Text style={[styles.stepValue, { color: colors.text }]}>{displayValue}</Text>
+        {renderButton('add', canIncrement, onIncrement)}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    paddingBottom: 28,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 20,
+    paddingTop: 10,
   },
   handle: {
-    width: 40,
+    width: 36,
     height: 4,
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 16,
+    marginBottom: 18,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    ...font('700'),
+    fontSize: 22,
+    letterSpacing: -0.3,
   },
-  subtitle: {
-    fontSize: 13,
-    marginTop: 4,
+  controls: {
+    gap: 8,
+    marginVertical: 20,
   },
-  controlsContainer: {},
-  stepperRow: {
+  stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderWidth: 1,
+    borderRadius: 14,
+    paddingLeft: 16,
+    paddingRight: 8,
+    height: 64,
   },
-  stepperLabel: {
+  stepLabel: {
+    ...font('500'),
     fontSize: 15,
-    fontWeight: '600',
   },
-  stepperControls: {
+  stepControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
-  stepperButton: {
-    width: 38,
-    height: 38,
+  stepButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepperValue: {
-    minWidth: 54,
+  stepValue: {
+    ...font('600'),
+    fontSize: 20,
+    minWidth: 64,
     textAlign: 'center',
-    fontSize: 17,
-    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  actions: {
+  moveRow: {
     flexDirection: 'row',
-  },
-  actionItem: {
-    flex: 1,
+    gap: 8,
+    marginBottom: 12,
   },
 });
-
