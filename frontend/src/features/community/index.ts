@@ -13,6 +13,7 @@ export {
 } from './api';
 export { SendRequestSheet } from './components/SendRequestSheet';
 export type { SendRequestSheetProps } from './components/SendRequestSheet';
+export { PartnerCard } from './components/PartnerCard';
 export { VisibilityToggle } from './components/VisibilityToggle';
 export type { VisibilityToggleProps } from './components/VisibilityToggle';
 export { useIncomingRequests } from './hooks/useIncomingRequests';

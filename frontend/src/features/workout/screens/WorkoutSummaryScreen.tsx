@@ -12,6 +12,7 @@ export type WorkoutSummaryScreenProps = {
   summary: FinishWorkoutResponse;
   routineName?: string | null;
   totalSets?: number;
+  partnerName?: string | null;
   onViewHistory: () => void;
   onDone: () => void;
 };
@@ -20,6 +21,7 @@ export function WorkoutSummaryScreen({
   summary,
   routineName,
   totalSets,
+  partnerName,
   onViewHistory,
   onDone,
 }: WorkoutSummaryScreenProps): React.JSX.Element {
@@ -92,7 +94,9 @@ export function WorkoutSummaryScreen({
         {summary.is_shared ? (
           <View style={[styles.shared, { backgroundColor: colors.surface }]}>
             <Ionicons name="people-outline" size={20} color={accent} />
-            <Text style={[styles.sharedText, { color: colors.text }]}>Sesión compartida</Text>
+            <Text style={[styles.sharedText, { color: colors.text }]}>
+              {partnerName ? `Entrenado con @${partnerName}` : 'Sesión compartida'}
+            </Text>
           </View>
         ) : null}
       </ScrollView>

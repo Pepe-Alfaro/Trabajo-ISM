@@ -16,7 +16,7 @@ import { formatNumber } from '@/core/format';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { useSettings } from '@/core/settings';
 import { font, useTheme } from '@/core/theme';
-import { VisibilityToggle } from '@/features/community';
+import { PartnerCard, VisibilityToggle } from '@/features/community';
 import { ExercisePicker, type ExerciseSummary } from '@/features/exercises';
 
 import { type EditingCell, ExerciseBlock } from '../components/ExerciseBlock';
@@ -87,6 +87,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     summary: FinishWorkoutResponse;
     routineName: string | null;
     totalSets: number;
+    partnerName: string | null;
   } | null>(null);
   const [editing, setEditing] = useState<EditingCell | null>(null);
   const [draft, setDraft] = useState('');
@@ -255,6 +256,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         summary={completedSummary.summary}
         routineName={completedSummary.routineName}
         totalSets={completedSummary.totalSets}
+        partnerName={completedSummary.partnerName}
         onViewHistory={() => navigation.navigate('MainTabs', { screen: 'History' })}
         onDone={() => navigation.navigate('MainTabs', { screen: 'Home' })}
       />
@@ -285,6 +287,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     if (editing) closeKeypad();
     setSubmittingFinish(true);
     const sessionRoutineName = routineName;
+    const partnerName = sharedPartner?.username ?? null;
     const totalSets = completedSetsCount + incompleteSetsCount;
     const pendingNotificationId = rest?.notificationId;
     try {
@@ -292,7 +295,12 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
       if (result.ok) {
         await cancelRestNotification(pendingNotificationId);
         setFinishDialogVisible(false);
-        setCompletedSummary({ summary: result.summary, routineName: sessionRoutineName, totalSets });
+        setCompletedSummary({
+          summary: result.summary,
+          routineName: sessionRoutineName,
+          totalSets,
+          partnerName,
+        });
         return;
       }
       if (result.reason === 'offline') {
@@ -362,12 +370,8 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
       />
       <View style={styles.socialRow}>
         <VisibilityToggle workoutActive={workoutId !== null} muscleGroupId={currentMuscleGroupId} />
-        {sharedPartner ? (
-          <Text style={[styles.partner, { color: colors.textSecondary }]} numberOfLines={1}>
-            Con @{sharedPartner.username}
-          </Text>
-        ) : null}
       </View>
+      <PartnerCard />
 
       <ScrollView
         style={styles.flex}
@@ -530,11 +534,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 8,
-  },
-  partner: {
-    ...font('500'),
-    fontSize: 13,
-    flex: 1,
   },
   scroll: {
     paddingTop: 8,
