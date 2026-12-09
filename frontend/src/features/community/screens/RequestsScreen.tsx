@@ -17,7 +17,7 @@ export function RequestsScreen(): React.JSX.Element {
   const navigation = useNavigation();
   const { colors, spacing, borderRadius } = useTheme();
   const { showToast } = useToast();
-  const { reloadIncomingRequests } = useCommunity();
+  const { reloadIncomingRequests, markAcceptedByMe, refreshSession } = useCommunity();
 
   const [tab, setTab] = useState<BoxTab>('received');
   const [items, setItems] = useState<TrainingRequestItem[]>([]);
@@ -59,6 +59,7 @@ export function RequestsScreen(): React.JSX.Element {
     setBusyId(item.id);
     try {
       const res = await acceptRequest(item.id);
+      markAcceptedByMe(res.shared_session_id);
       setSharedPartner({
         userId: res.partner.user_id,
         username: res.partner.username,
@@ -67,7 +68,7 @@ export function RequestsScreen(): React.JSX.Element {
         message: `Entrenando con @${res.partner.username}`,
         type: 'success',
       });
-      await Promise.all([loadRequests(tab, true), reloadIncomingRequests()]);
+      await Promise.all([loadRequests(tab, true), reloadIncomingRequests(), refreshSession()]);
     } catch (err) {
       if (isApiError(err) && err.status === 409) {
         showToast({
