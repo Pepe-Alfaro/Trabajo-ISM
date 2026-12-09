@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { isApiError } from '@/core/api';
 import { ConfirmDialog, useToast } from '@/core/components';
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 
 import { activateVisibility, deactivateVisibility, getVisibility } from '../api';
 import { useOptionalCommunity } from '../CommunityContext';
@@ -145,36 +145,36 @@ export function VisibilityToggle({
         style={({ pressed }) => [
           styles.pill,
           {
-            backgroundColor: visible ? colors.success + '20' : colors.surfaceVariant,
-            borderColor: visible ? colors.success : colors.border,
+            backgroundColor: visible ? colors.primarySoft : colors.surfaceVariant,
+            borderColor: visible ? colors.primary : 'transparent',
             borderRadius: borderRadius.full,
-            paddingVertical: spacing.xs + 2,
-            paddingHorizontal: spacing.md,
-            opacity: pressed ? 0.85 : 1,
+            height: 36,
+            paddingHorizontal: spacing.md - 4,
+            transform: [{ scale: pressed ? 0.96 : 1 }],
           },
         ]}
       >
         {busy ? (
           <ActivityIndicator
             size="small"
-            color={visible ? colors.success : colors.textSecondary}
+            color={visible ? colors.primaryStrong : colors.textSecondary}
             style={styles.icon}
           />
         ) : (
           <Ionicons
-            name={visible ? 'radio-button-on' : 'eye-off-outline'}
+            name={visible ? 'radio-button-on' : 'people-outline'}
             size={16}
-            color={visible ? colors.success : colors.textSecondary}
+            color={visible ? colors.primaryStrong : colors.textSecondary}
             style={styles.icon}
           />
         )}
         <Text
           style={[
             styles.label,
-            { color: visible ? colors.success : colors.textSecondary },
+            { color: visible ? colors.primaryStrong : colors.textSecondary },
           ]}
         >
-          {visible ? 'Visible' : 'No visible'}
+          {visible ? 'Visible para otros' : 'Entrenar acompañado'}
         </Text>
       </Pressable>
 
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   label: {
+    ...font('600'),
     fontSize: 13,
-    fontWeight: '700',
   },
 });

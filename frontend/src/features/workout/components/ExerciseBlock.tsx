@@ -1,263 +1,270 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  Modal,
-  PanResponder,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, ConfirmDialog } from '@/core/components';
-import { useTheme } from '@/core/theme';
+import { ActionSheet, ConfirmDialog } from '@/core/components';
+import { formatNumber, formatRest, formatSet } from '@/core/format';
+import { font, useTheme } from '@/core/theme';
 
 import type { ExerciseEntry, SetEntry } from '../types';
-import { formatRestClock } from '../utils';
-import { SetRow } from './SetRow';
+import type { KeypadField } from './Keypad';
 
-const SWIPE_DELETE_THRESHOLD = -80;
-
-type SwipeableSetRowProps = {
-  set: SetEntry;
-  previous?: { setNumber: number; weightKg: number; reps: number };
-  onUpdate: (patch: { weightKg?: number | null; reps?: number | null }) => void;
-  onToggleComplete: () => boolean;
-  onSwipeDelete: () => void;
+export type EditingCell = {
+  exerciseLocalId: string;
+  setLocalId: string;
+  field: KeypadField;
 };
-
-function SwipeableSetRow({
-  set,
-  previous,
-  onUpdate,
-  onToggleComplete,
-  onSwipeDelete,
-}: SwipeableSetRowProps): React.JSX.Element {
-  const { colors, borderRadius } = useTheme();
-  const translateX = useRef(new Animated.Value(0)).current;
-  const onSwipeDeleteRef = useRef(onSwipeDelete);
-  onSwipeDeleteRef.current = onSwipeDelete;
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_evt, gestureState) =>
-          gestureState.dx < -12 &&
-          Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5,
-        onPanResponderMove: (_evt, gestureState) => {
-          const clamped = Math.min(0, Math.max(-120, gestureState.dx));
-          translateX.setValue(clamped);
-        },
-        onPanResponderRelease: (_evt, gestureState) => {
-          if (gestureState.dx <= SWIPE_DELETE_THRESHOLD) {
-            Animated.spring(translateX, {
-              toValue: 0,
-              useNativeDriver: true,
-            }).start();
-            onSwipeDeleteRef.current();
-            return;
-          }
-          Animated.spring(translateX, {
-            toValue: 0,
-            useNativeDriver: true,
-          }).start();
-        },
-        onPanResponderTerminate: () => {
-          Animated.spring(translateX, {
-            toValue: 0,
-            useNativeDriver: true,
-          }).start();
-        },
-      }),
-    [translateX],
-  );
-
-  return (
-    <View style={[styles.swipeContainer, { borderRadius: borderRadius.sm }]}>
-      <View style={[styles.deleteBackdrop, { backgroundColor: colors.danger }]}>
-        <Ionicons name="trash-outline" size={16} color={colors.dangerText} />
-        <Text style={[styles.deleteLabel, { color: colors.dangerText }]}>Eliminar</Text>
-      </View>
-
-      <Animated.View
-        style={{ transform: [{ translateX }] }}
-        {...panResponder.panHandlers}
-      >
-        <SetRow
-          set={set}
-          previous={previous}
-          onUpdate={onUpdate}
-          onToggleComplete={onToggleComplete}
-        />
-      </Animated.View>
-    </View>
-  );
-}
 
 export type ExerciseBlockProps = {
   entry: ExerciseEntry;
+  editing: EditingCell | null;
+  draftText: string;
+  onSelectCell: (setLocalId: string, field: KeypadField) => void;
   onAddSet: () => void;
   onRemoveSet: (setLocalId: string) => void;
-  onUpdateSet: (
-    setLocalId: string,
-    patch: { weightKg?: number | null; reps?: number | null },
-  ) => void;
   onToggleSetComplete: (setLocalId: string) => boolean;
   onRemoveExercise: () => void;
+  onInvalidComplete: () => void;
 };
 
-export function ExerciseBlock({
-  entry,
-  onAddSet,
-  onRemoveSet,
-  onUpdateSet,
-  onToggleSetComplete,
-  onRemoveExercise,
-}: ExerciseBlockProps): React.JSX.Element {
-  const { colors, spacing, borderRadius } = useTheme();
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [confirmRemoveExercise, setConfirmRemoveExercise] = useState(false);
-  const [pendingDeleteSet, setPendingDeleteSet] = useState<SetEntry | null>(null);
-  const [confirmOnlySetDelete, setConfirmOnlySetDelete] = useState(false);
-
-  const handleRequestRemoveSet = (set: SetEntry) => {
-    if (entry.sets.length <= 1) {
-      setConfirmOnlySetDelete(true);
-      return;
-    }
-    if (set.completed) {
-      setPendingDeleteSet(set);
-      return;
-    }
-    onRemoveSet(set.localId);
-  };
-
+function Cell({
+  value,
+  state,
+  onPress,
+  accessibilityLabel,
+  width,
+}: {
+  value: string;
+  state: 'done' | 'editing' | 'todo';
+  onPress: () => void;
+  accessibilityLabel: string;
+  width: number;
+}): React.JSX.Element {
+  const { colors } = useTheme();
+  const done = state === 'done';
+  const editing = state === 'editing';
   return (
-    <View
-      style={[
-        styles.card,
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [
+        styles.cell,
         {
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-          borderRadius: borderRadius.md,
-          padding: spacing.md,
-          gap: spacing.sm,
+          width,
+          backgroundColor: done ? 'transparent' : colors.surfaceVariant,
+          borderColor: editing ? colors.primary : 'transparent',
+          transform: [{ scale: pressed ? 0.97 : 1 }],
         },
       ]}
     >
-      <View style={styles.header}>
-        <View style={styles.titleBlock}>
-          <Text style={[styles.exerciseName, { color: colors.text }]} numberOfLines={2}>
-            {entry.exercise.name}
-          </Text>
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            {entry.exercise.muscle_group.name} · Descanso {formatRestClock(entry.restSeconds)}
-          </Text>
-        </View>
+      <Text
+        style={[styles.cellText, { color: done || editing ? colors.text : colors.textFaint }]}
+        numberOfLines={1}
+      >
+        {value}
+      </Text>
+      {editing ? <View style={[styles.caret, { backgroundColor: colors.primary }]} /> : null}
+    </Pressable>
+  );
+}
 
-        <Pressable
-          onPress={() => setMenuVisible(true)}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={`Opciones de ${entry.exercise.name}`}
-          style={({ pressed }) => [
-            styles.menuButton,
-            {
-              backgroundColor: colors.surfaceVariant,
-              borderRadius: borderRadius.full,
-              opacity: pressed ? 0.7 : 1,
-            },
+export function ExerciseBlock({
+  entry,
+  editing,
+  draftText,
+  onSelectCell,
+  onAddSet,
+  onRemoveSet,
+  onToggleSetComplete,
+  onRemoveExercise,
+  onInvalidComplete,
+}: ExerciseBlockProps): React.JSX.Element {
+  const { colors, isDark } = useTheme();
+  const accent = isDark ? colors.primary : colors.primaryStrong;
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [setMenu, setSetMenu] = useState<SetEntry | null>(null);
+  const [confirmRemoveExercise, setConfirmRemoveExercise] = useState(false);
+
+  const completed = entry.sets.filter((s) => s.completed).length;
+  const meta = `${entry.sets.length} ${entry.sets.length === 1 ? 'serie' : 'series'}${
+    entry.restSeconds > 0 ? ` · Descanso ${formatRest(entry.restSeconds)}` : ''
+  }`;
+
+  const requestRemoveExercise = () => {
+    if (completed > 0) {
+      setConfirmRemoveExercise(true);
+    } else {
+      onRemoveExercise();
+    }
+  };
+
+  const renderSet = (set: SetEntry, index: number) => {
+    const previous = entry.previous[index];
+    const isEditingRow = editing?.setLocalId === set.localId;
+    const weightValue = set.weightKg === null ? '—' : formatNumber(set.weightKg, 2);
+    const repsValue = set.reps === null ? '—' : String(set.reps);
+    const weightEditing = isEditingRow && editing?.field === 'weight';
+    const repsEditing = isEditingRow && editing?.field === 'reps';
+    const baseState = set.completed ? 'done' : 'todo';
+
+    return (
+      <Pressable
+        key={set.localId}
+        onLongPress={() => setSetMenu(set)}
+        delayLongPress={350}
+        accessibilityHint="Mantén pulsado para eliminar la serie"
+        style={[
+          styles.setRow,
+          {
+            backgroundColor: set.completed
+              ? colors.primarySoft
+              : isEditingRow
+                ? colors.surface
+                : 'transparent',
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.setNumber,
+            { color: set.completed ? accent : isEditingRow ? colors.text : colors.textMuted },
           ]}
         >
-          <Ionicons name="ellipsis-horizontal" size={18} color={colors.textSecondary} />
+          {set.setNumber}
+        </Text>
+        <Text style={[styles.previous, { color: colors.textMuted }]} numberOfLines={1}>
+          {previous ? formatSet(previous.weightKg, previous.reps) : '—'}
+        </Text>
+        <Cell
+          width={80}
+          value={weightEditing ? draftText : weightValue}
+          state={weightEditing ? 'editing' : baseState}
+          onPress={() => onSelectCell(set.localId, 'weight')}
+          accessibilityLabel={`Peso de la serie ${set.setNumber}: ${weightValue} kilos`}
+        />
+        <Cell
+          width={64}
+          value={repsEditing ? draftText : repsValue}
+          state={repsEditing ? 'editing' : baseState}
+          onPress={() => onSelectCell(set.localId, 'reps')}
+          accessibilityLabel={`Repeticiones de la serie ${set.setNumber}: ${repsValue}`}
+        />
+        <Pressable
+          onPress={() => {
+            const ok = onToggleSetComplete(set.localId);
+            if (!ok) onInvalidComplete();
+          }}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: set.completed }}
+          accessibilityLabel={`Serie ${set.setNumber} completada`}
+          hitSlop={4}
+          style={({ pressed }) => [
+            styles.check,
+            set.completed
+              ? { backgroundColor: colors.primary }
+              : { borderWidth: 2, borderColor: colors.surfaceStrong },
+            { transform: [{ scale: pressed ? 0.94 : 1 }] },
+          ]}
+        >
+          {set.completed ? <Ionicons name="checkmark" size={24} color={colors.primaryText} /> : null}
+        </Pressable>
+      </Pressable>
+    );
+  };
+
+  return (
+    <View style={styles.block}>
+      <View style={styles.header}>
+        <View style={styles.headerText}>
+          <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
+            {entry.exercise.name}
+          </Text>
+          <Text style={[styles.meta, { color: colors.textMuted }]}>{meta}</Text>
+        </View>
+        <Pressable
+          onPress={() => setMenuVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`Opciones de ${entry.exercise.name}`}
+          hitSlop={6}
+          style={styles.more}
+        >
+          <Ionicons name="ellipsis-horizontal" size={22} color={colors.textMuted} />
         </Pressable>
       </View>
 
-      <View style={[styles.tableHeader, { paddingHorizontal: spacing.xs }]}>
-        <Text style={[styles.headerCell, styles.setCol, { color: colors.textMuted }]}>
+      <View style={styles.columns}>
+        <Text
+          style={[styles.columnLabel, styles.colSetLabel, { color: colors.textFaint }]}
+          numberOfLines={1}
+        >
           Serie
         </Text>
-        <Text style={[styles.headerCell, styles.prevCol, { color: colors.textMuted }]}>
-          Anterior
-        </Text>
-        <Text style={[styles.headerCell, styles.inputCol, { color: colors.textMuted }]}>
-          kg
-        </Text>
-        <Text style={[styles.headerCell, styles.inputCol, { color: colors.textMuted }]}>
-          Reps
-        </Text>
-        <View style={styles.checkCol}>
-          <Ionicons name="checkmark" size={14} color={colors.textMuted} />
-        </View>
+        <Text style={[styles.columnLabel, styles.colPrev, { color: colors.textFaint }]}>Anterior</Text>
+        <Text style={[styles.columnLabel, styles.colKg, { color: colors.textFaint }]}>kg</Text>
+        <Text style={[styles.columnLabel, styles.colReps, { color: colors.textFaint }]}>Reps</Text>
+        <View style={styles.colCheck} />
       </View>
 
-      <View style={{ gap: spacing.xs }}>
-        {entry.sets.map((set, index) => (
-          <SwipeableSetRow
-            key={set.localId}
-            set={set}
-            previous={entry.previous[index]}
-            onUpdate={(patch) => onUpdateSet(set.localId, patch)}
-            onToggleComplete={() => onToggleSetComplete(set.localId)}
-            onSwipeDelete={() => handleRequestRemoveSet(set)}
-          />
-        ))}
-      </View>
+      <View style={styles.sets}>{entry.sets.map(renderSet)}</View>
 
-      <Button
-        title="+ Añadir serie"
-        variant="secondary"
+      <Pressable
         onPress={onAddSet}
-        style={styles.addSetButton}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.addSet,
+          { backgroundColor: colors.surface, transform: [{ scale: pressed ? 0.985 : 1 }] },
+        ]}
+      >
+        <Ionicons name="add" size={20} color={colors.textSecondary} />
+        <Text style={[styles.addSetText, { color: colors.textSecondary }]}>Añadir serie</Text>
+      </Pressable>
+
+      <ActionSheet
+        visible={menuVisible}
+        title={entry.exercise.name}
+        onClose={() => setMenuVisible(false)}
+        options={[
+          { label: 'Añadir serie', icon: 'add', onPress: onAddSet },
+          {
+            label: 'Quitar ejercicio',
+            icon: 'trash-outline',
+            tone: 'danger',
+            onPress: requestRemoveExercise,
+          },
+        ]}
       />
 
-      <Modal
-        visible={menuVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setMenuVisible(false)}
-      >
-        <Pressable style={styles.menuBackdrop} onPress={() => setMenuVisible(false)}>
-          <View
-            style={[
-              styles.menuSheet,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderRadius: borderRadius.md,
-                padding: spacing.sm,
-              },
-            ]}
-          >
-            <Pressable
-              onPress={() => {
-                setMenuVisible(false);
-                setConfirmRemoveExercise(true);
-              }}
-              style={({ pressed }) => [
-                styles.menuOption,
-                {
-                  borderRadius: borderRadius.sm,
-                  backgroundColor: pressed ? colors.surfaceVariant : 'transparent',
-                  padding: spacing.sm,
-                },
-              ]}
-            >
-              <Ionicons name="trash-outline" size={18} color={colors.danger} />
-              <Text style={[styles.menuOptionText, { color: colors.danger }]}>
-                Eliminar ejercicio
-              </Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Modal>
+      <ActionSheet
+        visible={setMenu !== null}
+        title={setMenu ? `Serie ${setMenu.setNumber}` : undefined}
+        onClose={() => setSetMenu(null)}
+        options={
+          setMenu
+            ? [
+                entry.sets.length <= 1
+                  ? {
+                      label: 'Quitar ejercicio',
+                      icon: 'trash-outline',
+                      tone: 'danger',
+                      onPress: requestRemoveExercise,
+                    }
+                  : {
+                      label: 'Eliminar serie',
+                      icon: 'trash-outline',
+                      tone: 'danger',
+                      onPress: () => onRemoveSet(setMenu.localId),
+                    },
+              ]
+            : []
+        }
+      />
 
       <ConfirmDialog
         visible={confirmRemoveExercise}
-        title="Eliminar ejercicio"
-        message={`¿Quieres quitar "${entry.exercise.name}" de este entrenamiento?`}
-        confirmText="Eliminar ejercicio"
+        title="¿Quitar ejercicio?"
+        message={`Perderás ${completed === 1 ? 'la serie registrada' : `las ${completed} series registradas`} de ${entry.exercise.name}.`}
+        confirmText="Quitar"
         cancelText="Cancelar"
         variant="danger"
         onConfirm={() => {
@@ -266,135 +273,132 @@ export function ExerciseBlock({
         }}
         onCancel={() => setConfirmRemoveExercise(false)}
       />
-
-      <ConfirmDialog
-        visible={pendingDeleteSet !== null}
-        title="Eliminar serie completada"
-        message={
-          pendingDeleteSet
-            ? `¿Seguro que quieres borrar la serie ${pendingDeleteSet.setNumber}? Ya está marcada como completada.`
-            : ''
-        }
-        confirmText="Eliminar"
-        cancelText="Cancelar"
-        variant="danger"
-        onConfirm={() => {
-          if (pendingDeleteSet) {
-            onRemoveSet(pendingDeleteSet.localId);
-          }
-          setPendingDeleteSet(null);
-        }}
-        onCancel={() => setPendingDeleteSet(null)}
-      />
-
-      <ConfirmDialog
-        visible={confirmOnlySetDelete}
-        title="Última serie del ejercicio"
-        message={`Es la única serie de "${entry.exercise.name}". ¿Quieres eliminar el ejercicio completo?`}
-        confirmText="Eliminar ejercicio"
-        cancelText="Cancelar"
-        variant="danger"
-        onConfirm={() => {
-          setConfirmOnlySetDelete(false);
-          onRemoveExercise();
-        }}
-        onCancel={() => setConfirmOnlySetDelete(false)}
-      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
+  block: {
+    paddingHorizontal: 12,
+    paddingBottom: 20,
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
+    alignItems: 'center',
+    paddingLeft: 8,
+    paddingRight: 4,
   },
-  titleBlock: {
+  headerText: {
     flex: 1,
     gap: 2,
   },
-  exerciseName: {
-    fontSize: 16,
-    fontWeight: '700',
+  name: {
+    ...font('600'),
+    fontSize: 18,
   },
   meta: {
-    fontSize: 12,
-    fontWeight: '500',
+    ...font('400'),
+    fontSize: 13,
   },
-  menuButton: {
-    width: 32,
-    height: 32,
+  more: {
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tableHeader: {
+  columns: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingTop: 6,
+    paddingBottom: 4,
   },
-  headerCell: {
+  columnLabel: {
+    ...font('600'),
     fontSize: 11,
-    fontWeight: '700',
+    letterSpacing: 0.9,
     textTransform: 'uppercase',
+  },
+  colSetLabel: {
+    width: 44,
+    marginRight: -12,
     textAlign: 'center',
   },
-  setCol: {
-    width: 28,
-  },
-  prevCol: {
-    width: 68,
-  },
-  inputCol: {
+  colPrev: {
     flex: 1,
   },
-  checkCol: {
-    width: 36,
-    alignItems: 'center',
+  colKg: {
+    width: 80,
+    textAlign: 'center',
   },
-  swipeContainer: {
-    overflow: 'hidden',
-    position: 'relative',
+  colReps: {
+    width: 64,
+    textAlign: 'center',
   },
-  deleteBackdrop: {
-    ...StyleSheet.absoluteFill,
+  colCheck: {
+    width: 48,
+  },
+  sets: {
+    gap: 4,
+  },
+  setRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingHorizontal: 14,
+    gap: 8,
+    height: 60,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+  },
+  setNumber: {
+    ...font('600'),
+    width: 32,
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  previous: {
+    ...font('500'),
+    flex: 1,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
+  },
+  cell: {
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cellText: {
+    ...font('600'),
+    fontSize: 18,
+    fontVariant: ['tabular-nums'],
+  },
+  caret: {
+    width: 2,
+    height: 20,
+    marginLeft: 2,
+    borderRadius: 1,
+  },
+  check: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addSet: {
+    height: 52,
+    borderRadius: 14,
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
   },
-  deleteLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  addSetButton: {
-    marginTop: 4,
-  },
-  menuBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  menuSheet: {
-    width: '100%',
-    maxWidth: 280,
-    borderWidth: 1,
-  },
-  menuOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  menuOptionText: {
+  addSetText: {
+    ...font('600'),
     fontSize: 15,
-    fontWeight: '600',
   },
 });
