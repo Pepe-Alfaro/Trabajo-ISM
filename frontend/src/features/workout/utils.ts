@@ -1,0 +1,57 @@
+import { isApiError } from '@/core/api';
+
+let idCounter = 0;
+
+export function createLocalId(prefix: string): string {
+  idCounter += 1;
+  return `${prefix}-${Date.now()}-${idCounter}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function computeElapsedSeconds(startedAt: string | null): number {
+  if (!startedAt) return 0;
+  const startedMs = new Date(startedAt).getTime();
+  if (!Number.isFinite(startedMs)) return 0;
+  return Math.max(0, Math.floor((Date.now() - startedMs) / 1000));
+}
+
+export function formatElapsedTime(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  if (hours > 0) {
+    return `${hours}:${mm}:${ss}`;
+  }
+  return `${minutes}:${ss}`;
+}
+
+export function formatRestClock(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.ceil(totalSeconds));
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function formatWeight(weightKg: number): string {
+  return Number.isInteger(weightKg) ? String(weightKg) : String(weightKg).replace('.', ',');
+}
+
+export function isLikelyNetworkError(error: unknown): boolean {
+  if (isApiError(error)) {
+    return error.status === 0;
+  }
+  if (error instanceof Error) {
+    return true;
+  }
+  if (typeof error === 'object' && error !== null) {
+    const record = error as Record<string, unknown>;
+    if (typeof record.status === 'number' && record.status >= 400) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
