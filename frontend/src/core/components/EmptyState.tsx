@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 
 import { Button } from './Button';
 
@@ -12,6 +12,7 @@ export interface EmptyStateProps {
   message: string;
   actionLabel?: string;
   onAction?: () => void;
+  actionVariant?: 'primary' | 'secondary';
 }
 
 function resolveIconName(icon?: string): keyof typeof Ionicons.glyphMap {
@@ -27,25 +28,24 @@ export function EmptyState({
   message,
   actionLabel,
   onAction,
+  actionVariant = 'secondary',
 }: EmptyStateProps): React.JSX.Element {
-  const { colors, spacing } = useTheme();
+  const { colors, borderRadius } = useTheme();
 
   return (
-    <View style={[styles.container, { padding: spacing.xl }]}>
-      <Ionicons name={resolveIconName(icon)} size={48} color={colors.textMuted} />
-      {title ? (
-        <Text style={[styles.title, { color: colors.text, marginTop: spacing.md }]}>
-          {title}
-        </Text>
-      ) : null}
-      <Text style={[styles.message, { color: colors.textSecondary, marginTop: spacing.sm }]}>
-        {message}
-      </Text>
+    <View style={styles.container}>
+      <View style={[styles.tile, { backgroundColor: colors.surface, borderRadius: borderRadius.lg }]}>
+        <Ionicons name={resolveIconName(icon)} size={28} color={colors.textMuted} />
+      </View>
+      {title ? <Text style={[styles.title, { color: colors.text }]}>{title}</Text> : null}
+      <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
       {actionLabel && onAction ? (
         <Button
           title={actionLabel}
           onPress={onAction}
-          style={{ marginTop: spacing.lg }}
+          variant={actionVariant}
+          size="md"
+          style={styles.action}
         />
       ) : null}
     </View>
@@ -57,15 +57,29 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 40,
+    paddingVertical: 32,
+  },
+  tile: {
+    width: 72,
+    height: 72,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
   },
   title: {
-    fontSize: 17,
-    fontWeight: '700',
+    ...font('600'),
+    fontSize: 20,
     textAlign: 'center',
+    marginBottom: 12,
   },
   message: {
-    fontSize: 14,
-    lineHeight: 20,
+    ...font('400'),
+    fontSize: 16,
+    lineHeight: 23,
     textAlign: 'center',
+  },
+  action: {
+    marginTop: 24,
   },
 });

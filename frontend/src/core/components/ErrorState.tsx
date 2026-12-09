@@ -1,37 +1,34 @@
-import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 
 import { Button } from './Button';
 
 export interface ErrorStateProps {
   message: string;
+  title?: string;
   onRetry?: () => void;
   retryLabel?: string;
 }
 
 export function ErrorState({
   message,
+  title = 'Algo ha fallado',
   onRetry,
   retryLabel = 'Reintentar',
 }: ErrorStateProps): React.JSX.Element {
-  const { colors, spacing } = useTheme();
+  const { colors, borderRadius } = useTheme();
 
   return (
-    <View style={[styles.container, { padding: spacing.xl }]}>
-      <Ionicons name="alert-circle-outline" size={48} color={colors.danger} />
-      <Text style={[styles.message, { color: colors.text, marginTop: spacing.md }]}>
-        {message}
-      </Text>
+    <View style={styles.container}>
+      <View style={[styles.tile, { backgroundColor: colors.dangerSoft, borderRadius: borderRadius.lg }]}>
+        <Text style={[styles.mark, { color: colors.danger }]}>!</Text>
+      </View>
+      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
       {onRetry ? (
-        <Button
-          title={retryLabel}
-          variant="secondary"
-          onPress={onRetry}
-          style={{ marginTop: spacing.lg }}
-        />
+        <Button title={retryLabel} onPress={onRetry} size="md" style={styles.action} />
       ) : null}
     </View>
   );
@@ -42,10 +39,33 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 40,
+    paddingVertical: 32,
+  },
+  tile: {
+    width: 72,
+    height: 72,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  mark: {
+    ...font('800'),
+    fontSize: 30,
+  },
+  title: {
+    ...font('600'),
+    fontSize: 20,
+    textAlign: 'center',
+    marginBottom: 12,
   },
   message: {
-    fontSize: 15,
-    lineHeight: 22,
+    ...font('400'),
+    fontSize: 16,
+    lineHeight: 23,
     textAlign: 'center',
+  },
+  action: {
+    marginTop: 24,
   },
 });
