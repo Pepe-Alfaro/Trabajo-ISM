@@ -1,10 +1,10 @@
 import React, { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { isApiError } from '@/core/api';
-import { Button, EmptyState, ErrorState, LoadingView, Screen, useToast } from '@/core/components';
-import { useTheme } from '@/core/theme';
+import { Button, EmptyState, ErrorState, LoadingView, NavBar, Screen, useToast } from '@/core/components';
+import { font, useTheme } from '@/core/theme';
 import { setSharedPartner } from '@/features/workout';
 
 import { acceptRequest, cancelRequest, listRequests, rejectRequest } from '../api';
@@ -14,6 +14,7 @@ import type { TrainingRequestItem } from '../types';
 type BoxTab = 'received' | 'sent';
 
 export function RequestsScreen(): React.JSX.Element {
+  const navigation = useNavigation();
   const { colors, spacing, borderRadius } = useTheme();
   const { showToast } = useToast();
   const { reloadIncomingRequests } = useCommunity();
@@ -191,6 +192,7 @@ export function RequestsScreen(): React.JSX.Element {
 
   return (
     <Screen>
+      <NavBar onBack={() => navigation.goBack()} title="Solicitudes" />
       <View
         style={[
           styles.tabs,
@@ -273,7 +275,7 @@ const styles = StyleSheet.create({
   },
   tabText: {
     fontSize: 14,
-    fontWeight: '700',
+    ...font('700'),
   },
   card: {
     borderWidth: 1,
@@ -285,12 +287,12 @@ const styles = StyleSheet.create({
   },
   username: {
     fontSize: 16,
-    fontWeight: '700',
+    ...font('700'),
   },
   statusTag: {
     fontSize: 12,
     textTransform: 'uppercase',
-    fontWeight: '600',
+    ...font('600'),
   },
   meta: {
     fontSize: 13,

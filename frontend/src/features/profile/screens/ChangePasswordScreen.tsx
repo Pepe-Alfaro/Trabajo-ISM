@@ -1,10 +1,10 @@
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, ScrollView } from 'react-native';
 
 import { isApiError } from '@/core/api';
-import { Button, Screen, TextField, useToast } from '@/core/components';
-import { useTheme } from '@/core/theme';
+import { Button, NavBar, Screen, TextField, useToast } from '@/core/components';
+import { font, useTheme } from '@/core/theme';
 import { validatePassword } from '@/features/auth';
 
 import { changePassword } from '../api';
@@ -62,7 +62,12 @@ export function ChangePasswordScreen(): React.JSX.Element {
   };
 
   return (
-    <Screen scroll contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}>
+    <Screen>
+      <NavBar onBack={() => navigation.goBack()} title="Cambiar contraseña" />
+      <ScrollView
+        contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
+        keyboardShouldPersistTaps="handled"
+      >
       <TextField
         label="Contraseña actual"
         value={currentPassword}
@@ -112,6 +117,7 @@ export function ChangePasswordScreen(): React.JSX.Element {
           disabled={saving}
         />
       </View>
+      </ScrollView>
     </Screen>
   );
 }
