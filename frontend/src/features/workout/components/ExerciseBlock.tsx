@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   deleteBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',

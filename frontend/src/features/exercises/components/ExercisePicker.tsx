@@ -393,7 +393,7 @@ export function ExercisePicker({
                   <View style={styles.footerLoader}>
                     <ActivityIndicator size="small" color={colors.primary} />
                   </View>
-                ) : null
+                ) : undefined
               }
             />
           )}

@@ -207,7 +207,7 @@ export function HistoryScreen(): React.JSX.Element {
                 <View style={styles.footerLoader}>
                   <ActivityIndicator size="small" color={colors.primary} />
                 </View>
-              ) : null
+              ) : undefined
             }
           />
         )}
