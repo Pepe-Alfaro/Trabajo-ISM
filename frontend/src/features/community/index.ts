@@ -1,4 +1,4 @@
-export { CommunityProvider, useCommunity } from './CommunityContext';
+export { CommunityProvider, useCommunity, useOptionalCommunity } from './CommunityContext';
 export {
   acceptRequest,
   activateVisibility,
@@ -13,7 +13,9 @@ export {
 } from './api';
 export { SendRequestSheet } from './components/SendRequestSheet';
 export type { SendRequestSheetProps } from './components/SendRequestSheet';
+export { InviteFriendSheet } from './components/InviteSheets';
 export { PartnerCard } from './components/PartnerCard';
+export { InviteFriendButton, PendingInviteCard } from './components/TrainTogether';
 export { VisibilityToggle } from './components/VisibilityToggle';
 export type { VisibilityToggleProps } from './components/VisibilityToggle';
 export { useIncomingRequests } from './hooks/useIncomingRequests';
@@ -25,6 +27,7 @@ export type {
   AcceptRequestResponse,
   MuscleGroupRef,
   NearbyUser,
+  PartnerCandidate,
   RequestStatus,
   RequestUserRef,
   TrainingRequestItem,

@@ -8,7 +8,7 @@ import { font, useTheme } from '@/core/theme';
 
 import type { TrainingRequestItem } from '../types';
 
-function Sheet({
+export function Sheet({
   visible,
   onClose,
   children,
@@ -37,7 +37,7 @@ function Sheet({
   );
 }
 
-function Avatar({ name, size = 64 }: { name: string; size?: number }): React.JSX.Element {
+export function Avatar({ name, size = 64 }: { name: string; size?: number }): React.JSX.Element {
   const { colors } = useTheme();
   return (
     <View

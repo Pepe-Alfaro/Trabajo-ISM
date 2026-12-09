@@ -5,10 +5,12 @@ import { useToast } from '@/core/components';
 import { setSharedPartner, useWorkoutStore } from '@/features/workout/store';
 
 import { acceptRequest, getVisibility, listRequests, rejectRequest } from './api';
+import { IncomingInviteSheet } from './components/InviteSheets';
 import { IncomingRequestSheet, PartnerJoinedSheet } from './components/SocialPopups';
 import { useIncomingRequests } from './hooks/useIncomingRequests';
 import { useSharedSession } from './hooks/useSharedSession';
-import type { SharedSession, TrainingRequestItem } from './types';
+import { useWorkoutInvites } from './hooks/useWorkoutInvites';
+import type { PartnerCandidate, SharedSession, TrainingRequestItem, WorkoutInvite } from './types';
 
 const SENT_POLL_MS = 8_000;
 
@@ -23,6 +25,9 @@ type CommunityContextValue = {
   leaveSession: () => Promise<void>;
   dismissSession: () => void;
   markAcceptedByMe: (sessionId: string) => void;
+  sentInvite: WorkoutInvite | null;
+  inviteFriend: (candidate: PartnerCandidate) => Promise<boolean>;
+  cancelSentInvite: () => Promise<void>;
 };
 
 const CommunityContext = createContext<CommunityContextValue | null>(null);
@@ -44,6 +49,13 @@ export function CommunityProvider({
   const knownSessionRef = useRef<string | null>(null);
   const acceptedByMeRef = useRef<Set<string>>(new Set());
   const pendingSentRef = useRef<Map<string, string>>(new Map());
+
+  const invites = useWorkoutInvites({
+    onSessionStarted: (sessionId) => {
+      if (sessionId) acceptedByMeRef.current.add(sessionId);
+      void refresh();
+    },
+  });
 
   const syncInitialVisibility = useCallback(async () => {
     try {
@@ -159,11 +171,22 @@ export function CommunityProvider({
         leaveSession: leave,
         dismissSession: dismiss,
         markAcceptedByMe,
+        sentInvite: invites.sentInvite,
+        inviteFriend: invites.inviteFriend,
+        cancelSentInvite: invites.cancelSentInvite,
       }}
     >
       {children}
+      <IncomingInviteSheet
+        invite={joinedPartner ? null : invites.incomingInvite}
+        hasActiveWorkout={workoutId !== null}
+        busy={invites.busy}
+        onAccept={(discard) => void invites.acceptIncoming(discard)}
+        onReject={() => void invites.rejectIncoming()}
+        onLater={invites.postponeIncoming}
+      />
       <IncomingRequestSheet
-        request={joinedPartner ? null : popupRequest}
+        request={joinedPartner || invites.incomingInvite ? null : popupRequest}
         busy={busy}
         onAccept={() => void handleAccept()}
         onReject={() => void handleReject()}

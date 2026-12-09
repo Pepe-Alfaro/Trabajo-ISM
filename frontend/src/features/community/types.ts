@@ -1,3 +1,5 @@
+import type { WorkoutStartResponse } from '@/features/workout/types';
+
 export type MuscleGroupRef = {
   id: number;
   name: string;
@@ -90,4 +92,29 @@ export type LiveProgressPayload = {
   completed_sets: number;
   total_sets: number;
   resting_until: string | null;
+};
+
+export type WorkoutInvite = {
+  id: string;
+  from: RequestUserRef;
+  to: RequestUserRef;
+  routine_name: string | null;
+  exercise_count: number;
+  muscle_groups: string[];
+  status: RequestStatus;
+  created_at: string;
+};
+
+export type PartnerCandidate = {
+  user_id: string;
+  username: string;
+  display_name: string | null;
+  sessions_together: number;
+  last_trained_at: string | null;
+};
+
+export type InviteAcceptResponse = {
+  workout: WorkoutStartResponse;
+  shared_session_id: string;
+  partner: RequestUserRef;
 };

@@ -10,6 +10,9 @@ import {
 } from './mocks';
 import type {
   AcceptRequestResponse,
+  InviteAcceptResponse,
+  PartnerCandidate,
+  WorkoutInvite,
   MuscleGroupRef,
   NearbyUser,
   LiveProgressPayload,
@@ -27,6 +30,48 @@ let mockNearby: NearbyUser[] = INITIAL_MOCK_NEARBY.map((u) => ({ ...u }));
 let mockReceived: TrainingRequestItem[] = INITIAL_MOCK_RECEIVED_REQUESTS.map((r) => ({ ...r }));
 let mockSent: TrainingRequestItem[] = INITIAL_MOCK_SENT_REQUESTS.map((r) => ({ ...r }));
 let mockSession: SharedSession | null = null;
+let mockSentInvites: WorkoutInvite[] = [];
+const MOCK_PARTNERS: PartnerCandidate[] = [
+  {
+    user_id: 'u-mock-carlos',
+    username: 'carlos_c',
+    display_name: 'Carlos',
+    sessions_together: 12,
+    last_trained_at: new Date(Date.now() - 86_400_000).toISOString(),
+  },
+  {
+    user_id: 'u-mock-laura',
+    username: 'laura_fit',
+    display_name: 'Laura',
+    sessions_together: 3,
+    last_trained_at: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+  },
+  {
+    user_id: 'u-mock-dani',
+    username: 'dani_lifts',
+    display_name: null,
+    sessions_together: 0,
+    last_trained_at: null,
+  },
+];
+
+function mockSessionWith(partner: { user_id: string; username: string }): SharedSession {
+  return {
+    id: `shared-mock-${Date.now()}`,
+    partner: { ...partner },
+    started_at: new Date().toISOString(),
+    partner_status: 'training',
+    partner_progress: {
+      workout_started_at: new Date().toISOString(),
+      exercises: [],
+      current_exercise: null,
+      completed_sets: 0,
+      total_sets: 0,
+      resting_until: null,
+      updated_at: null,
+    },
+  };
+}
 
 function resolveMuscleGroup(id: number | null): MuscleGroupRef | null {
   if (!id) return null;
@@ -309,5 +354,82 @@ export async function leaveSharedSession(): Promise<void> {
     return;
   }
   await apiClient.post<void>('/social/session/leave');
+}
+
+export async function listPartnerCandidates(query?: string): Promise<PartnerCandidate[]> {
+  if (USE_MOCKS) {
+    await mockDelay(150);
+    const term = (query ?? '').trim().replace(/^@/, '').toLowerCase();
+    return term
+      ? MOCK_PARTNERS.filter((p) => p.username.startsWith(term))
+      : MOCK_PARTNERS.filter((p) => p.sessions_together > 0);
+  }
+  return apiClient.get<PartnerCandidate[]>('/social/partners', {
+    params: query?.trim() ? { q: query.trim() } : undefined,
+  });
+}
+
+export async function listInvites(box: 'received' | 'sent'): Promise<WorkoutInvite[]> {
+  if (USE_MOCKS) {
+    await mockDelay(120);
+    return box === 'sent' ? mockSentInvites.map((i) => ({ ...i })) : [];
+  }
+  return apiClient.get<WorkoutInvite[]>('/social/invites', { params: { box } });
+}
+
+export async function sendInvite(receiverId: string): Promise<WorkoutInvite> {
+  if (USE_MOCKS) {
+    await mockDelay(200);
+    const me = getMockAuthUser();
+    const target = MOCK_PARTNERS.find((p) => p.user_id === receiverId) ?? MOCK_PARTNERS[0];
+    const invite: WorkoutInvite = {
+      id: `inv-mock-${Date.now()}`,
+      from: { user_id: me.id, username: me.username },
+      to: { user_id: target.user_id, username: target.username },
+      routine_name: null,
+      exercise_count: 0,
+      muscle_groups: [],
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    };
+    mockSentInvites = [invite];
+    setTimeout(() => {
+      if (mockSentInvites[0]?.id !== invite.id || mockSentInvites[0].status !== 'pending') return;
+      mockSentInvites = [{ ...invite, status: 'accepted' }];
+      mockSession = mockSessionWith(invite.to);
+    }, 6000);
+    return invite;
+  }
+  return apiClient.post<WorkoutInvite>('/social/invites', { receiver_id: receiverId });
+}
+
+export async function acceptInvite(
+  id: string,
+  discardActive: boolean,
+): Promise<InviteAcceptResponse> {
+  if (USE_MOCKS) {
+    await mockDelay(200);
+    throw { status: 409, code: 'INVITE_NOT_PENDING', message: 'La invitación ya no está disponible' };
+  }
+  return apiClient.post<InviteAcceptResponse>(`/social/invites/${id}/accept`, {
+    discard_active: discardActive,
+  });
+}
+
+export async function rejectInvite(id: string): Promise<void> {
+  if (USE_MOCKS) {
+    await mockDelay(120);
+    return;
+  }
+  await apiClient.post<void>(`/social/invites/${id}/reject`);
+}
+
+export async function cancelInvite(id: string): Promise<void> {
+  if (USE_MOCKS) {
+    await mockDelay(120);
+    mockSentInvites = mockSentInvites.map((i) => (i.id === id ? { ...i, status: 'cancelled' } : i));
+    return;
+  }
+  await apiClient.post<void>(`/social/invites/${id}/cancel`);
 }
 
