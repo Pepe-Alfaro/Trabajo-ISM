@@ -86,7 +86,19 @@ class TrainingRequestActionOut(BaseModel):
     status: Literal["rejected", "cancelled"]
 
 
+class LiveSetIn(BaseModel):
+    weight_kg: float | None = Field(default=None, ge=0, le=9999.99)
+    reps: int | None = Field(default=None, ge=0, le=999)
+    completed: bool = False
+
+
+class LiveExerciseIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    sets: list[LiveSetIn] = Field(default_factory=list, max_length=50)
+
+
 class LiveProgressIn(BaseModel):
+    exercises: list[LiveExerciseIn] = Field(default_factory=list, max_length=40)
     current_exercise: str | None = Field(default=None, max_length=120)
     completed_sets: int = Field(default=0, ge=0, le=999)
     total_sets: int = Field(default=0, ge=0, le=999)
@@ -102,6 +114,8 @@ class LiveProgressIn(BaseModel):
 
 
 class PartnerProgressOut(BaseModel):
+    workout_started_at: datetime
+    exercises: list[LiveExerciseIn]
     current_exercise: str | None
     completed_sets: int
     total_sets: int

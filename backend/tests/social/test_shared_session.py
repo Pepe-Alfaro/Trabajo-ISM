@@ -50,6 +50,7 @@ def test_both_users_see_session_and_partner_progress(auth_client) -> None:
     assert session_b["partner"]["username"] == "pair_a"
     assert session_a["partner_status"] == "training"
     assert session_a["partner_progress"]["updated_at"] is None
+    assert session_a["partner_progress"]["exercises"] == []
 
     resting_until = datetime.now(UTC) + timedelta(seconds=90)
     res = user_b.put(
@@ -59,6 +60,15 @@ def test_both_users_see_session_and_partner_progress(auth_client) -> None:
             "completed_sets": 3,
             "total_sets": 12,
             "resting_until": resting_until.isoformat(),
+            "exercises": [
+                {
+                    "name": "Sentadilla",
+                    "sets": [
+                        {"weight_kg": 100, "reps": 8, "completed": True},
+                        {"weight_kg": 100, "reps": None, "completed": False},
+                    ],
+                }
+            ],
         },
     )
     assert res.status_code == 204
@@ -69,6 +79,16 @@ def test_both_users_see_session_and_partner_progress(auth_client) -> None:
     assert progress["total_sets"] == 12
     assert progress["resting_until"] is not None
     assert progress["updated_at"] is not None
+    assert progress["workout_started_at"] is not None
+    assert progress["exercises"] == [
+        {
+            "name": "Sentadilla",
+            "sets": [
+                {"weight_kg": 100.0, "reps": 8, "completed": True},
+                {"weight_kg": 100.0, "reps": None, "completed": False},
+            ],
+        }
+    ]
 
 
 def test_partner_finishing_is_reported(auth_client) -> None:

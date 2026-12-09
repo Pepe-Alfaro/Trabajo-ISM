@@ -2,6 +2,7 @@ from typing import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "0002"
 down_revision: str | Sequence[str] | None = "0001"
@@ -21,6 +22,7 @@ def upgrade() -> None:
     )
     op.add_column("workouts", sa.Column("live_resting_until", sa.DateTime(timezone=True), nullable=True))
     op.add_column("workouts", sa.Column("live_updated_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column("workouts", sa.Column("live_snapshot", postgresql.JSONB(), nullable=True))
     op.add_column("shared_sessions", sa.Column("ended_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("shared_sessions", sa.Column("ended_by_id", sa.Uuid(), nullable=True))
     op.create_foreign_key(
@@ -37,6 +39,7 @@ def downgrade() -> None:
     op.drop_constraint(op.f("fk_shared_sessions_ended_by_id_users"), "shared_sessions", type_="foreignkey")
     op.drop_column("shared_sessions", "ended_by_id")
     op.drop_column("shared_sessions", "ended_at")
+    op.drop_column("workouts", "live_snapshot")
     op.drop_column("workouts", "live_updated_at")
     op.drop_column("workouts", "live_resting_until")
     op.drop_column("workouts", "live_total_sets")

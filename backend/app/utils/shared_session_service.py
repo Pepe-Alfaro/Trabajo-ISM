@@ -10,6 +10,7 @@ from app.db.models.shared_session import SharedSession
 from app.db.models.user import User
 from app.db.models.workout import Workout, WorkoutStatus
 from app.models.social import (
+    LiveExerciseIn,
     LiveProgressIn,
     PartnerProgressOut,
     RequestUserOut,
@@ -37,6 +38,7 @@ def update_live_progress(db: Session, user_id: UUID, data: LiveProgressIn) -> No
     workout.live_completed_sets = min(data.completed_sets, data.total_sets) if data.total_sets else 0
     workout.live_total_sets = data.total_sets
     workout.live_resting_until = data.resting_until
+    workout.live_snapshot = [exercise.model_dump() for exercise in data.exercises]
     workout.live_updated_at = datetime.now(UTC)
     db.flush()
 
@@ -74,6 +76,8 @@ def get_session_status(db: Session, user_id: UUID) -> SharedSessionStatusOut:
     progress = None
     if partner_workout is not None and status == "training":
         progress = PartnerProgressOut(
+            workout_started_at=partner_workout.started_at,
+            exercises=[LiveExerciseIn.model_validate(item) for item in partner_workout.live_snapshot or []],
             current_exercise=partner_workout.live_exercise_name,
             completed_sets=partner_workout.live_completed_sets,
             total_sets=partner_workout.live_total_sets,

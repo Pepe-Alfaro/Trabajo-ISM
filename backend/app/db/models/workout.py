@@ -3,6 +3,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     DateTime,
     Enum,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base_class import Base
@@ -52,3 +54,4 @@ class Workout(Base):
     live_total_sets: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
     live_resting_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     live_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    live_snapshot: Mapped[list | None] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))
