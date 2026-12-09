@@ -1,76 +1,105 @@
+import * as Location from 'expo-location';
+
 import { USE_MOCKS } from '@/core/api';
 
-type LocationCoords = {
+export type LocationCoords = {
   lat: number;
   lon: number;
 };
 
-type ExpoLocationModule = {
-  requestForegroundPermissionsAsync: () => Promise<{ status: string }>;
-  getCurrentPositionAsync: (options?: {
-    accuracy?: number;
-  }) => Promise<{ coords: { latitude: number; longitude: number } }>;
-  Accuracy?: { Balanced?: number };
-};
+export type LocationErrorCode = 'permission' | 'services' | 'unavailable';
 
-const LOCATION_PKG = 'expo-location';
+export class LocationError extends Error {
+  code: LocationErrorCode;
+
+  constructor(code: LocationErrorCode, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 const MOCK_COORDS: LocationCoords = { lat: 37.8882, lon: -4.7794 };
+const FRESH_TIMEOUT_MS = 10_000;
+const LAST_KNOWN_MAX_AGE_MS = 2 * 60_000;
+const LAST_KNOWN_REQUIRED_ACCURACY_M = 200;
 
-let cachedLocationModule: ExpoLocationModule | null | undefined;
+let lastCoords: { coords: LocationCoords; at: number } | null = null;
 
-async function getLocationModule(): Promise<ExpoLocationModule | null> {
-  if (cachedLocationModule !== undefined) {
-    return cachedLocationModule;
-  }
-  try {
-    const loaded = (await import(LOCATION_PKG)) as Partial<ExpoLocationModule>;
-    if (
-      typeof loaded.requestForegroundPermissionsAsync === 'function' &&
-      typeof loaded.getCurrentPositionAsync === 'function'
-    ) {
-      cachedLocationModule = {
-        requestForegroundPermissionsAsync: loaded.requestForegroundPermissionsAsync,
-        getCurrentPositionAsync: loaded.getCurrentPositionAsync,
-        Accuracy: loaded.Accuracy,
-      };
-      return cachedLocationModule;
-    }
-  } catch {
-    // expo-location aún no instalado
-  }
-  cachedLocationModule = null;
-  return null;
+export function isLocationError(err: unknown): err is LocationError {
+  return err instanceof LocationError;
 }
 
 export async function requestLocationPermission(): Promise<boolean> {
-  if (USE_MOCKS) {
-    return true;
-  }
-  const mod = await getLocationModule();
-  if (!mod) {
-    return true;
-  }
+  if (USE_MOCKS) return true;
   try {
-    const result = await mod.requestForegroundPermissionsAsync();
-    return result.status === 'granted';
+    const current = await Location.getForegroundPermissionsAsync();
+    if (current.granted) return true;
+    if (!current.canAskAgain) return false;
+    const result = await Location.requestForegroundPermissionsAsync();
+    return result.granted;
   } catch {
     return false;
   }
 }
 
-export async function getCurrentLocationCoords(): Promise<LocationCoords> {
-  if (USE_MOCKS) {
-    return { ...MOCK_COORDS };
-  }
-  const mod = await getLocationModule();
-  if (!mod) {
-    return { ...MOCK_COORDS };
-  }
-  const pos = await mod.getCurrentPositionAsync({
-    accuracy: mod.Accuracy?.Balanced,
+function remember(position: Location.LocationObject): LocationCoords {
+  const coords = { lat: position.coords.latitude, lon: position.coords.longitude };
+  lastCoords = { coords, at: Date.now() };
+  return coords;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
   });
-  return {
-    lat: pos.coords.latitude,
-    lon: pos.coords.longitude,
-  };
+}
+
+export async function getCurrentLocationCoords(
+  options: { allowCached?: boolean } = {},
+): Promise<LocationCoords> {
+  if (USE_MOCKS) return { ...MOCK_COORDS };
+
+  if (options.allowCached && lastCoords && Date.now() - lastCoords.at < 20_000) {
+    return { ...lastCoords.coords };
+  }
+
+  const permission = await Location.getForegroundPermissionsAsync().catch(() => null);
+  if (!permission?.granted) {
+    throw new LocationError(
+      'permission',
+      'Activa el permiso de ubicación para poder mostrarte a gente cercana.',
+    );
+  }
+
+  const servicesEnabled = await Location.hasServicesEnabledAsync().catch(() => true);
+  if (!servicesEnabled) {
+    throw new LocationError('services', 'Activa la ubicación del móvil para entrenar acompañado.');
+  }
+
+  const fresh = await withTimeout(
+    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+    FRESH_TIMEOUT_MS,
+  ).catch(() => null);
+  if (fresh) return remember(fresh);
+
+  const lastKnown = await Location.getLastKnownPositionAsync({
+    maxAge: LAST_KNOWN_MAX_AGE_MS,
+    requiredAccuracy: LAST_KNOWN_REQUIRED_ACCURACY_M,
+  }).catch(() => null);
+  if (lastKnown) return remember(lastKnown);
+
+  throw new LocationError(
+    'unavailable',
+    'No hemos podido obtener tu ubicación. Prueba de nuevo en unos segundos.',
+  );
 }
