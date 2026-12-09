@@ -1,6 +1,7 @@
+import { useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { useSettings } from '@/core/settings';
+import { type AccentId, useSettings } from '@/core/settings';
 
 export interface ThemeColors {
   background: string;
@@ -181,13 +182,64 @@ const typography: ThemeTypography = {
   overline: { fontSize: 11, fontFamily: fonts['600'], lineHeight: 14, letterSpacing: 0.9 },
 };
 
+type AccentPalette = Pick<ThemeColors, 'primary' | 'primaryText' | 'primarySoft' | 'primaryStrong'>;
+
+export const ACCENTS: {
+  id: AccentId;
+  label: string;
+  dark: AccentPalette;
+  light: AccentPalette;
+}[] = [
+  {
+    id: 'lime',
+    label: 'Lima',
+    dark: { primary: '#C5F24A', primaryText: '#0B0C0B', primarySoft: 'rgba(197,242,74,0.12)', primaryStrong: '#C5F24A' },
+    light: { primary: '#C5F24A', primaryText: '#0B0C0B', primarySoft: 'rgba(120,170,0,0.14)', primaryStrong: '#4C7500' },
+  },
+  {
+    id: 'blue',
+    label: 'Azul',
+    dark: { primary: '#6CB4FF', primaryText: '#06121F', primarySoft: 'rgba(108,180,255,0.14)', primaryStrong: '#6CB4FF' },
+    light: { primary: '#6CB4FF', primaryText: '#06121F', primarySoft: 'rgba(31,95,196,0.12)', primaryStrong: '#1F5FC4' },
+  },
+  {
+    id: 'orange',
+    label: 'Naranja',
+    dark: { primary: '#FFA24C', primaryText: '#1A0E02', primarySoft: 'rgba(255,162,76,0.14)', primaryStrong: '#FFA24C' },
+    light: { primary: '#FFA24C', primaryText: '#1A0E02', primarySoft: 'rgba(194,87,12,0.12)', primaryStrong: '#B4500B' },
+  },
+  {
+    id: 'pink',
+    label: 'Rosa',
+    dark: { primary: '#FF7EB3', primaryText: '#1F0510', primarySoft: 'rgba(255,126,179,0.14)', primaryStrong: '#FF7EB3' },
+    light: { primary: '#FF7EB3', primaryText: '#1F0510', primarySoft: 'rgba(194,24,91,0.10)', primaryStrong: '#B8165A' },
+  },
+  {
+    id: 'violet',
+    label: 'Violeta',
+    dark: { primary: '#B9A2FF', primaryText: '#120A24', primarySoft: 'rgba(185,162,255,0.14)', primaryStrong: '#B9A2FF' },
+    light: { primary: '#B9A2FF', primaryText: '#120A24', primarySoft: 'rgba(109,63,224,0.10)', primaryStrong: '#6234D6' },
+  },
+  {
+    id: 'mint',
+    label: 'Menta',
+    dark: { primary: '#52E5B8', primaryText: '#03170F', primarySoft: 'rgba(82,229,184,0.13)', primaryStrong: '#52E5B8' },
+    light: { primary: '#52E5B8', primaryText: '#03170F', primarySoft: 'rgba(14,143,106,0.12)', primaryStrong: '#0B7A5A' },
+  },
+];
+
 export function useTheme(): Theme {
   const systemScheme = useColorScheme();
   const preference = useSettings((state) => state.theme);
+  const accentId = useSettings((state) => state.accent);
   const isDark = preference === 'system' ? systemScheme !== 'light' : preference === 'dark';
+  const colors = useMemo(() => {
+    const accent = ACCENTS.find((item) => item.id === accentId) ?? ACCENTS[0];
+    return { ...(isDark ? darkColors : lightColors), ...(isDark ? accent.dark : accent.light) };
+  }, [accentId, isDark]);
 
   return {
-    colors: isDark ? darkColors : lightColors,
+    colors,
     spacing,
     borderRadius,
     typography,

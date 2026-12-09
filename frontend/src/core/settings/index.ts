@@ -3,13 +3,16 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 export type ThemePreference = 'dark' | 'light' | 'system';
+export type AccentId = 'lime' | 'blue' | 'orange' | 'pink' | 'violet' | 'mint';
 
 interface SettingsState {
   theme: ThemePreference;
+  accent: AccentId;
   weightIncrement: number;
   defaultRestSeconds: number;
   weeklyGoal: number;
   setTheme: (theme: ThemePreference) => void;
+  setAccent: (accent: AccentId) => void;
   setWeightIncrement: (value: number) => void;
   setDefaultRestSeconds: (value: number) => void;
   setWeeklyGoal: (value: number) => void;
@@ -23,10 +26,12 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       theme: 'dark',
+      accent: 'lime',
       weightIncrement: 2.5,
       defaultRestSeconds: 120,
       weeklyGoal: 4,
       setTheme: (theme) => set({ theme }),
+      setAccent: (accent) => set({ accent }),
       setWeightIncrement: (weightIncrement) => set({ weightIncrement }),
       setDefaultRestSeconds: (defaultRestSeconds) => set({ defaultRestSeconds }),
       setWeeklyGoal: (weeklyGoal) => set({ weeklyGoal }),
@@ -36,6 +41,7 @@ export const useSettings = create<SettingsState>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({
         theme: state.theme,
+        accent: state.accent,
         weightIncrement: state.weightIncrement,
         defaultRestSeconds: state.defaultRestSeconds,
         weeklyGoal: state.weeklyGoal,
