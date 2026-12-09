@@ -213,9 +213,36 @@ export async function acceptRequest(id: string): Promise<AcceptRequestResponse> 
       started_at: new Date().toISOString(),
       partner_status: 'training',
       partner_progress: {
+        workout_started_at: new Date(Date.now() - 23 * 60_000).toISOString(),
+        exercises: [
+          {
+            name: 'Press banca',
+            sets: [
+              { weight_kg: 60, reps: 10, completed: true },
+              { weight_kg: 70, reps: 8, completed: true },
+              { weight_kg: 75, reps: 6, completed: true },
+              { weight_kg: 75, reps: null, completed: false },
+            ],
+          },
+          {
+            name: 'Press inclinado con mancuernas',
+            sets: [
+              { weight_kg: 24, reps: 10, completed: true },
+              { weight_kg: 24, reps: null, completed: false },
+              { weight_kg: 24, reps: null, completed: false },
+            ],
+          },
+          {
+            name: 'Fondos en paralelas',
+            sets: [
+              { weight_kg: null, reps: null, completed: false },
+              { weight_kg: null, reps: null, completed: false },
+            ],
+          },
+        ],
         current_exercise: 'Press banca',
         completed_sets: 4,
-        total_sets: 14,
+        total_sets: 9,
         resting_until: new Date(Date.now() + 75_000).toISOString(),
         updated_at: new Date().toISOString(),
       },

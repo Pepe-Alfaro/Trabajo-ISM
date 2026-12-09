@@ -32,7 +32,16 @@ function buildProgress(): LiveProgressPayload | null {
   }
   const restingUntil =
     state.rest && state.rest.endsAt > Date.now() ? new Date(state.rest.endsAt).toISOString() : null;
+  const exercises = state.exercises.slice(0, 40).map((entry) => ({
+    name: entry.exercise.name,
+    sets: entry.sets.slice(0, 50).map((set) => ({
+      weight_kg: set.weightKg,
+      reps: set.reps,
+      completed: set.completed,
+    })),
+  }));
   return {
+    exercises,
     current_exercise: current,
     completed_sets: completed,
     total_sets: total,

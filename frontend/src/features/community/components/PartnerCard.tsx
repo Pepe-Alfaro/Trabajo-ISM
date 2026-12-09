@@ -1,12 +1,13 @@
-import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from "@expo/vector-icons";
+import React, { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { ConfirmDialog, useToast } from '@/core/components';
-import { formatClock } from '@/core/format';
-import { font, useTheme } from '@/core/theme';
+import { ConfirmDialog, useToast } from "@/core/components";
+import { formatClock } from "@/core/format";
+import { font, useTheme } from "@/core/theme";
 
-import { useOptionalCommunity } from '../CommunityContext';
+import { useOptionalCommunity } from "../CommunityContext";
+import { PartnerSheet } from "./PartnerSheet";
 
 const STALE_AFTER_MS = 90_000;
 
@@ -28,12 +29,17 @@ export function PartnerCard(): React.JSX.Element | null {
   const accent = isDark ? colors.primary : colors.primaryStrong;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   const progress = session?.partner_progress ?? null;
-  const restingUntil = progress?.resting_until ? new Date(progress.resting_until).getTime() : null;
-  const now = useNow(session?.partner_status === 'training');
+  const restingUntil = progress?.resting_until
+    ? new Date(progress.resting_until).getTime()
+    : null;
+  const now = useNow(session !== null);
 
   if (!community || !session) return null;
+
+  const refreshSession = community.refreshSession;
 
   const username = session.partner.username;
   const status = session.partner_status;
@@ -45,20 +51,22 @@ export function PartnerCard(): React.JSX.Element | null {
 
   let headline: string;
   let detail: string | null = null;
-  if (status === 'left') {
+  if (status === "left") {
     headline = `@${username} ha salido de la sesión`;
-  } else if (status === 'finished') {
+  } else if (status === "finished") {
     headline = `@${username} ha terminado su entreno`;
   } else if (!progress?.updated_at) {
-    headline = 'Esperando a que empiece…';
+    headline = "Esperando a que empiece…";
   } else if (resting && restingUntil !== null) {
     headline = `Descansando · ${formatClock(Math.ceil((restingUntil - now) / 1000))}`;
-    detail = progress.current_exercise ? `Siguiente: ${progress.current_exercise}` : null;
+    detail = progress.current_exercise
+      ? `Siguiente: ${progress.current_exercise}`
+      : null;
   } else if (progress.current_exercise) {
     headline = progress.current_exercise;
-    detail = stale ? 'Sin conexión hace un rato' : 'Haciendo series';
+    detail = stale ? "Sin conexión hace un rato" : "Haciendo series";
   } else {
-    headline = 'Ha completado todas sus series';
+    headline = "Ha completado todas sus series";
   }
 
   const percent =
@@ -71,60 +79,137 @@ export function PartnerCard(): React.JSX.Element | null {
     try {
       await community.leaveSession();
       setConfirmLeave(false);
-      showToast({ message: `Has dejado de entrenar con @${username}`, type: 'info' });
+      showToast({
+        message: `Has dejado de entrenar con @${username}`,
+        type: "info",
+      });
     } catch {
-      showToast({ message: 'No se pudo salir de la sesión', type: 'error' });
+      showToast({ message: "No se pudo salir de la sesión", type: "error" });
     } finally {
       setLeaving(false);
     }
   };
 
-  const ended = status !== 'training';
+  const ended = status !== "training";
 
   return (
-    <View
-      style={[styles.card, { backgroundColor: ended ? colors.surface : colors.primarySoft }]}
-      accessibilityLiveRegion="polite"
-    >
-      <View style={[styles.avatar, { backgroundColor: ended ? colors.surfaceStrong : colors.primary }]}>
-        <Text style={[styles.avatarText, { color: ended ? colors.text : colors.primaryText }]}>
-          {username.charAt(0).toUpperCase()}
-        </Text>
-        {status === 'training' && !stale ? (
-          <View style={[styles.dot, { backgroundColor: colors.success, borderColor: colors.background }]} />
-        ) : null}
-      </View>
-      <View style={styles.text}>
-        <Text style={[styles.overline, { color: ended ? colors.textMuted : accent }]} numberOfLines={1}>
-          {ended ? 'Sesión terminada' : `Entrenando con @${username}`}
-        </Text>
-        <Text style={[styles.headline, { color: colors.text }]} numberOfLines={1}>
-          {headline}
-        </Text>
-        {status === 'training' && progress && progress.total_sets > 0 ? (
-          <View style={styles.progressRow}>
-            <View style={[styles.track, { backgroundColor: colors.surfaceStrong }]}>
-              <View style={[styles.fill, { width: `${percent}%`, backgroundColor: accent }]} />
-            </View>
-            <Text style={[styles.count, { color: colors.textSecondary }]}>
-              {progress.completed_sets}/{progress.total_sets}
-            </Text>
-          </View>
-        ) : detail ? (
-          <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>
-            {detail}
-          </Text>
-        ) : null}
-      </View>
+    <>
       <Pressable
-        onPress={() => (ended ? community.dismissSession() : setConfirmLeave(true))}
+        onPress={() => setExpanded(true)}
         accessibilityRole="button"
-        accessibilityLabel={ended ? 'Cerrar' : 'Salir de la sesión compartida'}
-        hitSlop={6}
-        style={({ pressed }) => [styles.close, { opacity: pressed ? 0.6 : 1 }]}
+        accessibilityHint="Ver el entreno de tu compañero"
+        accessibilityLiveRegion="polite"
+        style={({ pressed }) => [
+          styles.card,
+          {
+            backgroundColor: ended ? colors.surface : colors.primarySoft,
+            transform: [{ scale: pressed ? 0.985 : 1 }],
+          },
+        ]}
       >
-        <Ionicons name={ended ? 'close' : 'exit-outline'} size={20} color={colors.textSecondary} />
+        <View
+          style={[
+            styles.avatar,
+            { backgroundColor: ended ? colors.surfaceStrong : colors.primary },
+          ]}
+        >
+          <Text
+            style={[
+              styles.avatarText,
+              { color: ended ? colors.text : colors.primaryText },
+            ]}
+          >
+            {username.charAt(0).toUpperCase()}
+          </Text>
+          {status === "training" && !stale ? (
+            <View
+              style={[
+                styles.dot,
+                {
+                  backgroundColor: colors.success,
+                  borderColor: colors.background,
+                },
+              ]}
+            />
+          ) : null}
+        </View>
+        <View style={styles.text}>
+          <Text
+            style={[
+              styles.overline,
+              { color: ended ? colors.textMuted : accent },
+            ]}
+            numberOfLines={1}
+          >
+            {ended ? "Sesión terminada" : `Entrenando con @${username}`}
+          </Text>
+          <Text
+            style={[styles.headline, { color: colors.text }]}
+            numberOfLines={1}
+          >
+            {headline}
+          </Text>
+          {status === "training" && progress && progress.total_sets > 0 ? (
+            <View style={styles.progressRow}>
+              <View
+                style={[
+                  styles.track,
+                  { backgroundColor: colors.surfaceStrong },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.fill,
+                    { width: `${percent}%`, backgroundColor: accent },
+                  ]}
+                />
+              </View>
+              <Text style={[styles.count, { color: colors.textSecondary }]}>
+                {progress.completed_sets}/{progress.total_sets}
+              </Text>
+            </View>
+          ) : detail ? (
+            <Text
+              style={[styles.detail, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              {detail}
+            </Text>
+          ) : null}
+        </View>
+        <Pressable
+          onPress={() =>
+            ended ? community.dismissSession() : setConfirmLeave(true)
+          }
+          accessibilityRole="button"
+          accessibilityLabel={
+            ended ? "Cerrar" : "Salir de la sesión compartida"
+          }
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.close,
+            { opacity: pressed ? 0.6 : 1 },
+          ]}
+        >
+          <Ionicons
+            name={ended ? "close" : "exit-outline"}
+            size={20}
+            color={colors.textSecondary}
+          />
+        </Pressable>
       </Pressable>
+
+      <PartnerSheet
+        visible={expanded}
+        session={session}
+        now={now}
+        onClose={() => setExpanded(false)}
+        onRefresh={refreshSession}
+        onLeave={() => {
+          setExpanded(false);
+          setConfirmLeave(true);
+        }}
+      />
 
       <ConfirmDialog
         visible={confirmLeave}
@@ -137,14 +222,14 @@ export function PartnerCard(): React.JSX.Element | null {
         onConfirm={() => void handleLeave()}
         onCancel={() => setConfirmLeave(false)}
       />
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     marginHorizontal: 16,
     marginTop: 4,
@@ -158,15 +243,15 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   avatarText: {
-    ...font('700'),
+    ...font("700"),
     fontSize: 18,
   },
   dot: {
-    position: 'absolute',
+    position: "absolute",
     right: -1,
     bottom: -1,
     width: 14,
@@ -178,23 +263,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   overline: {
-    ...font('600'),
+    ...font("600"),
     fontSize: 12,
   },
   headline: {
-    ...font('600'),
+    ...font("600"),
     fontSize: 16,
     marginTop: 1,
-    fontVariant: ['tabular-nums'],
+    fontVariant: ["tabular-nums"],
   },
   detail: {
-    ...font('400'),
+    ...font("400"),
     fontSize: 13,
     marginTop: 2,
   },
   progressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
     marginTop: 6,
   },
@@ -202,21 +287,21 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 4,
     borderRadius: 2,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   fill: {
-    height: '100%',
+    height: "100%",
     borderRadius: 2,
   },
   count: {
-    ...font('500'),
+    ...font("500"),
     fontSize: 12,
-    fontVariant: ['tabular-nums'],
+    fontVariant: ["tabular-nums"],
   },
   close: {
     width: 44,
     height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

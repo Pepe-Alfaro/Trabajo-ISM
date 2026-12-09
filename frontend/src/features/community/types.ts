@@ -55,7 +55,20 @@ export type AcceptRequestResponse = {
 
 export type PartnerStatus = 'training' | 'finished' | 'left';
 
+export type LiveSet = {
+  weight_kg: number | null;
+  reps: number | null;
+  completed: boolean;
+};
+
+export type LiveExercise = {
+  name: string;
+  sets: LiveSet[];
+};
+
 export type PartnerProgress = {
+  workout_started_at: string;
+  exercises: LiveExercise[];
   current_exercise: string | null;
   completed_sets: number;
   total_sets: number;
@@ -72,6 +85,7 @@ export type SharedSession = {
 };
 
 export type LiveProgressPayload = {
+  exercises: LiveExercise[];
   current_exercise: string | null;
   completed_sets: number;
   total_sets: number;
