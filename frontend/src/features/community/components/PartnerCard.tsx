@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { ConfirmDialog, useToast } from "@/core/components";
+import { ConfirmDialog, useToast, UserAvatar } from "@/core/components";
 import { formatClock } from "@/core/format";
 import { font, useTheme } from "@/core/theme";
 
@@ -113,14 +113,12 @@ export function PartnerCard(): React.JSX.Element | null {
             { backgroundColor: ended ? colors.surfaceStrong : colors.primary },
           ]}
         >
-          <Text
-            style={[
-              styles.avatarText,
-              { color: ended ? colors.text : colors.primaryText },
-            ]}
-          >
-            {username.charAt(0).toUpperCase()}
-          </Text>
+          <UserAvatar
+            name={username}
+            url={session.partner.avatar_url}
+            size={44}
+            tone={ended ? "neutral" : "primary"}
+          />
           {status === "training" && !stale ? (
             <View
               style={[
@@ -245,10 +243,6 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
-  },
-  avatarText: {
-    ...font("700"),
-    fontSize: 18,
   },
   dot: {
     position: "absolute",

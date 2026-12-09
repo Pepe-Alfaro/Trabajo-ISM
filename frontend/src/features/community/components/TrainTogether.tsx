@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { UserAvatar } from '@/core/components';
 import { font, useTheme } from '@/core/theme';
 
 import { useOptionalCommunity } from '../CommunityContext';
@@ -65,9 +66,7 @@ export function PendingInviteCard(): React.JSX.Element | null {
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]} accessibilityLiveRegion="polite">
       <View style={[styles.avatar, { backgroundColor: colors.surfaceStrong }]}>
-        <Text style={[styles.avatarText, { color: colors.text }]}>
-          {invite.to.username.charAt(0).toUpperCase()}
-        </Text>
+        <UserAvatar name={invite.to.username} url={invite.to.avatar_url} size={44} />
         <Animated.View style={[styles.dot, { backgroundColor: colors.primary, opacity: pulse }]} />
       </View>
       <View style={styles.text}>
@@ -120,10 +119,6 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  avatarText: {
-    ...font('700'),
-    fontSize: 18,
   },
   dot: {
     position: 'absolute',

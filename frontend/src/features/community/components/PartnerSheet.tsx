@@ -3,7 +3,7 @@ import React, { useEffect } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/core/components';
+import { Button, UserAvatar } from '@/core/components';
 import { formatClock, formatNumber } from '@/core/format';
 import { font, useTheme } from '@/core/theme';
 
@@ -152,9 +152,7 @@ export function PartnerSheet({
           <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
           <View style={styles.header}>
             <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-              <Text style={[styles.avatarText, { color: colors.primaryText }]}>
-                {username.charAt(0).toUpperCase()}
-              </Text>
+              <UserAvatar name={username} url={session.partner.avatar_url} size={52} tone="primary" />
             </View>
             <View style={styles.headerText}>
               <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
@@ -297,10 +295,6 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  avatarText: {
-    ...font('700'),
-    fontSize: 21,
   },
   headerText: {
     flex: 1,
