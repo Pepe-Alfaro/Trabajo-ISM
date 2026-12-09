@@ -21,6 +21,7 @@ import type { RootStackParamList } from '@/core/navigation/types';
 import { useSettings } from '@/core/settings';
 import { font, useTheme } from '@/core/theme';
 import type { ExerciseSummary } from '@/features/exercises';
+import { useOptionalCommunity } from '@/features/community/CommunityContext';
 import { ExercisePicker } from '@/features/exercises';
 
 import { createRoutine, getRoutine, updateRoutine } from '../api';
@@ -61,7 +62,9 @@ export function RoutineEditorScreen(): React.JSX.Element {
   const route = useRoute<EditorRouteProp>();
   const navigation = useNavigation<EditorNavProp>();
   const routineId = route.params?.routineId;
+  const trainWith = route.params?.trainWith;
   const isEditing = Boolean(routineId);
+  const community = useOptionalCommunity();
 
   const { colors } = useTheme();
   const defaultRestSeconds = useSettings((state) => state.defaultRestSeconds);
@@ -243,7 +246,13 @@ export function RoutineEditorScreen(): React.JSX.Element {
         await updateRoutine(routineId, payload);
         showToast({ message: 'Rutina actualizada', type: 'success' });
       } else {
-        await createRoutine(payload);
+        const created = await createRoutine(payload);
+        if (trainWith && community) {
+          allowLeaveRef.current = true;
+          navigation.goBack();
+          void community.trainTogether(trainWith, created.id);
+          return;
+        }
         showToast({ message: 'Rutina creada', type: 'success' });
       }
 
@@ -292,7 +301,7 @@ export function RoutineEditorScreen(): React.JSX.Element {
       title={isEditing ? 'Editar rutina' : 'Nueva rutina'}
       right={
         <TextAction
-          label={saving ? 'Guardando…' : 'Guardar'}
+          label={saving ? 'Guardando…' : trainWith ? 'Empezar' : 'Guardar'}
           tone="primary"
           onPress={handleSave}
           disabled={saving || loading || Boolean(loadError)}
@@ -342,6 +351,14 @@ export function RoutineEditorScreen(): React.JSX.Element {
               maxLength={60}
               error={nameError}
             />
+            {trainWith ? (
+              <View style={[styles.trainBanner, { backgroundColor: colors.primarySoft }]}>
+                <Ionicons name="people" size={18} color={colors.primaryStrong} />
+                <Text style={[styles.trainBannerText, { color: colors.text }]}>
+                  Al pulsar Empezar, @{trainWith.username} y tú haréis esta rutina juntos.
+                </Text>
+              </View>
+            ) : null}
             <Overline style={styles.sectionLabel}>Ejercicios · {exercises.length}</Overline>
             {exercisesError ? (
               <Text style={[styles.errorText, { color: colors.danger }]}>{exercisesError}</Text>
@@ -565,6 +582,20 @@ const styles = StyleSheet.create({
     ...font('600'),
     fontSize: 17,
     marginTop: 2,
+  },
+  trainBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    marginTop: 12,
+  },
+  trainBannerText: {
+    ...font('500'),
+    fontSize: 14,
+    lineHeight: 19,
+    flex: 1,
   },
   emptyIcon: {
     width: 48,
