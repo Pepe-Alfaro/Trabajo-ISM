@@ -16,7 +16,12 @@ import { formatNumber } from '@/core/format';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { useSettings } from '@/core/settings';
 import { font, useTheme } from '@/core/theme';
-import { PartnerCard, VisibilityToggle } from '@/features/community';
+import {
+  InviteFriendButton,
+  PartnerCard,
+  PendingInviteCard,
+  VisibilityToggle,
+} from '@/features/community';
 import { ExercisePicker, type ExerciseSummary } from '@/features/exercises';
 
 import { type EditingCell, ExerciseBlock } from '../components/ExerciseBlock';
@@ -370,7 +375,9 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
       />
       <View style={styles.socialRow}>
         <VisibilityToggle workoutActive={workoutId !== null} muscleGroupId={currentMuscleGroupId} />
+        <InviteFriendButton routineName={routineName} />
       </View>
+      <PendingInviteCard />
       <PartnerCard />
 
       <ScrollView
