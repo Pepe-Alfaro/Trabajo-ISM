@@ -7,10 +7,9 @@ export type AuthStackParamList = {
 };
 
 export type MainTabParamList = {
+  Home: undefined;
   Routines: undefined;
   History: undefined;
-  Progress: undefined;
-  Community: undefined;
   Profile: undefined;
 };
 
@@ -20,7 +19,9 @@ export type RootStackParamList = {
   RoutineDetail: { routineId: string };
   RoutineEditor: { routineId?: string };
   WorkoutDetail: { workoutId: string };
+  Progress: undefined;
   ExerciseProgress: { exerciseId: number; exerciseName?: string };
+  Community: undefined;
   EditProfile: undefined;
   ChangePassword: undefined;
   DeleteAccount: undefined;

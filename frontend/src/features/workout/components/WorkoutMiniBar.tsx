@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useEffect, useState } from 'react';
@@ -6,7 +5,7 @@ import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ConfirmDialog, useToast } from '@/core/components';
 import type { RootStackParamList } from '@/core/navigation/types';
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 
 import { registerWorkoutNavigator, useActiveWorkout, useWorkoutStore } from '../store';
 import { computeElapsedSeconds, formatElapsedTime } from '../utils';
@@ -124,39 +123,24 @@ export function WorkoutMiniBar(): React.JSX.Element | null {
           style={({ pressed }) => [
             styles.bar,
             {
-              backgroundColor: colors.primary,
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.sm,
-              opacity: pressed ? 0.9 : 1,
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.border,
+              borderRadius: borderRadius.lg,
+              marginHorizontal: spacing.md - 4,
+              transform: [{ scale: pressed ? 0.985 : 1 }],
             },
           ]}
         >
           <View style={styles.leftContent}>
-            <View
-              style={[
-                styles.dot,
-                {
-                  backgroundColor: colors.primaryText,
-                  borderRadius: borderRadius.full,
-                },
-              ]}
-            />
-            <View style={styles.textGroup}>
-              <Text style={[styles.title, { color: colors.primaryText }]} numberOfLines={1}>
-                Entrenando · {formatElapsedTime(elapsedSeconds)}
-              </Text>
-              {routineName ? (
-                <Text
-                  style={[styles.subtitle, { color: colors.primaryText }]}
-                  numberOfLines={1}
-                >
-                  {routineName}
-                </Text>
-              ) : null}
-            </View>
+            <View style={[styles.dot, { backgroundColor: colors.primary }]} />
+            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+              {routineName ? `${routineName} · ` : 'Entrenamiento en curso · '}
+              {formatElapsedTime(elapsedSeconds)}
+            </Text>
           </View>
-
-          <Ionicons name="chevron-up" size={20} color={colors.primaryText} />
+          <View style={[styles.cta, { backgroundColor: colors.primary, borderRadius: borderRadius.sm + 2 }]}>
+            <Text style={[styles.ctaLabel, { color: colors.primaryText }]}>Volver</Text>
+          </View>
         </Pressable>
       ) : null}
 
@@ -205,6 +189,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+    borderWidth: 1,
+    paddingLeft: 16,
+    paddingRight: 8,
+    height: 60,
+    marginBottom: 8,
   },
   leftContent: {
     flex: 1,
@@ -215,17 +204,22 @@ const styles = StyleSheet.create({
   dot: {
     width: 8,
     height: 8,
-  },
-  textGroup: {
-    flex: 1,
+    borderRadius: 4,
   },
   title: {
-    fontSize: 14,
-    fontWeight: '700',
+    ...font('600'),
+    flex: 1,
+    fontSize: 15,
     fontVariant: ['tabular-nums'],
   },
-  subtitle: {
-    fontSize: 12,
-    opacity: 0.85,
+  cta: {
+    height: 44,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctaLabel: {
+    ...font('600'),
+    fontSize: 15,
   },
 });
