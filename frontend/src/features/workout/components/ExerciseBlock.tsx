@@ -321,8 +321,9 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   colSetLabel: {
-    width: 44,
-    marginRight: -12,
+    width: 40,
+    marginRight: -8,
+    letterSpacing: 0.4,
     textAlign: 'center',
   },
   colPrev: {
