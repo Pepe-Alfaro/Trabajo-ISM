@@ -1,52 +1,33 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import type { CompositeNavigationProp } from '@react-navigation/native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  SectionList,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 
-import { EmptyState, ErrorState, LoadingView, Screen } from '@/core/components';
-import type { MainTabParamList, RootStackParamList } from '@/core/navigation/types';
-import { useTheme } from '@/core/theme';
+import {
+  EmptyState,
+  ErrorState,
+  LargeTitle,
+  LoadingView,
+  NavBar,
+  Overline,
+  Screen,
+  SearchField,
+} from '@/core/components';
+import { formatRelativeDays, pluralize } from '@/core/format';
+import type { RootStackParamList } from '@/core/navigation/types';
+import { font, useTheme } from '@/core/theme';
 
 import { listProgressExercises } from '../api';
 import type { ProgressExerciseSummary, ProgressMuscleGroupSection } from '../types';
 
-type ProgressNavProp = CompositeNavigationProp<
-  BottomTabNavigationProp<MainTabParamList, 'Progress'>,
-  NativeStackNavigationProp<RootStackParamList>
->;
-
-type SectionListItem = {
-  title: string;
-  muscleGroupId: number;
-  data: ProgressExerciseSummary[];
-};
+type ProgressNavProp = NativeStackNavigationProp<RootStackParamList, 'Progress'>;
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-function formatLastDone(isoString: string): string {
-  const dateObj = new Date(isoString);
-  if (Number.isNaN(dateObj.getTime())) return isoString;
-  return dateObj.toLocaleDateString('es-ES', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
 export function ProgressScreen(): React.JSX.Element {
   const navigation = useNavigation<ProgressNavProp>();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors } = useTheme();
 
   const [rawSections, setRawSections] = useState<ProgressMuscleGroupSection[]>([]);
   const [searchInput, setSearchInput] = useState('');
@@ -54,13 +35,10 @@ export function ProgressScreen(): React.JSX.Element {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const requestIdRef = useRef(0);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedQuery(searchInput.trim());
-    }, SEARCH_DEBOUNCE_MS);
+    const timer = setTimeout(() => setDebouncedQuery(searchInput.trim()), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
@@ -72,7 +50,6 @@ export function ProgressScreen(): React.JSX.Element {
       setLoading(true);
     }
     setError(null);
-
     try {
       const data = await listProgressExercises(q || undefined);
       if (reqId !== requestIdRef.current) return;
@@ -90,15 +67,14 @@ export function ProgressScreen(): React.JSX.Element {
 
   useFocusEffect(
     useCallback(() => {
-      fetchExercises(debouncedQuery, false);
+      void fetchExercises(debouncedQuery, false);
     }, [fetchExercises, debouncedQuery]),
   );
 
-  const sections: SectionListItem[] = useMemo(
+  const sections = useMemo(
     () =>
       rawSections.map((section) => ({
         title: section.muscle_group.name,
-        muscleGroupId: section.muscle_group.id,
         data: section.exercises,
       })),
     [rawSections],
@@ -106,170 +82,145 @@ export function ProgressScreen(): React.JSX.Element {
 
   const hasQuery = debouncedQuery.length > 0;
 
-  if (loading && sections.length === 0) {
+  const renderItem = ({ item, index, section }: {
+    item: ProgressExerciseSummary;
+    index: number;
+    section: { data: readonly ProgressExerciseSummary[] };
+  }) => {
+    const first = index === 0;
+    const last = index === section.data.length - 1;
     return (
-      <Screen>
-        <LoadingView message="Cargando progreso..." />
-      </Screen>
+      <Pressable
+        onPress={() =>
+          navigation.navigate('ExerciseProgress', { exerciseId: item.id, exerciseName: item.name })
+        }
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.row,
+          {
+            backgroundColor: pressed ? colors.surfaceVariant : colors.surface,
+            borderTopLeftRadius: first ? 18 : 0,
+            borderTopRightRadius: first ? 18 : 0,
+            borderBottomLeftRadius: last ? 18 : 0,
+            borderBottomRightRadius: last ? 18 : 0,
+            borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+            borderTopColor: colors.border,
+          },
+        ]}
+      >
+        <View style={styles.rowContent}>
+          <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
+            {item.name}
+          </Text>
+          <Text style={[styles.rowSubtitle, { color: colors.textSecondary }]}>
+            {pluralize(item.sessions, 'sesión', 'sesiones')} ·{' '}
+            {formatRelativeDays(new Date(item.last_done_at))}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+      </Pressable>
     );
-  }
+  };
+
+  const content = (() => {
+    if (loading && sections.length === 0) return <LoadingView message="Cargando progreso..." />;
+    if (error) {
+      return (
+        <ErrorState
+          title="Sin conexión"
+          message={error}
+          onRetry={() => fetchExercises(debouncedQuery, false)}
+        />
+      );
+    }
+    if (sections.length === 0) {
+      return hasQuery ? (
+        <EmptyState
+          icon="search-outline"
+          title="Sin resultados"
+          message="No hay ejercicios con ese nombre en tu historial."
+          actionLabel="Limpiar búsqueda"
+          onAction={() => setSearchInput('')}
+        />
+      ) : (
+        <EmptyState
+          icon="stats-chart-outline"
+          title="Aún no hay progreso"
+          message="Cuando completes series, aquí verás cómo evoluciona cada ejercicio."
+        />
+      );
+    }
+    return (
+      <SectionList
+        sections={sections}
+        keyExtractor={(item) => String(item.id)}
+        stickySectionHeadersEnabled={false}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => fetchExercises(debouncedQuery, true)}
+            tintColor={colors.primary}
+          />
+        }
+        renderSectionHeader={({ section }) => (
+          <Overline style={styles.sectionHeader}>{section.title}</Overline>
+        )}
+        renderItem={renderItem}
+      />
+    );
+  })();
 
   return (
     <Screen>
-      <View style={[styles.container, { paddingHorizontal: spacing.md }]}>
-        <View style={{ paddingTop: spacing.md, paddingBottom: spacing.sm, gap: spacing.sm }}>
-          <Text style={[styles.screenTitle, { color: colors.text }]}>Progreso</Text>
-
-          <View
-            style={[
-              styles.searchBox,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderRadius: borderRadius.md,
-                paddingHorizontal: spacing.sm,
-              },
-            ]}
-          >
-            <Ionicons name="search" size={18} color={colors.textMuted} />
-            <TextInput
-              value={searchInput}
-              onChangeText={setSearchInput}
-              placeholder="Buscar ejercicio..."
-              placeholderTextColor={colors.textMuted}
-              style={[styles.searchInput, { color: colors.text }]}
-              returnKeyType="search"
-              autoCorrect={false}
-            />
-            {searchInput.length > 0 && (
-              <Pressable onPress={() => setSearchInput('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-              </Pressable>
-            )}
-          </View>
-        </View>
-
-        {error ? (
-          <ErrorState message={error} onRetry={() => fetchExercises(debouncedQuery, false)} />
-        ) : sections.length === 0 ? (
-          hasQuery ? (
-            <EmptyState
-              icon="search-outline"
-              message="No se encontraron ejercicios"
-              actionLabel="Limpiar búsqueda"
-              onAction={() => setSearchInput('')}
-            />
-          ) : (
-            <EmptyState
-              icon="stats-chart-outline"
-              title="Sin datos"
-              message="Aún no hay datos de progreso"
-              actionLabel="Ir a Rutinas"
-              onAction={() => navigation.navigate('Routines')}
-            />
-          )
-        ) : (
-          <SectionList
-            sections={sections}
-            keyExtractor={(item) => String(item.id)}
-            stickySectionHeadersEnabled={false}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: spacing.xl }}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={() => fetchExercises(debouncedQuery, true)}
-                tintColor={colors.primary}
-              />
-            }
-            renderSectionHeader={({ section }) => (
-              <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>
-                {section.title}
-              </Text>
-            )}
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() =>
-                  navigation.navigate('ExerciseProgress', {
-                    exerciseId: item.id,
-                    exerciseName: item.name,
-                  })
-                }
-                style={({ pressed }) => [
-                  styles.row,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                    borderRadius: borderRadius.md,
-                    padding: spacing.md,
-                    marginBottom: spacing.sm,
-                    opacity: pressed ? 0.88 : 1,
-                  },
-                ]}
-              >
-                <View style={styles.rowContent}>
-                  <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                  <Text style={[styles.rowSubtitle, { color: colors.textSecondary }]}>
-                    {item.sessions === 1 ? '1 sesión' : `${item.sessions} sesiones`} · Última:{' '}
-                    {formatLastDone(item.last_done_at)}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-              </Pressable>
-            )}
-          />
-        )}
-      </View>
+      <NavBar onBack={() => navigation.goBack()} />
+      <LargeTitle title="Progreso" style={styles.title} />
+      <SearchField
+        value={searchInput}
+        onChangeText={setSearchInput}
+        placeholder="Buscar ejercicio"
+        style={styles.search}
+      />
+      {content}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  title: {
+    paddingTop: 0,
   },
-  screenTitle: {
-    fontSize: 28,
-    fontWeight: '800',
+  search: {
+    marginHorizontal: 16,
+    marginBottom: 8,
   },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    height: 44,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    paddingVertical: 8,
+  list: {
+    paddingHorizontal: 16,
+    paddingBottom: 40,
   },
   sectionHeader: {
-    fontSize: 13,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 12,
-    marginBottom: 8,
+    marginTop: 20,
+    marginBottom: 10,
+    marginLeft: 4,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     gap: 12,
   },
   rowContent: {
     flex: 1,
-    gap: 4,
   },
   rowTitle: {
+    ...font('600'),
     fontSize: 16,
-    fontWeight: '600',
   },
   rowSubtitle: {
+    ...font('400'),
     fontSize: 13,
+    marginTop: 3,
   },
 });
-
