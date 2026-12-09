@@ -9,6 +9,7 @@ from app.core.errors import AppError
 from app.db.models.shared_session import SharedSession
 from app.db.models.user import User
 from app.db.models.workout import Workout, WorkoutStatus
+from app.models.auth import avatar_url_for
 from app.models.social import (
     LiveExerciseIn,
     LiveProgressIn,
@@ -91,6 +92,7 @@ def get_session_status(db: Session, user_id: UUID) -> SharedSessionStatusOut:
             partner=RequestUserOut(
                 user_id=partner_id if partner_id is not None else session.id,
                 username=partner.username if partner is not None else "Usuario eliminado",
+                avatar_url=avatar_url_for(partner.id, partner.avatar_updated_at) if partner is not None else None,
             ),
             started_at=session.created_at,
             partner_status=status,

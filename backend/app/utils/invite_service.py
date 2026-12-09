@@ -21,7 +21,8 @@ from app.models.social import (
     WorkoutInviteCreateIn,
     WorkoutInviteOut,
 )
-from app.utils import workouts_service
+from app.models.auth import avatar_url_for
+from app.utils import friends_service, workouts_service
 from app.utils.routines import get_routine_for_workout
 
 INVITE_TTL = timedelta(minutes=30)
@@ -55,7 +56,7 @@ def _routine_for(db: Session, invite: WorkoutInvite) -> RoutineForWorkout | None
         return None
 
 
-def _build_out(db: Session, invite: WorkoutInvite, users: dict[UUID, str]) -> WorkoutInviteOut:
+def _build_out(db: Session, invite: WorkoutInvite, users: dict[UUID, User]) -> WorkoutInviteOut:
     routine = _routine_for(db, invite)
     muscle_groups: list[str] = []
     if routine is not None:
@@ -64,12 +65,8 @@ def _build_out(db: Session, invite: WorkoutInvite, users: dict[UUID, str]) -> Wo
                 muscle_groups.append(item.muscle_group.name)
     return WorkoutInviteOut(
         id=invite.id,
-        from_user=RequestUserOut(
-            user_id=invite.sender_id, username=users.get(invite.sender_id, "Usuario eliminado")
-        ),
-        to_user=RequestUserOut(
-            user_id=invite.receiver_id, username=users.get(invite.receiver_id, "Usuario eliminado")
-        ),
+        from_user=_user_ref(users, invite.sender_id),
+        to_user=_user_ref(users, invite.receiver_id),
         routine_name=invite.routine_name,
         exercise_count=len(routine.exercises) if routine is not None else 0,
         muscle_groups=muscle_groups,
@@ -78,10 +75,21 @@ def _build_out(db: Session, invite: WorkoutInvite, users: dict[UUID, str]) -> Wo
     )
 
 
-def _usernames(db: Session, ids: list[UUID]) -> dict[UUID, str]:
+def _usernames(db: Session, ids: list[UUID]) -> dict[UUID, User]:
     if not ids:
         return {}
-    return {user.id: user.username for user in db.scalars(select(User).where(User.id.in_(ids)))}
+    return {user.id: user for user in db.scalars(select(User).where(User.id.in_(ids)))}
+
+
+def _user_ref(users: dict[UUID, User], user_id: UUID) -> RequestUserOut:
+    user = users.get(user_id)
+    if user is None:
+        return RequestUserOut(user_id=user_id, username="Usuario eliminado")
+    return RequestUserOut(
+        user_id=user.id,
+        username=user.username,
+        avatar_url=avatar_url_for(user.id, user.avatar_updated_at),
+    )
 
 
 def _expire_stale(db: Session, now: datetime) -> None:
@@ -232,6 +240,7 @@ def accept_invite(
         partner=RequestUserOut(
             user_id=invite.sender_id,
             username=sender.username if sender is not None else "Usuario eliminado",
+            avatar_url=avatar_url_for(sender.id, sender.avatar_updated_at) if sender is not None else None,
         ),
     )
 
@@ -251,19 +260,8 @@ def cancel_invite(db: Session, user_id: UUID, invite_id: UUID) -> None:
 
 
 def list_partner_candidates(db: Session, user_id: UUID, query: str | None) -> list[PartnerCandidateOut]:
-    partner_col = func.coalesce(
-        func.nullif(SharedSession.user_a_id, user_id), SharedSession.user_b_id
-    ).label("partner_id")
-    history_rows = db.execute(
-        select(
-            partner_col,
-            func.count(SharedSession.id),
-            func.max(SharedSession.created_at),
-        )
-        .where(or_(SharedSession.user_a_id == user_id, SharedSession.user_b_id == user_id))
-        .group_by(partner_col)
-    ).all()
-    history = {row[0]: (row[1], row[2]) for row in history_rows if row[0] is not None and row[0] != user_id}
+    history = friends_service.session_history(db, user_id)
+    friends = set(friends_service.friend_ids(db, user_id))
 
     term = (query or "").strip().lstrip("@").lower()
     if term:
@@ -279,16 +277,26 @@ def list_partner_candidates(db: Session, user_id: UUID, query: str | None) -> li
                 .limit(PARTNER_LIMIT)
             )
         )
+        users.sort(key=lambda u: u.id not in friends)
     else:
-        ids = sorted(history, key=lambda uid: history[uid][1], reverse=True)[:PARTNER_LIMIT]
-        by_id = {u.id: u for u in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
-        users = [by_id[uid] for uid in ids if uid in by_id and by_id[uid].accepts_requests]
+        ids = list(friends | set(history))
+        users = [u for u in db.scalars(select(User).where(User.id.in_(ids))) if u.accepts_requests] if ids else []
+        users.sort(
+            key=lambda u: (
+                u.id not in friends,
+                -(history[u.id][1].timestamp() if u.id in history else 0),
+                u.username,
+            )
+        )
+        users = users[:PARTNER_LIMIT]
 
     return [
         PartnerCandidateOut(
             user_id=user.id,
             username=user.username,
             display_name=user.display_name,
+            avatar_url=avatar_url_for(user.id, user.avatar_updated_at),
+            is_friend=user.id in friends,
             sessions_together=history.get(user.id, (0, None))[0],
             last_trained_at=history.get(user.id, (0, None))[1],
         )

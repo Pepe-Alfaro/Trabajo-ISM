@@ -25,6 +25,7 @@ from app.models.social import (
     VisibilityInactiveOut,
     VisibilityOut,
 )
+from app.models.auth import avatar_url_for
 from app.models.workouts import MuscleGroupOut
 from app.utils.geo import bounding_box, distance_label, haversine_m
 
@@ -317,10 +318,13 @@ def get_nearby_users(
     ).all()
 
     candidates: list[tuple[float, User, MuscleGroup | None]] = []
+    training_ids: set[UUID] = set()
     for presence, other_user, mg in rows:
         dist_m = haversine_m(lat, lon, presence.lat, presence.lon)
         if dist_m <= NEARBY_RADIUS_M:
             candidates.append((dist_m, other_user, mg))
+            if presence.workout_id is not None:
+                training_ids.add(other_user.id)
 
     if not candidates:
         return []
@@ -351,10 +355,18 @@ def get_nearby_users(
         else:
             request_status_map[req.sender_id] = "received"
 
+    from app.utils import friends_service
+
+    friendships = friends_service.relations_with(db, user_id, other_ids)
+
     return [
         NearbyUserOut(
             user_id=other_user.id,
             username=other_user.username,
+            display_name=other_user.display_name,
+            avatar_url=avatar_url_for(other_user.id, other_user.avatar_updated_at),
+            training=other_user.id in training_ids,
+            friend_relation=friends_service.relation_for(friendships.get(other_user.id), user_id),
             distance_label=distance_label(dist_m),
             muscle_group=MuscleGroupOut.model_validate(mg) if mg is not None else None,
             accepts_requests=other_user.accepts_requests,

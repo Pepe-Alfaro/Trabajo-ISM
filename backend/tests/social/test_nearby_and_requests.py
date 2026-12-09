@@ -83,6 +83,10 @@ def test_nearby_requires_visibility_filters_distance_and_shows_request_status(au
     assert items[0] == {
         "user_id": str(close_user.user.id),
         "username": "marcos_close",
+        "display_name": None,
+        "avatar_url": None,
+        "training": True,
+        "friend_relation": "none",
         "distance_label": "< 50 m",
         "muscle_group": {"id": 1, "name": "Pecho"},
         "accepts_requests": True,
@@ -91,6 +95,10 @@ def test_nearby_requires_visibility_filters_distance_and_shows_request_status(au
     assert items[1] == {
         "user_id": str(mid_user.user.id),
         "username": "pepe_mid",
+        "display_name": None,
+        "avatar_url": None,
+        "training": True,
+        "friend_relation": "none",
         "distance_label": "< 200 m",
         "muscle_group": {"id": 6, "name": "Cuádriceps"},
         "accepts_requests": False,
@@ -151,8 +159,8 @@ def test_send_request_validations_and_conflicts(auth_client) -> None:
     )
     assert created.status_code == 201
     data = created.json()
-    assert data["from"] == {"user_id": str(sender.user.id), "username": "req_sender"}
-    assert data["to"] == {"user_id": str(receiver.user.id), "username": "req_receiver"}
+    assert data["from"] == {"user_id": str(sender.user.id), "username": "req_sender", "avatar_url": None}
+    assert data["to"] == {"user_id": str(receiver.user.id), "username": "req_receiver", "avatar_url": None}
     assert data["status"] == "pending"
     assert data["from_muscle_group"] == "Pecho"
     assert data["distance_label"] == "< 50 m"
@@ -279,7 +287,7 @@ def test_two_users_shared_session_full_flow(auth_client) -> None:
     accept_body = accepted.json()
     assert accept_body["request_id"] == req_ab_id
     assert accept_body["status"] == "accepted"
-    assert accept_body["partner"] == {"user_id": str(user_a.user.id), "username": "user_a_e2e"}
+    assert accept_body["partner"] == {"user_id": str(user_a.user.id), "username": "user_a_e2e", "avatar_url": None}
     shared_session_id = accept_body["shared_session_id"]
 
     # Both workouts share shared_session_id, and req_cb was cancelled
@@ -329,6 +337,9 @@ def test_two_users_shared_session_full_flow(auth_client) -> None:
     assert fin_b.json()["total_volume_kg"] == 960.0
 
     assert user_a.get("/api/v1/social/visibility").json()["visible"] is True
+    nearby_after = user_a.get("/api/v1/social/nearby", params={"lat": 37.88, "lon": -4.77}).json()
+    partner_entry = next(item for item in nearby_after if item["user_id"] == str(user_b.user.id))
+    assert partner_entry["training"] is False
 
     with SessionLocal() as db:
         finished_shared = list(

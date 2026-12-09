@@ -38,6 +38,10 @@ VisibilityOut = VisibilityActiveOut | VisibilityInactiveOut
 class NearbyUserOut(BaseModel):
     user_id: UUID
     username: str
+    display_name: str | None = None
+    avatar_url: str | None = None
+    training: bool = False
+    friend_relation: Literal["none", "friend", "sent", "received"] = "none"
     distance_label: str
     muscle_group: MuscleGroupOut | None
     accepts_requests: bool
@@ -60,6 +64,7 @@ class TrainingRequestCreateIn(BaseModel):
 class RequestUserOut(BaseModel):
     user_id: UUID
     username: str
+    avatar_url: str | None = None
 
 
 class TrainingRequestOut(BaseModel):
@@ -166,5 +171,7 @@ class PartnerCandidateOut(BaseModel):
     user_id: UUID
     username: str
     display_name: str | None
+    avatar_url: str | None = None
+    is_friend: bool = False
     sessions_together: int
     last_trained_at: datetime | None
