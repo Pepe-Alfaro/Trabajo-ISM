@@ -1,11 +1,19 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import React, { useCallback, useRef, useState } from "react";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
 
-import { isApiError } from '@/core/api';
-import { useAuth } from '@/core/auth';
+import { isApiError } from "@/core/api";
+import { useAuth } from "@/core/auth";
 import {
   ActionSheet,
   Badge,
@@ -17,33 +25,43 @@ import {
   Screen,
   SegmentedControl,
   useToast,
-} from '@/core/components';
-import { formatNumber, formatRest } from '@/core/format';
-import type { RootStackParamList } from '@/core/navigation/types';
+} from "@/core/components";
+import { formatNumber, formatRest } from "@/core/format";
+import type { RootStackParamList } from "@/core/navigation/types";
 import {
   REST_OPTIONS_SECONDS,
   type ThemePreference,
   useSettings,
   WEEKLY_GOAL_OPTIONS,
   WEIGHT_INCREMENT_OPTIONS,
-} from '@/core/settings';
-import { font, useTheme } from '@/core/theme';
-import { useCommunity } from '@/features/community';
-import { useActiveWorkout } from '@/features/workout';
+} from "@/core/settings";
+import { ACCENTS, font, useTheme } from "@/core/theme";
+import { useCommunity } from "@/features/community";
+import { useActiveWorkout } from "@/features/workout";
 
-import { getProfile, updateProfile } from '../api';
-import type { UserProfile } from '../types';
+import { getProfile, updateProfile } from "../api";
+import type { UserProfile } from "../types";
 
 type ProfileNavProp = NativeStackNavigationProp<RootStackParamList>;
 
-type Picker = 'increment' | 'rest' | 'goal' | null;
+type Picker = "increment" | "rest" | "goal" | null;
 
-function Section({ title, children }: { title: string; children: React.ReactNode }): React.JSX.Element {
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}): React.JSX.Element {
   const { colors } = useTheme();
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{title}</Text>
-      <View style={[styles.sectionCard, { backgroundColor: colors.surface }]}>{children}</View>
+      <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
+        {title}
+      </Text>
+      <View style={[styles.sectionCard, { backgroundColor: colors.surface }]}>
+        {children}
+      </View>
     </View>
   );
 }
@@ -71,18 +89,29 @@ function Row({
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityRole={onPress ? "button" : undefined}
       style={({ pressed }) => [
         styles.row,
-        !first && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
+        !first && {
+          borderTopColor: colors.border,
+          borderTopWidth: StyleSheet.hairlineWidth,
+        },
         pressed && onPress ? { backgroundColor: colors.surfaceVariant } : null,
       ]}
     >
-      <Ionicons name={icon} size={20} color={danger ? colors.danger : colors.textSecondary} />
+      <Ionicons
+        name={icon}
+        size={20}
+        color={danger ? colors.danger : colors.textSecondary}
+      />
       <Text style={[styles.rowLabel, { color: tint }]} numberOfLines={1}>
         {label}
       </Text>
-      {value ? <Text style={[styles.rowValue, { color: colors.textSecondary }]}>{value}</Text> : null}
+      {value ? (
+        <Text style={[styles.rowValue, { color: colors.textSecondary }]}>
+          {value}
+        </Text>
+      ) : null}
       {right}
       {onPress && !right ? (
         <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
@@ -96,7 +125,7 @@ export function ProfileScreen(): React.JSX.Element {
   const { user, setUser, logout } = useAuth();
   const { hasActive } = useActiveWorkout();
   const { incomingCount } = useCommunity();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { showToast } = useToast();
   const settings = useSettings();
 
@@ -138,10 +167,12 @@ export function ProfileScreen(): React.JSX.Element {
             height_cm: user.height_cm ?? null,
             weight_kg: user.weight_kg ?? null,
             accepts_requests: user.accepts_requests ?? true,
-            created_at: user.created_at ?? '',
+            created_at: user.created_at ?? "",
           });
         } else if (!profile) {
-          setError(isApiError(err) ? err.message : 'No se pudo cargar el perfil.');
+          setError(
+            isApiError(err) ? err.message : "No se pudo cargar el perfil.",
+          );
         }
       } finally {
         setLoading(false);
@@ -169,8 +200,10 @@ export function ProfileScreen(): React.JSX.Element {
     } catch (err) {
       setProfile(previous);
       showToast({
-        message: isApiError(err) ? err.message : 'No se pudo actualizar la preferencia.',
-        type: 'error',
+        message: isApiError(err)
+          ? err.message
+          : "No se pudo actualizar la preferencia.",
+        type: "error",
       });
     } finally {
       setTogglingRequests(false);
@@ -205,35 +238,35 @@ export function ProfileScreen(): React.JSX.Element {
     );
   }
 
-  const displayName = profile?.display_name || profile?.username || 'Usuario';
-  const initial = displayName.trim().charAt(0).toUpperCase() || '?';
+  const displayName = profile?.display_name || profile?.username || "Usuario";
+  const initial = displayName.trim().charAt(0).toUpperCase() || "?";
   const bodyStats = [
     profile?.height_cm ? `${formatNumber(profile.height_cm, 0)} cm` : null,
     profile?.weight_kg ? `${formatNumber(profile.weight_kg, 1)} kg` : null,
   ].filter(Boolean);
 
   const pickerConfig =
-    picker === 'increment'
+    picker === "increment"
       ? {
-          title: 'Incremento de peso',
+          title: "Incremento de peso",
           options: WEIGHT_INCREMENT_OPTIONS.map((value) => ({
             label: `${formatNumber(value, 2)} kg`,
             selected: value === settings.weightIncrement,
             onPress: () => settings.setWeightIncrement(value),
           })),
         }
-      : picker === 'rest'
+      : picker === "rest"
         ? {
-            title: 'Descanso por defecto',
+            title: "Descanso por defecto",
             options: REST_OPTIONS_SECONDS.map((value) => ({
               label: formatRest(value),
               selected: value === settings.defaultRestSeconds,
               onPress: () => settings.setDefaultRestSeconds(value),
             })),
           }
-        : picker === 'goal'
+        : picker === "goal"
           ? {
-              title: 'Objetivo semanal',
+              title: "Objetivo semanal",
               options: WEEKLY_GOAL_OPTIONS.map((value) => ({
                 label: `${value} entrenos`,
                 selected: value === settings.weeklyGoal,
@@ -257,48 +290,59 @@ export function ProfileScreen(): React.JSX.Element {
         <LargeTitle title="Perfil" style={styles.title} />
 
         <Pressable
-          onPress={() => navigation.navigate('EditProfile')}
+          onPress={() => navigation.navigate("EditProfile")}
           accessibilityRole="button"
           accessibilityHint="Editar perfil"
           style={({ pressed }) => [
             styles.userCard,
-            { backgroundColor: colors.surface, transform: [{ scale: pressed ? 0.985 : 1 }] },
+            {
+              backgroundColor: colors.surface,
+              transform: [{ scale: pressed ? 0.985 : 1 }],
+            },
           ]}
         >
           <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.avatarText, { color: colors.primaryText }]}>{initial}</Text>
+            <Text style={[styles.avatarText, { color: colors.primaryText }]}>
+              {initial}
+            </Text>
           </View>
           <View style={styles.userText}>
-            <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
+            <Text
+              style={[styles.userName, { color: colors.text }]}
+              numberOfLines={1}
+            >
               {displayName}
             </Text>
-            <Text style={[styles.userMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+            <Text
+              style={[styles.userMeta, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
               @{profile?.username}
-              {bodyStats.length > 0 ? ` · ${bodyStats.join(' · ')}` : ''}
+              {bodyStats.length > 0 ? ` · ${bodyStats.join(" · ")}` : ""}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
         </Pressable>
 
         <Section title="Entrenamiento">
-          <Row first icon="scale-outline" label="Unidades" value="kg" />
           <Row
+            first
             icon="add-circle-outline"
             label="Incremento de peso"
             value={`${formatNumber(settings.weightIncrement, 2)} kg`}
-            onPress={() => setPicker('increment')}
+            onPress={() => setPicker("increment")}
           />
           <Row
             icon="timer-outline"
             label="Descanso por defecto"
             value={formatRest(settings.defaultRestSeconds)}
-            onPress={() => setPicker('rest')}
+            onPress={() => setPicker("rest")}
           />
           <Row
             icon="flag-outline"
             label="Objetivo semanal"
             value={`${settings.weeklyGoal} entrenos`}
-            onPress={() => setPicker('goal')}
+            onPress={() => setPicker("goal")}
           />
         </Section>
 
@@ -306,13 +350,55 @@ export function ProfileScreen(): React.JSX.Element {
           <View style={styles.themeRow}>
             <SegmentedControl<ThemePreference>
               options={[
-                { value: 'dark', label: 'Oscuro' },
-                { value: 'light', label: 'Claro' },
-                { value: 'system', label: 'Sistema' },
+                { value: "dark", label: "Oscuro" },
+                { value: "light", label: "Claro" },
+                { value: "system", label: "Sistema" },
               ]}
               value={settings.theme}
               onChange={settings.setTheme}
             />
+          </View>
+          <View style={[styles.accentRow, { borderTopColor: colors.border }]}>
+            <Text style={[styles.accentLabel, { color: colors.text }]}>
+              Color de acento
+            </Text>
+            <View style={styles.swatches}>
+              {ACCENTS.map((accent) => {
+                const selected = settings.accent === accent.id;
+                const palette = isDark ? accent.dark : accent.light;
+                return (
+                  <Pressable
+                    key={accent.id}
+                    onPress={() => settings.setAccent(accent.id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={accent.label}
+                    style={({ pressed }) => [
+                      styles.swatchRing,
+                      {
+                        borderColor: selected ? palette.primary : "transparent",
+                        transform: [{ scale: pressed ? 0.92 : 1 }],
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.swatch,
+                        { backgroundColor: palette.primary },
+                      ]}
+                    >
+                      {selected ? (
+                        <Ionicons
+                          name="checkmark"
+                          size={18}
+                          color={palette.primaryText}
+                        />
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </Section>
 
@@ -321,16 +407,22 @@ export function ProfileScreen(): React.JSX.Element {
             first
             icon="trending-up"
             label="Progreso por ejercicio"
-            onPress={() => navigation.navigate('Progress')}
+            onPress={() => navigation.navigate("Progress")}
           />
           <Row
             icon="people-outline"
             label="Comunidad"
-            onPress={() => navigation.navigate('Community')}
+            onPress={() => navigation.navigate("Community")}
             right={
               <View style={styles.rowRight}>
-                {incomingCount > 0 ? <Badge label={String(incomingCount)} tone="solid" /> : null}
-                <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+                {incomingCount > 0 ? (
+                  <Badge label={String(incomingCount)} tone="solid" />
+                ) : null}
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={colors.textFaint}
+                />
               </View>
             }
           />
@@ -338,15 +430,22 @@ export function ProfileScreen(): React.JSX.Element {
             icon="mail-unread-outline"
             label="Aceptar solicitudes"
             right={
-              <Switch
-                value={profile?.accepts_requests ?? true}
-                onValueChange={(value) => void handleToggleAcceptsRequests(value)}
-                disabled={togglingRequests}
-                trackColor={{ false: colors.surfaceStrong, true: colors.primary }}
-                thumbColor="#FFFFFF"
-                ios_backgroundColor={colors.surfaceStrong}
-                accessibilityLabel="Aceptar solicitudes para entrenar"
-              />
+              <View style={styles.switchWrap}>
+                <Switch
+                  value={profile?.accepts_requests ?? true}
+                  onValueChange={(value) =>
+                    void handleToggleAcceptsRequests(value)
+                  }
+                  disabled={togglingRequests}
+                  trackColor={{
+                    false: colors.surfaceStrong,
+                    true: colors.primary,
+                  }}
+                  thumbColor="#FFFFFF"
+                  ios_backgroundColor={colors.surfaceStrong}
+                  accessibilityLabel="Aceptar solicitudes para entrenar"
+                />
+              </View>
             }
           />
         </Section>
@@ -356,18 +455,18 @@ export function ProfileScreen(): React.JSX.Element {
             first
             icon="person-outline"
             label="Editar perfil"
-            onPress={() => navigation.navigate('EditProfile')}
+            onPress={() => navigation.navigate("EditProfile")}
           />
           <Row
             icon="key-outline"
             label="Cambiar contraseña"
-            onPress={() => navigation.navigate('ChangePassword')}
+            onPress={() => navigation.navigate("ChangePassword")}
           />
           <Row
             icon="trash-outline"
             label="Eliminar cuenta"
             danger
-            onPress={() => navigation.navigate('DeleteAccount')}
+            onPress={() => navigation.navigate("DeleteAccount")}
           />
         </Section>
 
@@ -377,7 +476,6 @@ export function ProfileScreen(): React.JSX.Element {
           onPress={() => setLogoutDialogVisible(true)}
           style={styles.logout}
         />
-        <Text style={[styles.email, { color: colors.textFaint }]}>{profile?.email}</Text>
       </ScrollView>
 
       <ActionSheet
@@ -386,8 +484,8 @@ export function ProfileScreen(): React.JSX.Element {
         onClose={() => setPicker(null)}
         options={(pickerConfig?.options ?? []).map((option) => ({
           label: option.label,
-          icon: option.selected ? 'checkmark' : undefined,
-          tone: option.selected ? 'primary' : 'default',
+          icon: option.selected ? "checkmark" : undefined,
+          tone: option.selected ? "primary" : "default",
           onPress: option.onPress,
         }))}
       />
@@ -397,8 +495,8 @@ export function ProfileScreen(): React.JSX.Element {
         title="¿Cerrar sesión?"
         message={
           hasActive
-            ? 'Tienes un entrenamiento activo; quedará guardado en tu móvil y podrás retomarlo al volver a iniciar sesión.'
-            : '¿Seguro que quieres cerrar sesión en este dispositivo?'
+            ? "Tienes un entrenamiento activo; quedará guardado en tu móvil y podrás retomarlo al volver a iniciar sesión."
+            : "¿Seguro que quieres cerrar sesión en este dispositivo?"
         }
         confirmText="Cerrar sesión"
         cancelText="Cancelar"
@@ -419,8 +517,8 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   userCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 14,
     marginHorizontal: 16,
     padding: 16,
@@ -430,22 +528,22 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   avatarText: {
-    ...font('700'),
+    ...font("700"),
     fontSize: 22,
   },
   userText: {
     flex: 1,
   },
   userName: {
-    ...font('600'),
+    ...font("600"),
     fontSize: 19,
   },
   userMeta: {
-    ...font('400'),
+    ...font("400"),
     fontSize: 14,
     marginTop: 2,
   },
@@ -454,49 +552,77 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
   },
   sectionTitle: {
-    ...font('600'),
+    ...font("600"),
     fontSize: 12,
     letterSpacing: 0.9,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
     marginBottom: 8,
     marginLeft: 4,
   },
   sectionCard: {
     borderRadius: 18,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     minHeight: 56,
     paddingHorizontal: 16,
   },
   rowLabel: {
-    ...font('500'),
+    ...font("500"),
     flex: 1,
     fontSize: 16,
   },
   rowValue: {
-    ...font('500'),
+    ...font("500"),
     fontSize: 15,
   },
   rowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
   themeRow: {
     padding: 8,
   },
+  switchWrap: {
+    height: 56,
+    justifyContent: "center",
+  },
+  accentRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 16,
+    gap: 12,
+  },
+  accentLabel: {
+    ...font("500"),
+    fontSize: 16,
+  },
+  swatches: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  swatchRing: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  swatch: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   logout: {
     marginTop: 28,
     marginHorizontal: 16,
-  },
-  email: {
-    ...font('400'),
-    fontSize: 13,
-    textAlign: 'center',
-    marginTop: 12,
   },
 });
