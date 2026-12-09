@@ -7,6 +7,7 @@ export type UserProfile = {
   weight_kg: number | null;
   accepts_requests: boolean;
   created_at: string;
+  avatar_url: string | null;
 };
 
 export type UpdateProfilePayload = {

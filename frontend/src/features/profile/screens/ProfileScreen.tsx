@@ -24,6 +24,7 @@ import {
   LoadingView,
   Screen,
   SegmentedControl,
+  UserAvatar,
   useToast,
 } from "@/core/components";
 import { formatNumber, formatRest } from "@/core/format";
@@ -168,6 +169,7 @@ export function ProfileScreen(): React.JSX.Element {
             weight_kg: user.weight_kg ?? null,
             accepts_requests: user.accepts_requests ?? true,
             created_at: user.created_at ?? "",
+            avatar_url: user.avatar_url ?? null,
           });
         } else if (!profile) {
           setError(
@@ -239,7 +241,6 @@ export function ProfileScreen(): React.JSX.Element {
   }
 
   const displayName = profile?.display_name || profile?.username || "Usuario";
-  const initial = displayName.trim().charAt(0).toUpperCase() || "?";
   const bodyStats = [
     profile?.height_cm ? `${formatNumber(profile.height_cm, 0)} cm` : null,
     profile?.weight_kg ? `${formatNumber(profile.weight_kg, 1)} kg` : null,
@@ -301,11 +302,12 @@ export function ProfileScreen(): React.JSX.Element {
             },
           ]}
         >
-          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.avatarText, { color: colors.primaryText }]}>
-              {initial}
-            </Text>
-          </View>
+          <UserAvatar
+            name={displayName}
+            url={user ? user.avatar_url : profile?.avatar_url}
+            size={56}
+            tone="primary"
+          />
           <View style={styles.userText}>
             <Text
               style={[styles.userName, { color: colors.text }]}
@@ -523,17 +525,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     padding: 16,
     borderRadius: 20,
-  },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    ...font("700"),
-    fontSize: 22,
   },
   userText: {
     flex: 1,

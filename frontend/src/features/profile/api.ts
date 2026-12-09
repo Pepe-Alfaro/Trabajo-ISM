@@ -19,6 +19,7 @@ function toProfile(user: ReturnType<typeof getMockAuthUser>): UserProfile {
     weight_kg: user.weight_kg ?? null,
     accepts_requests: user.accepts_requests ?? true,
     created_at: user.created_at ?? '2026-11-01T10:00:00Z',
+    avatar_url: user.avatar_url ?? null,
   };
 }
 
@@ -75,3 +76,29 @@ export async function deleteAccount(payload: DeleteAccountPayload): Promise<void
   }
   await apiClient.deleteWithBody<void>('/users/me', payload);
 }
+
+export async function uploadAvatar(uri: string): Promise<UserProfile> {
+  if (USE_MOCKS) {
+    await mockDelay(400);
+    updateMockAuthUser({ ...getMockAuthUser(), avatar_url: uri });
+    return toProfile(getMockAuthUser());
+  }
+  const form = new FormData();
+  if (uri.startsWith('data:') || uri.startsWith('blob:')) {
+    const blob = await (await fetch(uri)).blob();
+    form.append('file', blob, 'avatar.jpg');
+  } else {
+    form.append('file', { uri, name: 'avatar.jpg', type: 'image/jpeg' } as unknown as Blob);
+  }
+  return apiClient.put<UserProfile>('/users/me/avatar', form);
+}
+
+export async function removeAvatar(): Promise<UserProfile> {
+  if (USE_MOCKS) {
+    await mockDelay(200);
+    updateMockAuthUser({ ...getMockAuthUser(), avatar_url: null });
+    return toProfile(getMockAuthUser());
+  }
+  return apiClient.delete<UserProfile>('/users/me/avatar');
+}
+

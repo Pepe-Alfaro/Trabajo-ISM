@@ -19,6 +19,13 @@
         {
           "locationWhenInUsePermission": "Usamos tu ubicación solo mientras entrenas y eres visible, para mostrarte gente entrenando en tu mismo gimnasio."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Usamos tus fotos para que elijas tu foto de perfil.",
+          "cameraPermission": "Usamos la cámara para que te hagas una foto de perfil."
+        }
       ]
     ]
   }
