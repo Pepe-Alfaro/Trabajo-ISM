@@ -78,13 +78,13 @@ function RootNavigator(): React.JSX.Element {
         <RootStack.Screen
           name="ActiveWorkout"
           component={ActiveWorkoutScreen}
-          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+          options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
         />
         <RootStack.Screen name="RoutineDetail" component={RoutineDetailScreen} />
         <RootStack.Screen
           name="RoutineEditor"
           component={RoutineEditorScreen}
-          options={{ presentation: 'modal' }}
+          options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
         />
         <RootStack.Screen name="WorkoutDetail" component={WorkoutDetailScreen} />
         <RootStack.Screen name="Progress" component={ProgressScreen} />
