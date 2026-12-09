@@ -11,6 +11,7 @@ from app.core.errors import AppError
 from app.db.models.workout import Workout, WorkoutStatus
 from app.db.models.workout_exercise import WorkoutExercise
 from app.db.models.workout_set import WorkoutSet
+from app.models.routines import RoutineForWorkout
 from app.models.workouts import (
     ActiveWorkoutOut,
     ExerciseSummaryOut,
@@ -96,36 +97,9 @@ def _active_workout_exists(active: Workout | None) -> HTTPException:
     )
 
 
-def start_workout(db: Session, user_id: UUID, data: WorkoutStartIn) -> WorkoutStartOut:
-    """Start a new active workout from a routine or from scratch (CU-10, RF-07)."""
-    active = _get_active(db, user_id)
-    if active is not None:
-        raise _active_workout_exists(active)
-
-    routine = (
-        get_routine_for_workout(db, user_id, data.routine_id)
-        if data.routine_id is not None
-        else None
-    )
-
-    now = datetime.now(UTC)
-    workout = Workout(
-        user_id=user_id,
-        routine_id=data.routine_id,
-        routine_name=routine.name if routine is not None else None,
-        status=WorkoutStatus.active,
-        started_at=now,
-    )
-    try:
-        with db.begin_nested():
-            db.add(workout)
-            db.flush()
-    except IntegrityError as exc:
-        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
-        if constraint != "uq_workouts_user_id_active":
-            raise
-        raise _active_workout_exists(_get_active(db, user_id)) from exc
-
+def build_start_out(
+    db: Session, user_id: UUID, workout: Workout, routine: RoutineForWorkout | None
+) -> WorkoutStartOut:
     exercises_out: list[WorkoutStartExerciseOut] = []
     if routine is not None and routine.exercises:
         exercise_ids = [item.exercise_id for item in routine.exercises]
@@ -156,6 +130,39 @@ def start_workout(db: Session, user_id: UUID, data: WorkoutStartIn) -> WorkoutSt
         started_at=workout.started_at,
         exercises=exercises_out,
     )
+
+
+def start_workout(db: Session, user_id: UUID, data: WorkoutStartIn) -> WorkoutStartOut:
+    """Start a new active workout from a routine or from scratch (CU-10, RF-07)."""
+    active = _get_active(db, user_id)
+    if active is not None:
+        raise _active_workout_exists(active)
+
+    routine = (
+        get_routine_for_workout(db, user_id, data.routine_id)
+        if data.routine_id is not None
+        else None
+    )
+
+    now = datetime.now(UTC)
+    workout = Workout(
+        user_id=user_id,
+        routine_id=data.routine_id,
+        routine_name=routine.name if routine is not None else None,
+        status=WorkoutStatus.active,
+        started_at=now,
+    )
+    try:
+        with db.begin_nested():
+            db.add(workout)
+            db.flush()
+    except IntegrityError as exc:
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        if constraint != "uq_workouts_user_id_active":
+            raise
+        raise _active_workout_exists(_get_active(db, user_id)) from exc
+
+    return build_start_out(db, user_id, workout, routine)
 
 
 def get_active_workout(db: Session, user_id: UUID) -> ActiveWorkoutOut:
