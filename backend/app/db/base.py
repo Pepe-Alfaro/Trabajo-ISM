@@ -1,5 +1,6 @@
 from app.db.base_class import Base
 from app.db.models.exercise import Exercise
+from app.db.models.friendship import Friendship, FriendshipStatus
 from app.db.models.muscle_group import MuscleGroup
 from app.db.models.presence import Presence
 from app.db.models.refresh_token import RefreshToken
@@ -15,6 +16,8 @@ from app.db.models.workout_invite import WorkoutInvite
 from app.db.models.workout_set import WorkoutSet
 
 __all__ = [
+    "Friendship",
+    "FriendshipStatus",
     "Base",
     "Exercise",
     "MuscleGroup",
