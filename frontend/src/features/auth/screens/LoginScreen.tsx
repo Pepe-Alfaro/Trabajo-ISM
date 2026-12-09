@@ -1,20 +1,23 @@
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { isApiError } from '@/core/api';
 import { useAuth } from '@/core/auth';
-import { Button, Screen, TextField } from '@/core/components';
+import { Button, TextField } from '@/core/components';
 import type { AuthStackParamList } from '@/core/navigation/types';
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
+
+import { AuthLayout } from '../components/AuthLayout';
 
 type LoginNavProp = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
 
 export function LoginScreen(): React.JSX.Element {
   const navigation = useNavigation<LoginNavProp>();
   const { login } = useAuth();
-  const { colors, spacing } = useTheme();
+  const { colors } = useTheme();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -25,35 +28,21 @@ export function LoginScreen(): React.JSX.Element {
 
   const handleSubmit = async () => {
     const trimmedIdentifier = identifier.trim();
-    let hasError = false;
-
-    if (!trimmedIdentifier) {
-      setIdentifierError('Introduce tu correo o nombre de usuario.');
-      hasError = true;
-    } else {
-      setIdentifierError(null);
-    }
-
-    if (!password) {
-      setPasswordError('Introduce tu contraseña.');
-      hasError = true;
-    } else {
-      setPasswordError(null);
-    }
-
+    const idErr = trimmedIdentifier ? null : 'Introduce tu email o nombre de usuario.';
+    const pwErr = password ? null : 'Introduce tu contraseña.';
+    setIdentifierError(idErr);
+    setPasswordError(pwErr);
     setFormError(null);
-    if (hasError) return;
+    if (idErr || pwErr) return;
 
     setSubmitting(true);
     try {
       await login({ identifier: trimmedIdentifier, password });
     } catch (err) {
-      if (isApiError(err)) {
-        if (err.status === 401 || err.code === 'INVALID_CREDENTIALS') {
-          setFormError('Credenciales inválidas');
-        } else {
-          setFormError(err.message);
-        }
+      if (isApiError(err) && (err.status === 401 || err.code === 'INVALID_CREDENTIALS')) {
+        setFormError('Email o contraseña incorrectos. Revísalos e inténtalo de nuevo.');
+      } else if (isApiError(err)) {
+        setFormError(err.message);
       } else {
         setFormError('No se pudo iniciar sesión. Inténtalo de nuevo.');
       }
@@ -62,105 +51,90 @@ export function LoginScreen(): React.JSX.Element {
     }
   };
 
-  return (
-    <Screen scroll contentContainerStyle={[styles.container, { padding: spacing.lg }]}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Iniciar sesión</Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary, marginTop: spacing.xs }]}>
-          Accede con tu correo electrónico o nombre de usuario.
-        </Text>
-      </View>
+  const invalid = formError !== null;
 
-      <View style={[styles.form, { gap: spacing.md, marginTop: spacing.lg }]}>
+  return (
+    <AuthLayout
+      title="Hola de nuevo"
+      onBack={() => navigation.goBack()}
+      switchPrompt="¿No tienes cuenta?"
+      switchAction="Crea una"
+      onSwitch={() => navigation.replace('Register')}
+      footer={
+        <Button
+          title="Iniciar sesión"
+          loadingTitle="Iniciando sesión…"
+          onPress={handleSubmit}
+          loading={submitting}
+          testID="login-submit"
+        />
+      }
+    >
+      {formError ? (
+        <View
+          style={[styles.alert, { backgroundColor: colors.dangerSoft }]}
+          accessibilityRole="alert"
+        >
+          <Ionicons name="alert-circle" size={22} color={colors.danger} />
+          <Text style={[styles.alertText, { color: colors.danger }]}>{formError}</Text>
+        </View>
+      ) : null}
+
+      <View style={styles.form}>
         <TextField
-          label="Correo o usuario"
+          label="Email o usuario"
           value={identifier}
           onChangeText={(text) => {
             setIdentifier(text);
-            if (identifierError) setIdentifierError(null);
-            if (formError) setFormError(null);
+            setIdentifierError(null);
+            setFormError(null);
           }}
-          placeholder="usuario@uco.es o tu_usuario"
+          placeholder="tu@email.com"
           autoCapitalize="none"
           keyboardType="email-address"
-          error={identifierError}
+          autoComplete="email"
           returnKeyType="next"
+          error={identifierError ?? (invalid ? '' : null)}
           testID="login-identifier"
         />
-
         <TextField
           label="Contraseña"
           value={password}
           onChangeText={(text) => {
             setPassword(text);
-            if (passwordError) setPasswordError(null);
-            if (formError) setFormError(null);
+            setPasswordError(null);
+            setFormError(null);
           }}
           placeholder="Tu contraseña"
           secureTextEntry
-          error={passwordError}
-          returnKeyType="done"
-          onSubmitEditing={() => void handleSubmit()}
+          autoComplete="password"
+          returnKeyType="go"
+          onSubmitEditing={handleSubmit}
+          error={passwordError ?? (invalid ? '' : null)}
           testID="login-password"
         />
-
-        {formError ? (
-          <Text style={[styles.formError, { color: colors.danger }]}>{formError}</Text>
-        ) : null}
-
-        <Button
-          title="Entrar"
-          onPress={() => void handleSubmit()}
-          loading={submitting}
-          style={{ marginTop: spacing.sm }}
-          testID="login-submit"
-        />
       </View>
-
-      <View style={[styles.footer, { marginTop: spacing.xl }]}>
-        <Text style={[styles.footerText, { color: colors.textSecondary }]}>
-          ¿No tienes cuenta?{' '}
-        </Text>
-        <Pressable onPress={() => navigation.replace('Register')}>
-          <Text style={[styles.footerLink, { color: colors.primary }]}>Regístrate</Text>
-        </Pressable>
-      </View>
-    </Screen>
+    </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
+  alert: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    borderRadius: 14,
+    padding: 16,
+    marginTop: -8,
+    marginBottom: 24,
   },
-  header: {
-    marginTop: 12,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: '800',
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 20,
+  alertText: {
+    ...font('500'),
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 21,
   },
   form: {
-    width: '100%',
-  },
-  formError: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  footerText: {
-    fontSize: 14,
-  },
-  footerLink: {
-    fontSize: 14,
-    fontWeight: '700',
+    gap: 20,
   },
 });
