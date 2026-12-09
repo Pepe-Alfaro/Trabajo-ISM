@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, ScrollView } from 'react-native';
 
 import { isApiError } from '@/core/api';
 import { useAuth } from '@/core/auth';
-import { Button, ConfirmDialog, Screen, TextField, useToast } from '@/core/components';
-import { useTheme } from '@/core/theme';
+import { Button, ConfirmDialog, NavBar, Screen, TextField, useToast } from '@/core/components';
+import { font, useTheme } from '@/core/theme';
 
 import { deleteAccount } from '../api';
 
@@ -56,7 +56,12 @@ export function DeleteAccountScreen(): React.JSX.Element {
   };
 
   return (
-    <Screen scroll contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.lg }]}>
+    <Screen>
+      <NavBar onBack={() => navigation.goBack()} title="Eliminar cuenta" />
+      <ScrollView
+        contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.lg }]}
+        keyboardShouldPersistTaps="handled"
+      >
       <View
         style={[
           styles.warningBox,
@@ -117,6 +122,7 @@ export function DeleteAccountScreen(): React.JSX.Element {
         onConfirm={() => void handleDelete()}
         onCancel={() => setConfirmVisible(false)}
       />
+      </ScrollView>
     </Screen>
   );
 }
@@ -135,7 +141,7 @@ const styles = StyleSheet.create({
   },
   warningTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    ...font('700'),
   },
   warningBody: {
     fontSize: 14,

@@ -6,16 +6,22 @@ import React, { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import {
+  ActionSheet,
   Button,
   ConfirmDialog,
   ErrorState,
+  IconButton,
   LoadingView,
+  NavBar,
+  Overline,
   Screen,
+  TextAction,
   useToast,
 } from '@/core/components';
+import { pluralize } from '@/core/format';
 import type { RootStackParamList } from '@/core/navigation/types';
-import { useTheme } from '@/core/theme';
-import { startWorkout } from '@/features/workout';
+import { font, useTheme } from '@/core/theme';
+import { startWorkout, useActiveWorkout } from '@/features/workout';
 
 import { deleteRoutine, getRoutine } from '../api';
 import type { RoutineDetail, RoutineExercise } from '../types';
@@ -29,7 +35,9 @@ export function RoutineDetailScreen(): React.JSX.Element {
   const navigation = useNavigation<DetailNavProp>();
   const { routineId } = route.params;
 
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors } = useTheme();
+  const { hasActive } = useActiveWorkout();
+  const [menuVisible, setMenuVisible] = useState(false);
   const { showToast } = useToast();
 
   const [routine, setRoutine] = useState<RoutineDetail | null>(null);
@@ -59,6 +67,10 @@ export function RoutineDetailScreen(): React.JSX.Element {
   );
 
   const handleStartWorkout = async () => {
+    if (hasActive) {
+      navigation.navigate('ActiveWorkout');
+      return;
+    }
     if (starting) return;
     setStarting(true);
     try {
@@ -88,47 +100,53 @@ export function RoutineDetailScreen(): React.JSX.Element {
     }
   };
 
-  const renderExercise = ({ item, index }: { item: RoutineExercise; index: number }) => (
-    <View
-      style={[
-        styles.exerciseRow,
-        {
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-          borderRadius: borderRadius.md,
-          padding: spacing.md,
-          marginBottom: spacing.sm,
-        },
-      ]}
-    >
-      <View style={[styles.orderBadge, { backgroundColor: colors.surfaceVariant }]}>
-        <Text style={[styles.orderText, { color: colors.textSecondary }]}>{index + 1}</Text>
-      </View>
-
-      <View style={styles.exerciseInfo}>
-        <Text style={[styles.exerciseName, { color: colors.text }]}>{item.exercise.name}</Text>
-        <Text style={[styles.exerciseMuscle, { color: colors.textSecondary }]}>
-          {item.exercise.muscle_group.name}
-        </Text>
-      </View>
-
-      <View style={styles.exerciseMeta}>
-        <Text style={[styles.setsRepsText, { color: colors.text }]}>
-          {item.sets} × {item.reps}
-        </Text>
-        <View style={styles.restRow}>
-          <Ionicons name="time-outline" size={13} color={colors.textSecondary} />
-          <Text style={[styles.restText, { color: colors.textSecondary }]}>
-            {formatRestSeconds(item.rest_seconds)}
-          </Text>
-        </View>
+  const renderExercise = ({ item }: { item: RoutineExercise }) => (
+    <View style={[styles.exerciseCard, { backgroundColor: colors.surface }]}>
+      <Text style={[styles.exerciseName, { color: colors.text }]}>{item.exercise.name}</Text>
+      <Text style={[styles.exerciseMuscle, { color: colors.textSecondary }]}>
+        {item.exercise.muscle_group.name}
+      </Text>
+      <View style={styles.statsRow}>
+        {[
+          { label: 'Series', value: String(item.sets) },
+          { label: 'Reps', value: String(item.reps) },
+          { label: 'Descanso', value: formatRestSeconds(item.rest_seconds) },
+        ].map((stat) => (
+          <View key={stat.label} style={[styles.statBox, { backgroundColor: colors.surfaceVariant }]}>
+            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{stat.label}</Text>
+            <Text style={[styles.statValue, { color: colors.text }]}>{stat.value}</Text>
+          </View>
+        ))}
       </View>
     </View>
   );
 
-  if (loading) {
+  const header = (
+    <NavBar
+      onBack={() => navigation.goBack()}
+      right={
+        routine ? (
+          <>
+            <TextAction
+              label="Editar"
+              onPress={() => navigation.navigate('RoutineEditor', { routineId })}
+            />
+            <IconButton
+              icon="ellipsis-horizontal"
+              onPress={() => setMenuVisible(true)}
+              accessibilityLabel="Más opciones"
+              size={44}
+            />
+          </>
+        ) : null
+      }
+    />
+  );
+
+  if (loading && !routine) {
     return (
       <Screen>
+        {header}
         <LoadingView message="Cargando rutina..." />
       </Screen>
     );
@@ -137,67 +155,70 @@ export function RoutineDetailScreen(): React.JSX.Element {
   if (error || !routine) {
     return (
       <Screen>
+        {header}
         <ErrorState message={error ?? 'Rutina no encontrada'} onRetry={loadRoutine} />
       </Screen>
     );
   }
 
+  const exercises = [...routine.exercises].sort((a, b) => a.position - b.position);
+  const totalSets = exercises.reduce((acc, ex) => acc + ex.sets, 0);
+
   return (
     <Screen>
-      <View style={[styles.container, { paddingHorizontal: spacing.md }]}>
-        <FlatList
-          data={[...routine.exercises].sort((a, b) => a.position - b.position)}
-          keyExtractor={(item) => item.id}
-          renderItem={renderExercise}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.xl }}
-          ListHeaderComponent={
-            <View style={{ marginBottom: spacing.md, gap: spacing.sm }}>
-              <Text style={[styles.title, { color: colors.text }]}>{routine.name}</Text>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                {routine.exercises.length === 1
-                  ? '1 ejercicio'
-                  : `${routine.exercises.length} ejercicios`}
-              </Text>
-
-              <Button
-                title="Iniciar entrenamiento"
-                loading={starting}
-                onPress={handleStartWorkout}
-                icon={<Ionicons name="play" size={18} color={colors.primaryText} />}
-              />
-
-              <View style={[styles.secondaryActions, { gap: spacing.sm }]}>
-                <View style={styles.actionHalf}>
-                  <Button
-                    title="Editar"
-                    variant="secondary"
-                    onPress={() => navigation.navigate('RoutineEditor', { routineId })}
-                    icon={<Ionicons name="create-outline" size={18} color={colors.text} />}
-                  />
-                </View>
-                <View style={styles.actionHalf}>
-                  <Button
-                    title="Eliminar"
-                    variant="danger"
-                    onPress={() => setConfirmDeleteVisible(true)}
-                    icon={<Ionicons name="trash-outline" size={18} color={colors.dangerText} />}
-                  />
-                </View>
-              </View>
-
-              <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>
-                Ejercicios
-              </Text>
-            </View>
-          }
+      {header}
+      <FlatList
+        data={exercises}
+        keyExtractor={(item) => item.id}
+        renderItem={renderExercise}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.list}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+              {routine.name}
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+              {pluralize(exercises.length, 'ejercicio', 'ejercicios')} ·{' '}
+              {pluralize(totalSets, 'serie', 'series')}
+            </Text>
+            <Overline style={styles.sectionLabel}>Ejercicios · {exercises.length}</Overline>
+          </View>
+        }
+      />
+      <View style={styles.footer}>
+        <Button
+          title={hasActive ? 'Volver al entrenamiento' : 'Empezar entrenamiento'}
+          loading={starting}
+          onPress={handleStartWorkout}
+          icon={<Ionicons name="play" size={16} color={colors.primaryText} />}
         />
       </View>
 
+      <ActionSheet
+        visible={menuVisible}
+        title={routine.name}
+        onClose={() => setMenuVisible(false)}
+        options={[
+          {
+            label: 'Editar rutina',
+            icon: 'create-outline',
+            onPress: () => navigation.navigate('RoutineEditor', { routineId }),
+          },
+          {
+            label: 'Eliminar rutina',
+            icon: 'trash-outline',
+            tone: 'danger',
+            onPress: () => setConfirmDeleteVisible(true),
+          },
+        ]}
+      />
+
       <ConfirmDialog
         visible={confirmDeleteVisible}
-        title="Eliminar rutina"
-        message="No se puede deshacer. Tu historial se conserva."
+        title="¿Eliminar rutina?"
+        message={`Se eliminará «${routine.name}». Tu historial de entrenos se conserva.`}
         confirmText="Eliminar"
         cancelText="Cancelar"
         variant="danger"
@@ -210,74 +231,68 @@ export function RoutineDetailScreen(): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  list: {
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+  },
+  listHeader: {
+    paddingHorizontal: 4,
+    paddingTop: 4,
   },
   title: {
-    fontSize: 26,
-    fontWeight: '800',
+    ...font('700'),
+    fontSize: 28,
+    letterSpacing: -0.5,
   },
   subtitle: {
-    fontSize: 14,
+    ...font('500'),
+    fontSize: 15,
+    marginTop: 6,
   },
-  secondaryActions: {
-    flexDirection: 'row',
+  sectionLabel: {
+    marginTop: 28,
+    marginBottom: 12,
   },
-  actionHalf: {
-    flex: 1,
+  separator: {
+    height: 12,
   },
-  sectionHeader: {
-    fontSize: 13,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 8,
-  },
-  exerciseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    gap: 12,
-  },
-  orderBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  orderText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  exerciseInfo: {
-    flex: 1,
-    gap: 2,
+  exerciseCard: {
+    borderRadius: 20,
+    padding: 16,
+    paddingTop: 18,
   },
   exerciseName: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...font('600'),
+    fontSize: 17,
   },
   exerciseMuscle: {
+    ...font('400'),
     fontSize: 13,
+    marginTop: 3,
   },
-  exerciseMeta: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
-  setsRepsText: {
-    fontSize: 15,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  restRow: {
+  statsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    gap: 8,
+    marginTop: 14,
   },
-  restText: {
+  statBox: {
+    flex: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  statLabel: {
+    ...font('500'),
     fontSize: 12,
-    fontVariant: ['tabular-nums'],
+  },
+  statValue: {
+    ...font('600'),
+    fontSize: 17,
+    marginTop: 2,
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
 });
-

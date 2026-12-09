@@ -5,9 +5,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { isApiError } from '@/core/api';
-import { Button, EmptyState, ErrorState, LoadingView, Screen } from '@/core/components';
+import { Button, EmptyState, ErrorState, LoadingView, NavBar, Screen } from '@/core/components';
 import type { RootStackParamList } from '@/core/navigation/types';
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 import { useActiveWorkout, useCurrentMuscleGroupId } from '@/features/workout';
 
 import { getNearbyUsers, getVisibility } from '../api';
@@ -141,14 +141,13 @@ export function CommunityScreen(): React.JSX.Element {
 
   return (
     <Screen>
+      <NavBar onBack={() => navigation.goBack()} title="Comunidad" />
       <View
         style={[
           styles.topBar,
           {
             paddingHorizontal: spacing.md,
             paddingVertical: spacing.sm + 4,
-            borderBottomColor: colors.border,
-            backgroundColor: colors.surface,
           },
         ]}
       >
@@ -253,7 +252,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: 1,
   },
   requestsButton: {
     flexDirection: 'row',
@@ -263,7 +261,7 @@ const styles = StyleSheet.create({
   },
   requestsText: {
     fontSize: 13,
-    fontWeight: '600',
+    ...font('600'),
   },
   badge: {
     minWidth: 18,
@@ -274,7 +272,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 11,
-    fontWeight: '700',
+    ...font('700'),
   },
   card: {
     borderWidth: 1,
@@ -290,7 +288,7 @@ const styles = StyleSheet.create({
   },
   username: {
     fontSize: 16,
-    fontWeight: '700',
+    ...font('700'),
   },
   meta: {
     fontSize: 13,

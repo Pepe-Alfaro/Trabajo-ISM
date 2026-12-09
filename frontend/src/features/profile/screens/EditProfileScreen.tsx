@@ -1,11 +1,11 @@
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, ScrollView } from 'react-native';
 
 import { isApiError } from '@/core/api';
 import { useAuth } from '@/core/auth';
-import { Button, Screen, TextField, useToast } from '@/core/components';
-import { useTheme } from '@/core/theme';
+import { Button, NavBar, Screen, TextField, useToast } from '@/core/components';
+import { font, useTheme } from '@/core/theme';
 import { validateEmail, validateUsername } from '@/features/auth';
 
 import { updateProfile } from '../api';
@@ -111,7 +111,12 @@ export function EditProfileScreen(): React.JSX.Element {
   };
 
   return (
-    <Screen scroll contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}>
+    <Screen>
+      <NavBar onBack={() => navigation.goBack()} title="Editar perfil" />
+      <ScrollView
+        contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
+        keyboardShouldPersistTaps="handled"
+      >
       <TextField
         label="Usuario"
         value={username}
@@ -186,6 +191,7 @@ export function EditProfileScreen(): React.JSX.Element {
           disabled={saving}
         />
       </View>
+      </ScrollView>
     </Screen>
   );
 }

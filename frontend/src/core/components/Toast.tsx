@@ -3,7 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 
 export interface ToastOptions {
   message: string;
@@ -71,10 +71,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }): Reac
             style={[
               styles.toast,
               {
-                backgroundColor: colors.card,
-                borderColor: accentColor,
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
                 borderRadius: borderRadius.md,
-                paddingVertical: spacing.sm + 4,
+                paddingVertical: 14,
                 paddingHorizontal: spacing.md,
               },
             ]}
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderWidth: 1,
     maxWidth: 440,
     width: '100%',
     shadowColor: '#000',
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   },
   message: {
     flex: 1,
-    fontSize: 14,
-    fontWeight: '500',
+    ...font('500'),
+    fontSize: 15,
   },
 });

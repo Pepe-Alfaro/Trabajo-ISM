@@ -1,64 +1,78 @@
-import { Ionicons } from '@expo/vector-icons';
 import type { RouteProp } from '@react-navigation/native';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { LineChart } from 'react-native-gifted-charts';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { EmptyState, ErrorState, LoadingView, Screen } from '@/core/components';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingView,
+  NavBar,
+  Overline,
+  Screen,
+  SegmentedControl,
+} from '@/core/components';
+import { formatDayMonth, formatNumber, formatSet, monthShort } from '@/core/format';
 import type { RootStackParamList } from '@/core/navigation/types';
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 
 import { getExerciseProgress } from '../api';
+import { BarChart } from '../components/BarChart';
 import type { ExerciseProgressResponse, ProgressPoint } from '../types';
 
 type ExerciseProgressRouteProp = RouteProp<RootStackParamList, 'ExerciseProgress'>;
+type Metric = 'orm' | 'max' | 'volume';
 
-type ChartDatum = {
-  value: number;
-  label: string;
-  fullDate: string;
-  dataPointText?: string;
-};
+const METRICS: { value: Metric; label: string }[] = [
+  { value: 'orm', label: '1RM est.' },
+  { value: 'max', label: 'Peso máx.' },
+  { value: 'volume', label: 'Volumen' },
+];
 
-function formatShortDate(isoDate: string): string {
-  const parts = isoDate.split('-');
-  if (parts.length !== 3) return isoDate;
-  return `${parts[2]}/${parts[1]}`;
+function metricValue(point: ProgressPoint, metric: Metric): number {
+  if (metric === 'orm') return point.estimated_1rm_kg;
+  if (metric === 'max') return point.max_weight_kg;
+  return point.volume_kg;
 }
 
-function formatFullDate(isoDate: string): string {
-  const dateObj = new Date(isoDate);
-  if (Number.isNaN(dateObj.getTime())) return isoDate;
-  return dateObj.toLocaleDateString('es-ES', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
+function parseDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, (m ?? 1) - 1, d ?? 1);
+}
+
+function axisLabelsFor(points: ProgressPoint[]): string[] {
+  if (points.length === 0) return [];
+  const first = parseDate(points[0].date);
+  const last = parseDate(points[points.length - 1].date);
+  const mid = parseDate(points[Math.floor((points.length - 1) / 2)].date);
+  const labels = [first, mid, last].map((d) => {
+    const label = monthShort(d.getMonth());
+    return label.charAt(0).toUpperCase() + label.slice(1);
   });
+  return labels.filter((label, i) => labels.indexOf(label) === i);
 }
 
-function formatKg(value: number | null | undefined): string {
-  if (value === null || value === undefined) return '—';
-  return `${value} kg`;
+function monthsBetween(a: Date, b: Date): number {
+  return (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
 }
 
 export function ExerciseProgressScreen(): React.JSX.Element {
   const route = useRoute<ExerciseProgressRouteProp>();
+  const navigation = useNavigation();
   const { exerciseId, exerciseName } = route.params;
-
-  const { width: windowWidth } = useWindowDimensions();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, isDark } = useTheme();
+  const accent = isDark ? colors.primary : colors.primaryStrong;
 
   const [progress, setProgress] = useState<ExerciseProgressResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [metric, setMetric] = useState<Metric>('orm');
 
   const loadProgress = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await getExerciseProgress(exerciseId);
-      setProgress(data);
+      setProgress(await getExerciseProgress(exerciseId));
     } catch {
       setError('No se pudo cargar la evolución de este ejercicio.');
     } finally {
@@ -67,310 +81,246 @@ export function ExerciseProgressScreen(): React.JSX.Element {
   }, [exerciseId]);
 
   useEffect(() => {
-    loadProgress();
+    void loadProgress();
   }, [loadProgress]);
 
-  const chartData: ChartDatum[] = useMemo(() => {
-    if (!progress) return [];
-    return progress.points.map((point: ProgressPoint) => ({
-      value: point.max_weight_kg,
-      label: formatShortDate(point.date),
-      fullDate: formatFullDate(point.date),
-    }));
-  }, [progress]);
+  const points = useMemo(() => progress?.points ?? [], [progress]);
+  const recentPoints = useMemo(() => points.slice(-12), [points]);
+  const hasWeight = progress?.has_weight_data ?? false;
+  const effectiveMetric: Metric = hasWeight ? metric : 'volume';
 
-  const chartWidth = Math.max(220, windowWidth - spacing.md * 4 - 44);
+  const summary = useMemo(() => {
+    if (points.length === 0) return null;
+    const last = points[points.length - 1];
+    const firstDate = parseDate(points[0].date);
+    const lastDate = parseDate(last.date);
+    const current = metricValue(last, effectiveMetric);
+    const first = metricValue(points[0], effectiveMetric);
+    return {
+      current,
+      delta: current - first,
+      months: Math.max(1, monthsBetween(firstDate, lastDate)),
+      bestOrm: Math.max(...points.map((p) => p.estimated_1rm_kg)),
+      bestMax: Math.max(...points.map((p) => p.max_weight_kg)),
+      lastVolume: last.volume_kg,
+    };
+  }, [points, effectiveMetric]);
 
-  if (loading) {
+  const body = (() => {
+    if (loading) return <LoadingView message="Cargando progreso..." />;
+    if (error || !progress) {
+      return (
+        <ErrorState
+          title="Sin conexión"
+          message={error ?? 'No se pudo cargar el progreso.'}
+          onRetry={loadProgress}
+        />
+      );
+    }
+    if (points.length === 0 || !summary) {
+      return (
+        <EmptyState
+          icon="stats-chart-outline"
+          title="Sin datos todavía"
+          message="Completa series de este ejercicio para ver cómo progresas."
+        />
+      );
+    }
+
+    const name = progress.exercise.name || exerciseName || 'Ejercicio';
+    const deltaPositive = summary.delta >= 0;
+
     return (
-      <Screen>
-        <LoadingView message="Cargando estadísticas..." />
-      </Screen>
-    );
-  }
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+          {name}
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          {points.length} {points.length === 1 ? 'sesión' : 'sesiones'}
+        </Text>
 
-  if (error || !progress) {
-    return (
-      <Screen>
-        <ErrorState message={error ?? 'Error al cargar el progreso'} onRetry={loadProgress} />
-      </Screen>
-    );
-  }
+        {hasWeight ? (
+          <SegmentedControl
+            options={METRICS}
+            value={metric}
+            onChange={setMetric}
+            style={styles.segmented}
+          />
+        ) : null}
 
-  const displayName = progress.exercise.name || exerciseName || 'Ejercicio';
+        <View style={[styles.chartCard, { backgroundColor: colors.surface }]}>
+          <View style={styles.chartHeader}>
+            <Text style={[styles.bigValue, { color: colors.text }]}>
+              {formatNumber(summary.current, effectiveMetric === 'volume' ? 0 : 1)}
+              <Text style={[styles.bigUnit, { color: colors.textSecondary }]}> kg</Text>
+            </Text>
+            {points.length > 1 ? (
+              <Text style={[styles.delta, { color: deltaPositive ? accent : colors.danger }]}>
+                {deltaPositive ? '+' : ''}
+                {formatNumber(summary.delta, effectiveMetric === 'volume' ? 0 : 1)} kg en{' '}
+                {summary.months} {summary.months === 1 ? 'mes' : 'meses'}
+              </Text>
+            ) : null}
+          </View>
+          <BarChart
+            data={recentPoints.map((p) => ({ key: p.workout_id, value: metricValue(p, effectiveMetric) }))}
+            axisLabels={axisLabelsFor(recentPoints)}
+          />
+        </View>
+
+        <View style={styles.tiles}>
+          {(
+            [
+              { label: '1RM est.', value: summary.bestOrm, highlight: true, show: hasWeight },
+              { label: 'Peso máx.', value: summary.bestMax, highlight: false, show: hasWeight },
+              { label: 'Vol. sesión', value: summary.lastVolume, highlight: false, show: true },
+            ] as const
+          )
+            .filter((tile) => tile.show)
+            .map((tile) => (
+              <View
+                key={tile.label}
+                style={[
+                  styles.tile,
+                  { backgroundColor: tile.highlight ? colors.primarySoft : colors.surface },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.tileLabel,
+                    { color: tile.highlight ? accent : colors.textSecondary },
+                  ]}
+                >
+                  {tile.label}
+                </Text>
+                <Text style={[styles.tileValue, { color: colors.text }]}>
+                  {formatNumber(tile.value, tile.label === 'Vol. sesión' ? 0 : 1)} kg
+                </Text>
+              </View>
+            ))}
+        </View>
+
+        <View style={styles.tableHeader}>
+          <Overline style={styles.colDate}>Sesión</Overline>
+          <Overline style={styles.colSet}>Mejor serie</Overline>
+          <Overline style={styles.colOrm}>1RM</Overline>
+        </View>
+        {[...points].reverse().map((p) => (
+          <View key={p.workout_id} style={[styles.tableRow, { borderTopColor: colors.border }]}>
+            <Text style={[styles.cell, styles.colDate, { color: colors.textSecondary }]}>
+              {formatDayMonth(parseDate(p.date))}
+            </Text>
+            <Text style={[styles.cell, styles.colSet, { color: colors.text }]}>
+              {p.best_set_weight_kg > 0
+                ? formatSet(p.best_set_weight_kg, p.best_set_reps)
+                : `${p.best_set_reps} reps`}
+            </Text>
+            <Text style={[styles.cell, styles.colOrm, { color: colors.text }]}>
+              {p.estimated_1rm_kg > 0 ? formatNumber(p.estimated_1rm_kg, 1) : '—'}
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
+    );
+  })();
 
   return (
     <Screen>
-      <ScrollView
-        contentContainerStyle={{
-          padding: spacing.md,
-          paddingBottom: spacing.xl,
-          gap: spacing.md,
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={[styles.title, { color: colors.text }]}>{displayName}</Text>
-
-        {/* Stat cards */}
-        <View style={[styles.statsRow, { gap: spacing.sm }]}>
-          <View
-            style={[
-              styles.statCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                borderRadius: borderRadius.md,
-                padding: spacing.md,
-              },
-            ]}
-          >
-            <View style={styles.statHeader}>
-              <Ionicons name="trophy-outline" size={16} color={colors.primary} />
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Mejor marca</Text>
-            </View>
-            <Text style={[styles.statValue, { color: colors.text }]}>
-              {progress.has_weight_data ? formatKg(progress.best_kg) : '—'}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.statCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                borderRadius: borderRadius.md,
-                padding: spacing.md,
-              },
-            ]}
-          >
-            <View style={styles.statHeader}>
-              <Ionicons name="time-outline" size={16} color={colors.primary} />
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                Última sesión
-              </Text>
-            </View>
-            <Text style={[styles.statValue, { color: colors.text }]}>
-              {progress.has_weight_data ? formatKg(progress.last_kg) : '—'}
-            </Text>
-          </View>
-        </View>
-
-        {/* Chart or special state */}
-        {!progress.has_weight_data ? (
-          <View
-            style={[
-              styles.noticeCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                borderRadius: borderRadius.md,
-                padding: spacing.lg,
-              },
-            ]}
-          >
-            <EmptyState
-              icon="body-outline"
-              message="Este ejercicio no tiene peso registrado"
-            />
-          </View>
-        ) : progress.points.length === 0 ? (
-          <View
-            style={[
-              styles.noticeCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                borderRadius: borderRadius.md,
-                padding: spacing.lg,
-              },
-            ]}
-          >
-            <EmptyState
-              icon="stats-chart-outline"
-              message="Aún no hay sesiones registradas para este ejercicio"
-            />
-          </View>
-        ) : progress.points.length === 1 ? (
-          <View
-            style={[
-              styles.noticeCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                borderRadius: borderRadius.md,
-                padding: spacing.lg,
-              },
-            ]}
-          >
-            <Text style={[styles.singlePointWeight, { color: colors.primary }]}>
-              {progress.points[0].max_weight_kg} kg
-            </Text>
-            <Text style={[styles.singlePointDate, { color: colors.textSecondary }]}>
-              {formatFullDate(progress.points[0].date)}
-            </Text>
-            <Text style={[styles.singlePointHint, { color: colors.textSecondary }]}>
-              Necesitas al menos dos sesiones para ver la evolución
-            </Text>
-          </View>
-        ) : (
-          <View
-            style={[
-              styles.chartCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                borderRadius: borderRadius.md,
-                padding: spacing.md,
-              },
-            ]}
-          >
-            <Text style={[styles.chartTitle, { color: colors.text }]}>
-              Evolución del peso máximo (kg)
-            </Text>
-            <Text style={[styles.chartHint, { color: colors.textMuted }]}>
-              Toca un punto de la gráfica para ver fecha y peso exactos
-            </Text>
-
-            <View style={{ marginTop: spacing.md }}>
-              <LineChart
-                data={chartData}
-                width={chartWidth}
-                height={210}
-                color={colors.primary}
-                thickness={3}
-                dataPointsColor={colors.primary}
-                dataPointsRadius={5}
-                areaChart
-                startFillColor={colors.primary}
-                endFillColor={colors.background}
-                startOpacity={0.22}
-                endOpacity={0.02}
-                yAxisTextStyle={{ color: colors.textSecondary, fontSize: 11 }}
-                xAxisLabelTextStyle={{ color: colors.textSecondary, fontSize: 10 }}
-                yAxisColor={colors.border}
-                xAxisColor={colors.border}
-                rulesColor={colors.border}
-                rulesType="dashed"
-                noOfSections={4}
-                initialSpacing={18}
-                endSpacing={18}
-                spacing={Math.max(46, Math.floor((chartWidth - 36) / Math.max(1, chartData.length - 1)))}
-                pointerConfig={{
-                  pointerStripColor: colors.primary,
-                  pointerStripWidth: 1,
-                  pointerColor: colors.primary,
-                  radius: 6,
-                  pointerLabelWidth: 130,
-                  pointerLabelHeight: 56,
-                  activatePointersOnLongPress: false,
-                  autoAdjustPointerLabelPosition: true,
-                  pointerLabelComponent: (items: ChartDatum[]) => {
-                    const point = items[0];
-                    if (!point) return null;
-                    return (
-                      <View
-                        style={[
-                          styles.tooltip,
-                          {
-                            backgroundColor: colors.surface,
-                            borderColor: colors.primary,
-                            borderRadius: borderRadius.sm,
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.tooltipWeight, { color: colors.text }]}>
-                          {point.value} kg
-                        </Text>
-                        <Text style={[styles.tooltipDate, { color: colors.textSecondary }]}>
-                          {point.fullDate}
-                        </Text>
-                      </View>
-                    );
-                  },
-                }}
-              />
-            </View>
-          </View>
-        )}
-      </ScrollView>
+      <NavBar onBack={() => navigation.goBack()} />
+      {body}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  content: {
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+  },
   title: {
-    fontSize: 24,
-    fontWeight: '800',
-  },
-  statsRow: {
-    flexDirection: 'row',
-  },
-  statCard: {
-    flex: 1,
-    borderWidth: 1,
-    gap: 6,
-  },
-  statHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  statLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  statValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
-  chartCard: {
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  chartTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  chartHint: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  tooltip: {
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tooltipWeight: {
-    fontSize: 14,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
-  tooltipDate: {
-    fontSize: 11,
-  },
-  noticeCard: {
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  singlePointWeight: {
+    ...font('700'),
     fontSize: 28,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.5,
   },
-  singlePointDate: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  singlePointHint: {
-    fontSize: 14,
-    textAlign: 'center',
+  subtitle: {
+    ...font('500'),
+    fontSize: 15,
     marginTop: 4,
   },
+  segmented: {
+    marginTop: 20,
+  },
+  chartCard: {
+    borderRadius: 20,
+    padding: 16,
+    paddingTop: 18,
+    marginTop: 12,
+  },
+  chartHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 20,
+    gap: 8,
+  },
+  bigValue: {
+    ...font('600'),
+    fontSize: 32,
+    letterSpacing: -0.6,
+  },
+  bigUnit: {
+    ...font('500'),
+    fontSize: 15,
+  },
+  delta: {
+    ...font('600'),
+    fontSize: 14,
+    marginTop: 8,
+    flexShrink: 1,
+    textAlign: 'right',
+  },
+  tiles: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  tile: {
+    flex: 1,
+    borderRadius: 14,
+    padding: 12,
+  },
+  tileLabel: {
+    ...font('500'),
+    fontSize: 12,
+  },
+  tileValue: {
+    ...font('600'),
+    fontSize: 18,
+    marginTop: 4,
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    marginTop: 24,
+    paddingBottom: 10,
+  },
+  tableRow: {
+    flexDirection: 'row',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 14,
+  },
+  cell: {
+    ...font('500'),
+    fontSize: 15,
+    fontVariant: ['tabular-nums'],
+  },
+  colDate: {
+    flex: 1,
+  },
+  colSet: {
+    flex: 1.1,
+  },
+  colOrm: {
+    flex: 0.7,
+    textAlign: 'right',
+  },
 });
-

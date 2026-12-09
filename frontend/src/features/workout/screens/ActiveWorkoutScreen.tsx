@@ -1,32 +1,27 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  AppState,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   Button,
   ConfirmDialog,
   EmptyState,
+  IconButton,
+  ProgressBar,
   Screen,
   useToast,
 } from '@/core/components';
+import { formatNumber } from '@/core/format';
 import type { RootStackParamList } from '@/core/navigation/types';
-import { useTheme } from '@/core/theme';
+import { useSettings } from '@/core/settings';
+import { font, useTheme } from '@/core/theme';
 import { VisibilityToggle } from '@/features/community';
 import { ExercisePicker, type ExerciseSummary } from '@/features/exercises';
 
-import { ExerciseBlock } from '../components/ExerciseBlock';
+import { type EditingCell, ExerciseBlock } from '../components/ExerciseBlock';
 import { FinishWorkoutDialog } from '../components/FinishWorkoutDialog';
+import { Keypad, type KeypadField } from '../components/Keypad';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { cancelRestNotification } from '../restNotifications';
 import { useCurrentMuscleGroupId, useWorkoutStore } from '../store';
@@ -36,9 +31,30 @@ import { WorkoutSummaryScreen } from './WorkoutSummaryScreen';
 
 type ActiveWorkoutNavProp = NativeStackNavigationProp<RootStackParamList, 'ActiveWorkout'>;
 
+const MAX_WEIGHT = 9999.99;
+const MAX_REPS = 999;
+
+function valueToDraft(value: number | null, field: KeypadField): string {
+  if (value === null) return '';
+  return field === 'weight' ? formatNumber(value, 2).replace(/\./g, '') : String(value);
+}
+
+function draftToValue(text: string, field: KeypadField): number | null {
+  if (!text || text === ',') return null;
+  if (field === 'weight') {
+    const parsed = Number.parseFloat(text.replace(',', '.'));
+    if (!Number.isFinite(parsed)) return null;
+    return Math.min(MAX_WEIGHT, Math.max(0, Math.round(parsed * 100) / 100));
+  }
+  const parsed = Number.parseInt(text, 10);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.min(MAX_REPS, Math.max(0, parsed));
+}
+
 export function ActiveWorkoutScreen(): React.JSX.Element {
   const navigation = useNavigation<ActiveWorkoutNavProp>();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors } = useTheme();
+  const weightIncrement = useSettings((state) => state.weightIncrement);
   const { showToast } = useToast();
 
   const workoutId = useWorkoutStore((state) => state.workoutId);
@@ -70,7 +86,11 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const [completedSummary, setCompletedSummary] = useState<{
     summary: FinishWorkoutResponse;
     routineName: string | null;
+    totalSets: number;
   } | null>(null);
+  const [editing, setEditing] = useState<EditingCell | null>(null);
+  const [draft, setDraft] = useState('');
+  const freshRef = useRef(true);
 
   useEffect(() => {
     if (!startedAt) {
@@ -116,17 +136,127 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     [exercises],
   );
 
+  const findSet = useCallback(
+    (cell: EditingCell | null) => {
+      if (!cell) return null;
+      const exercise = exercises.find((ex) => ex.localId === cell.exerciseLocalId);
+      const setIndex = exercise?.sets.findIndex((st) => st.localId === cell.setLocalId) ?? -1;
+      if (!exercise || setIndex < 0) return null;
+      return { exercise, set: exercise.sets[setIndex], index: setIndex };
+    },
+    [exercises],
+  );
+
+  const commitDraft = useCallback(() => {
+    if (!editing) return;
+    const value = draftToValue(draft, editing.field);
+    updateSet(
+      editing.exerciseLocalId,
+      editing.setLocalId,
+      editing.field === 'weight' ? { weightKg: value } : { reps: value },
+    );
+  }, [draft, editing, updateSet]);
+
+  const openCell = useCallback(
+    (cell: EditingCell) => {
+      if (editing) commitDraft();
+      const found = findSet(cell);
+      if (!found) return;
+      const current = cell.field === 'weight' ? found.set.weightKg : found.set.reps;
+      freshRef.current = true;
+      setDraft(valueToDraft(current, cell.field));
+      setEditing(cell);
+    },
+    [commitDraft, editing, findSet],
+  );
+
+  const closeKeypad = useCallback(() => {
+    commitDraft();
+    setEditing(null);
+  }, [commitDraft]);
+
+  useEffect(() => {
+    if (editing && !findSet(editing)) {
+      setEditing(null);
+    }
+  }, [editing, findSet]);
+
+  const handleDigit = (digit: string) => {
+    if (!editing) return;
+    setDraft((prev) => {
+      const base = freshRef.current ? '' : prev;
+      freshRef.current = false;
+      const next = base === '0' ? digit : base + digit;
+      if (editing.field === 'reps') {
+        return next.length > 3 ? prev : next;
+      }
+      const [integer, decimals] = next.split(',');
+      if (integer.length > 4 || (decimals !== undefined && decimals.length > 2)) return prev;
+      return next;
+    });
+  };
+
+  const handleComma = () => {
+    if (!editing || editing.field !== 'weight') return;
+    setDraft((prev) => {
+      const base = freshRef.current ? '' : prev;
+      freshRef.current = false;
+      if (base.includes(',')) return base;
+      return `${base || '0'},`;
+    });
+  };
+
+  const handleBackspace = () => {
+    freshRef.current = false;
+    setDraft((prev) => prev.slice(0, -1));
+  };
+
+  const handleStep = (delta: number) => {
+    if (!editing) return;
+    const found = findSet(editing);
+    const previous = found ? found.exercise.previous[found.index] : undefined;
+    const fallback =
+      editing.field === 'weight' ? (previous?.weightKg ?? 0) : (previous?.reps ?? 0);
+    const current = draftToValue(draft, editing.field) ?? fallback;
+    const next = Math.max(0, Math.round((current + delta) * 100) / 100);
+    freshRef.current = true;
+    setDraft(valueToDraft(next, editing.field));
+  };
+
+  const handleNext = () => {
+    if (!editing) return;
+    commitDraft();
+    if (editing.field === 'weight') {
+      const found = findSet(editing);
+      const reps = found?.set.reps ?? null;
+      freshRef.current = true;
+      setDraft(valueToDraft(reps, 'reps'));
+      setEditing({ ...editing, field: 'reps' });
+      return;
+    }
+    const found = findSet(editing);
+    setEditing(null);
+    if (found && !found.set.completed) {
+      const ok = toggleSetCompleted(editing.exerciseLocalId, editing.setLocalId);
+      if (!ok) {
+        showToast({ message: 'Introduce el peso y las repeticiones', type: 'error' });
+      }
+    }
+  };
+
+  const editingContext = findSet(editing);
+  const keypadPrevious = editingContext
+    ? editingContext.exercise.previous[editingContext.index]
+    : undefined;
+
   if (completedSummary) {
     return (
       <WorkoutSummaryScreen
         summary={completedSummary.summary}
         routineName={completedSummary.routineName}
-        onViewHistory={() => {
-          navigation.navigate('MainTabs', { screen: 'History' });
-        }}
-        onDone={() => {
-          navigation.navigate('MainTabs', { screen: 'Routines' });
-        }}
+        totalSets={completedSummary.totalSets}
+        onViewHistory={() => navigation.navigate('MainTabs', { screen: 'History' })}
+        onDone={() => navigation.navigate('MainTabs', { screen: 'Home' })}
       />
     );
   }
@@ -137,7 +267,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         <EmptyState
           icon="barbell-outline"
           title="Sin entrenamiento activo"
-          message="Inicia una rutina o un entrenamiento libre desde la pestaña Rutinas."
+          message="Empieza una rutina o un entreno libre desde Inicio."
           actionLabel="Volver"
           onAction={() => navigation.goBack()}
         />
@@ -152,35 +282,26 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
 
   const handleConfirmFinish = async () => {
     if (submittingFinish) return;
+    if (editing) closeKeypad();
     setSubmittingFinish(true);
     const sessionRoutineName = routineName;
+    const totalSets = completedSetsCount + incompleteSetsCount;
     const pendingNotificationId = rest?.notificationId;
-
     try {
       const result = await finishWorkout();
       if (result.ok) {
         await cancelRestNotification(pendingNotificationId);
         setFinishDialogVisible(false);
-        setCompletedSummary({
-          summary: result.summary,
-          routineName: sessionRoutineName,
-        });
+        setCompletedSummary({ summary: result.summary, routineName: sessionRoutineName, totalSets });
         return;
       }
-
       if (result.reason === 'offline') {
         await cancelRestNotification(pendingNotificationId);
         setFinishDialogVisible(false);
         showToast({ message: result.message, type: 'info', duration: 4000 });
-        navigation.navigate('MainTabs', { screen: 'Routines' });
+        navigation.navigate('MainTabs', { screen: 'Home' });
         return;
       }
-
-      if (result.reason === 'empty') {
-        showToast({ message: result.message, type: 'error' });
-        return;
-      }
-
       showToast({ message: result.message, type: 'error' });
     } finally {
       setSubmittingFinish(false);
@@ -196,137 +317,131 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
       await discardWorkout();
       setDiscardDialogVisible(false);
       showToast({ message: 'Entrenamiento descartado', type: 'info' });
-      navigation.navigate('MainTabs', { screen: 'Routines' });
+      navigation.navigate('MainTabs', { screen: 'Home' });
     } finally {
       setSubmittingDiscard(false);
     }
   };
 
+  const totalSets = completedSetsCount + incompleteSetsCount;
+  const elapsedMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
+
   return (
     <Screen>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View
-          style={[
-            styles.header,
-            {
-              backgroundColor: colors.surface,
-              borderBottomColor: colors.border,
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.sm,
-            },
-          ]}
-        >
-          <View style={styles.headerTopRow}>
-            <Pressable
-              onPress={() => navigation.goBack()}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Minimizar entrenamiento"
-              style={({ pressed }) => [
-                styles.minimizeButton,
-                {
-                  backgroundColor: colors.surfaceVariant,
-                  borderRadius: borderRadius.full,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <Ionicons name="chevron-down" size={20} color={colors.text} />
-            </Pressable>
-
-            <View style={styles.headerTitleGroup}>
-              <Text style={[styles.routineTitle, { color: colors.text }]} numberOfLines={1}>
-                {routineName ?? 'Entrenamiento libre'}
-              </Text>
-              <Text style={[styles.elapsedClock, { color: colors.primary }]}>
-                {formatElapsedTime(elapsedSeconds)}
-              </Text>
-            </View>
-
-            <VisibilityToggle
-              workoutActive={workoutId !== null}
-              muscleGroupId={currentMuscleGroupId}
-            />
-          </View>
-
-          {sharedPartner ? (
-            <View
-              style={[
-                styles.sharedBanner,
-                {
-                  backgroundColor: colors.chipBackground,
-                  borderRadius: borderRadius.sm,
-                  paddingHorizontal: spacing.sm,
-                  paddingVertical: spacing.xs,
-                  marginTop: spacing.xs,
-                },
-              ]}
-            >
-              <Ionicons name="people" size={14} color={colors.chipText} />
-              <Text style={[styles.sharedBannerText, { color: colors.chipText }]}>
-                Compartido con @{sharedPartner.username}
-              </Text>
-            </View>
-          ) : null}
+      <View style={styles.header}>
+        <IconButton
+          icon="chevron-down"
+          onPress={() => {
+            if (editing) closeKeypad();
+            navigation.goBack();
+          }}
+          accessibilityLabel="Minimizar entrenamiento"
+        />
+        <View style={styles.headerCenter}>
+          <Text style={[styles.routineName, { color: colors.textMuted }]} numberOfLines={1}>
+            {routineName ?? 'Entreno libre'}
+          </Text>
+          <Text style={[styles.clock, { color: colors.text }]} accessibilityLabel="Tiempo de entreno">
+            {formatElapsedTime(elapsedSeconds)}
+          </Text>
         </View>
-
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { padding: spacing.md, gap: spacing.md },
+        <Pressable
+          onPress={() => setFinishDialogVisible(true)}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.finishButton,
+            { backgroundColor: colors.surfaceVariant, transform: [{ scale: pressed ? 0.96 : 1 }] },
           ]}
-          keyboardShouldPersistTaps="handled"
         >
-          {exercises.length === 0 ? (
+          <Text style={[styles.finishLabel, { color: colors.text }]}>Terminar</Text>
+        </Pressable>
+      </View>
+      <ProgressBar
+        progress={totalSets > 0 ? completedSetsCount / totalSets : 0}
+        style={styles.progress}
+      />
+      <View style={styles.socialRow}>
+        <VisibilityToggle workoutActive={workoutId !== null} muscleGroupId={currentMuscleGroupId} />
+        {sharedPartner ? (
+          <Text style={[styles.partner, { color: colors.textSecondary }]} numberOfLines={1}>
+            Con @{sharedPartner.username}
+          </Text>
+        ) : null}
+      </View>
+
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={[styles.scroll, { paddingBottom: editing ? 380 : 32 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        {exercises.length === 0 ? (
+          <View style={styles.emptyWrap}>
             <EmptyState
               icon="barbell-outline"
-              title="Empieza añadiendo un ejercicio"
-              message="Puedes añadir ejercicios en cualquier momento del entrenamiento."
-            />
-          ) : (
-            exercises.map((entry) => (
-              <ExerciseBlock
-                key={entry.localId}
-                entry={entry}
-                onAddSet={() => addSet(entry.localId)}
-                onRemoveSet={(setLocalId) => removeSet(entry.localId, setLocalId)}
-                onUpdateSet={(setLocalId, patch) =>
-                  updateSet(entry.localId, setLocalId, patch)
-                }
-                onToggleSetComplete={(setLocalId) =>
-                  toggleSetCompleted(entry.localId, setLocalId)
-                }
-                onRemoveExercise={() => removeExercise(entry.localId)}
-              />
-            ))
-          )}
-
-          <Button
-            title="+ Añadir ejercicio"
-            variant="secondary"
-            onPress={() => setPickerVisible(true)}
-          />
-
-          <View style={[styles.footerActions, { gap: spacing.sm }]}>
-            <Button
-              title="Finalizar"
-              variant="primary"
-              onPress={() => setFinishDialogVisible(true)}
-            />
-            <Button
-              title="Descartar"
-              variant="danger"
-              onPress={() => setDiscardDialogVisible(true)}
+              title="Entreno libre"
+              message="Añade el primer ejercicio y empieza a registrar series."
             />
           </View>
-        </ScrollView>
+        ) : (
+          exercises.map((entry) => (
+            <ExerciseBlock
+              key={entry.localId}
+              entry={entry}
+              editing={editing?.exerciseLocalId === entry.localId ? editing : null}
+              draftText={draft}
+              onSelectCell={(setLocalId, field) =>
+                openCell({ exerciseLocalId: entry.localId, setLocalId, field })
+              }
+              onAddSet={() => addSet(entry.localId)}
+              onRemoveSet={(setLocalId) => removeSet(entry.localId, setLocalId)}
+              onToggleSetComplete={(setLocalId) => {
+                if (editing?.setLocalId === setLocalId) closeKeypad();
+                return toggleSetCompleted(entry.localId, setLocalId);
+              }}
+              onRemoveExercise={() => removeExercise(entry.localId)}
+              onInvalidComplete={() =>
+                showToast({ message: 'Introduce el peso y las repeticiones', type: 'error' })
+              }
+            />
+          ))
+        )}
 
+        <View style={styles.footerActions}>
+          <Button
+            title="Añadir ejercicio"
+            variant="outline"
+            onPress={() => setPickerVisible(true)}
+          />
+          <Button title="Terminar entrenamiento" onPress={() => setFinishDialogVisible(true)} />
+          <Button
+            title="Descartar entrenamiento"
+            variant="dangerGhost"
+            size="md"
+            onPress={() => setDiscardDialogVisible(true)}
+          />
+        </View>
+      </ScrollView>
+
+      {editing && editingContext ? (
+        <Keypad
+          field={editing.field}
+          setNumber={editingContext.set.setNumber}
+          previousLabel={
+            keypadPrevious
+              ? `${formatNumber(keypadPrevious.weightKg, 2)} × ${keypadPrevious.reps}`
+              : null
+          }
+          step={editing.field === 'weight' ? weightIncrement : 1}
+          onDigit={handleDigit}
+          onComma={handleComma}
+          onBackspace={handleBackspace}
+          onStep={handleStep}
+          onNext={handleNext}
+          onClose={closeKeypad}
+        />
+      ) : (
         <RestTimerBar />
-      </KeyboardAvoidingView>
+      )}
 
       <ExercisePicker
         visible={pickerVisible}
@@ -352,10 +467,12 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
 
       <ConfirmDialog
         visible={discardDialogVisible}
-        title="Descartar entrenamiento"
-        message="Se perderán todos los datos de esta sesión"
+        title="¿Descartar entrenamiento?"
+        message={`Perderás ${
+          completedSetsCount === 1 ? 'la serie registrada' : `las ${completedSetsCount} series registradas`
+        } en esta sesión (${elapsedMinutes} min). Esta acción no se puede deshacer.`}
         confirmText="Descartar"
-        cancelText="Cancelar"
+        cancelText="Seguir entrenando"
         variant="danger"
         loading={submittingDiscard}
         onConfirm={handleConfirmDiscard}
@@ -370,46 +487,64 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    borderBottomWidth: 1,
-  },
-  headerTopRow: {
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
+    paddingLeft: 8,
+    paddingRight: 12,
+    gap: 4,
   },
-  minimizeButton: {
-    width: 36,
-    height: 36,
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  routineName: {
+    ...font('500'),
+    fontSize: 13,
+  },
+  clock: {
+    ...font('600'),
+    fontSize: 24,
+    letterSpacing: -0.2,
+    fontVariant: ['tabular-nums'],
+  },
+  finishButton: {
+    height: 48,
+    paddingHorizontal: 16,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitleGroup: {
-    flex: 1,
-    gap: 2,
+  finishLabel: {
+    ...font('600'),
+    fontSize: 15,
   },
-  routineTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+  progress: {
+    marginHorizontal: 20,
+    marginTop: 4,
   },
-  elapsedClock: {
-    fontSize: 13,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  sharedBanner: {
+  socialRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 8,
   },
-  sharedBannerText: {
-    fontSize: 12,
-    fontWeight: '600',
+  partner: {
+    ...font('500'),
+    fontSize: 13,
+    flex: 1,
   },
-  scrollContent: {
-    paddingBottom: 32,
+  scroll: {
+    paddingTop: 8,
+  },
+  emptyWrap: {
+    minHeight: 280,
   },
   footerActions: {
-    marginTop: 8,
+    paddingHorizontal: 16,
+    gap: 12,
+    marginTop: 4,
   },
 });

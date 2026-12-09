@@ -11,12 +11,16 @@ import {
   ConfirmDialog,
   ErrorState,
   LoadingView,
+  NavBar,
+  Overline,
   Screen,
+  TextAction,
   TextField,
   useToast,
 } from '@/core/components';
 import type { RootStackParamList } from '@/core/navigation/types';
-import { useTheme } from '@/core/theme';
+import { useSettings } from '@/core/settings';
+import { font, useTheme } from '@/core/theme';
 import type { ExerciseSummary } from '@/features/exercises';
 import { ExercisePicker } from '@/features/exercises';
 
@@ -31,7 +35,6 @@ type EditorNavProp = NativeStackNavigationProp<RootStackParamList, 'RoutineEdito
 
 const DEFAULT_SETS = 3;
 const DEFAULT_REPS = 10;
-const DEFAULT_REST_SECONDS = 90;
 
 function serializeDraft(name: string, exercises: RoutineExerciseDraft[]): string {
   return JSON.stringify({
@@ -61,7 +64,8 @@ export function RoutineEditorScreen(): React.JSX.Element {
   const routineId = route.params?.routineId;
   const isEditing = Boolean(routineId);
 
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors } = useTheme();
+  const defaultRestSeconds = useSettings((state) => state.defaultRestSeconds);
   const { showToast } = useToast();
 
   const [loading, setLoading] = useState(isEditing);
@@ -154,7 +158,7 @@ export function RoutineEditorScreen(): React.JSX.Element {
       },
       sets: DEFAULT_SETS,
       reps: DEFAULT_REPS,
-      rest_seconds: DEFAULT_REST_SECONDS,
+      rest_seconds: defaultRestSeconds,
     }));
 
     setExercises((prev) => [...prev, ...added]);
@@ -283,9 +287,25 @@ export function RoutineEditorScreen(): React.JSX.Element {
 
   const editingExercise = editingIndex !== null ? exercises[editingIndex] : null;
 
+  const header = (
+    <NavBar
+      left={<TextAction label="Cancelar" tone="muted" onPress={() => navigation.goBack()} />}
+      title={isEditing ? 'Editar rutina' : 'Nueva rutina'}
+      right={
+        <TextAction
+          label={saving ? 'Guardando…' : 'Guardar'}
+          tone="primary"
+          onPress={handleSave}
+          disabled={saving || loading || Boolean(loadError)}
+        />
+      }
+    />
+  );
+
   if (loading) {
     return (
       <Screen>
+        {header}
         <LoadingView message="Cargando rutina..." />
       </Screen>
     );
@@ -294,6 +314,7 @@ export function RoutineEditorScreen(): React.JSX.Element {
   if (loadError) {
     return (
       <Screen>
+        {header}
         <ErrorState message={loadError} onRetry={loadRoutineForEdit} />
       </Screen>
     );
@@ -301,144 +322,97 @@ export function RoutineEditorScreen(): React.JSX.Element {
 
   return (
     <Screen>
-      <View style={[styles.container, { paddingHorizontal: spacing.md }]}>
-        <FlatList
-          data={exercises}
-          keyExtractor={(item) => item.localKey}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.xl }}
-          ListHeaderComponent={
-            <View style={{ marginBottom: spacing.md, gap: spacing.sm }}>
-              <Text style={[styles.screenTitle, { color: colors.text }]}>
-                {isEditing ? 'Editar rutina' : 'Nueva rutina'}
+      {header}
+      <FlatList
+        data={exercises}
+        keyExtractor={(item) => item.localKey}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.list}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            <TextField
+              label="Nombre"
+              value={name}
+              onChangeText={(text) => {
+                setName(text);
+                if (nameError) setNameError(null);
+              }}
+              placeholder="Push, Pierna, Full body…"
+              maxLength={60}
+              error={nameError}
+            />
+            <Overline style={styles.sectionLabel}>Ejercicios · {exercises.length}</Overline>
+            {exercisesError ? (
+              <Text style={[styles.errorText, { color: colors.danger }]}>{exercisesError}</Text>
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={[styles.emptyBox, { borderColor: colors.surfaceStrong }]}>
+            <Ionicons name="barbell-outline" size={26} color={colors.textMuted} />
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              Añade los ejercicios de esta rutina con sus series, repeticiones y descanso.
+            </Text>
+          </View>
+        }
+        renderItem={({ item, index }) => (
+          <Pressable
+            onPress={() => setEditingIndex(index)}
+            accessibilityRole="button"
+            accessibilityHint="Configurar series, repeticiones y descanso"
+            style={({ pressed }) => [
+              styles.exerciseCard,
+              {
+                backgroundColor: colors.surface,
+                borderColor: editingIndex === index ? colors.primary : 'transparent',
+                transform: [{ scale: pressed ? 0.985 : 1 }],
+              },
+            ]}
+          >
+            <View style={styles.exerciseTopRow}>
+              <Ionicons name="reorder-two" size={22} color={colors.textMuted} />
+              <Text style={[styles.exerciseName, { color: colors.text }]} numberOfLines={1}>
+                {item.exercise.name}
               </Text>
-
-              <TextField
-                label="Nombre de la rutina"
-                value={name}
-                onChangeText={(text) => {
-                  setName(text);
-                  if (nameError) setNameError(null);
-                }}
-                placeholder="Ej. Pierna A, Torso hipertrofia..."
-                maxLength={60}
-                error={nameError}
-              />
-
-              <View style={styles.exercisesHeader}>
-                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                  Ejercicios ({exercises.length})
-                </Text>
-              </View>
-
-              {exercisesError && (
-                <Text style={[styles.errorText, { color: colors.danger }]}>{exercisesError}</Text>
-              )}
-            </View>
-          }
-          ListEmptyComponent={
-            <View
-              style={[
-                styles.emptyBox,
-                {
-                  borderColor: colors.border,
-                  backgroundColor: colors.surface,
-                  borderRadius: borderRadius.md,
-                  padding: spacing.lg,
-                  marginBottom: spacing.md,
-                },
-              ]}
-            >
-              <Ionicons name="barbell-outline" size={28} color={colors.textMuted} />
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                Todavía no has añadido ejercicios a esta rutina.
-              </Text>
-            </View>
-          }
-          renderItem={({ item, index }) => (
-            <View
-              style={[
-                styles.exerciseCard,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: colors.border,
-                  borderRadius: borderRadius.md,
-                  padding: spacing.md,
-                  marginBottom: spacing.sm,
-                },
-              ]}
-            >
-              <View style={styles.exerciseTopRow}>
-                <View style={styles.exerciseInfo}>
-                  <Text style={[styles.exerciseName, { color: colors.text }]} numberOfLines={1}>
-                    {index + 1}. {item.exercise.name}
-                  </Text>
-                  <Text style={[styles.exerciseMuscle, { color: colors.textSecondary }]}>
-                    {item.exercise.muscle_group.name}
-                  </Text>
-                </View>
-
-                <View style={styles.reorderGroup}>
-                  <Pressable
-                    onPress={() => handleMoveExercise(index, -1)}
-                    disabled={index === 0}
-                    hitSlop={6}
-                    style={[styles.iconBtn, { opacity: index === 0 ? 0.3 : 1 }]}
-                    accessibilityLabel={`Subir ${item.exercise.name}`}
-                  >
-                    <Ionicons name="arrow-up" size={18} color={colors.textSecondary} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => handleMoveExercise(index, 1)}
-                    disabled={index === exercises.length - 1}
-                    hitSlop={6}
-                    style={[styles.iconBtn, { opacity: index === exercises.length - 1 ? 0.3 : 1 }]}
-                    accessibilityLabel={`Bajar ${item.exercise.name}`}
-                  >
-                    <Ionicons name="arrow-down" size={18} color={colors.textSecondary} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => handleRemoveExercise(index)}
-                    hitSlop={6}
-                    style={styles.iconBtn}
-                    accessibilityLabel={`Eliminar ${item.exercise.name}`}
-                  >
-                    <Ionicons name="trash-outline" size={18} color={colors.danger} />
-                  </Pressable>
-                </View>
-              </View>
-
               <Pressable
-                onPress={() => setEditingIndex(index)}
-                style={({ pressed }) => [
-                  styles.configPill,
-                  {
-                    backgroundColor: colors.surfaceVariant,
-                    borderRadius: borderRadius.sm,
-                    marginTop: spacing.sm,
-                    opacity: pressed ? 0.75 : 1,
-                  },
-                ]}
+                onPress={() => handleRemoveExercise(index)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={`Quitar ${item.exercise.name}`}
+                style={styles.removeButton}
               >
-                <Ionicons name="options-outline" size={16} color={colors.primary} />
-                <Text style={[styles.configText, { color: colors.text }]}>
-                  {item.sets} × {item.reps} · {formatRestSeconds(item.rest_seconds)}
-                </Text>
-                <Text style={[styles.configAction, { color: colors.primary }]}>Configurar</Text>
+                <Ionicons name="close" size={22} color={colors.textMuted} />
               </Pressable>
             </View>
-          )}
-          ListFooterComponent={
-            <View style={{ gap: spacing.sm, marginTop: spacing.xs }}>
-              <Button
-                title="+ Añadir ejercicios"
-                variant="secondary"
-                onPress={() => setPickerVisible(true)}
-              />
-              <Button title="Guardar" loading={saving} onPress={handleSave} />
+            <View style={styles.statsRow}>
+              {[
+                { label: 'Series', value: String(item.sets) },
+                { label: 'Reps', value: String(item.reps) },
+                { label: 'Descanso', value: formatRestSeconds(item.rest_seconds) },
+              ].map((stat) => (
+                <View
+                  key={stat.label}
+                  style={[styles.statBox, { backgroundColor: colors.surfaceVariant }]}
+                >
+                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+                    {stat.label}
+                  </Text>
+                  <Text style={[styles.statValue, { color: colors.text }]}>{stat.value}</Text>
+                </View>
+              ))}
             </View>
-          }
+          </Pressable>
+        )}
+      />
+
+      <View style={styles.footer}>
+        <Button
+          title="Añadir ejercicio"
+          variant="secondary"
+          icon={<Ionicons name="add" size={22} color={colors.text} />}
+          onPress={() => setPickerVisible(true)}
         />
       </View>
 
@@ -450,9 +424,9 @@ export function RoutineEditorScreen(): React.JSX.Element {
         onCancel={() => setPickerVisible(false)}
       />
 
-      {editingExercise && (
+      {editingExercise && editingIndex !== null ? (
         <ExerciseConfigSheet
-          visible={editingIndex !== null}
+          visible
           exerciseName={editingExercise.exercise.name}
           initialValues={{
             sets: editingExercise.sets,
@@ -461,13 +435,29 @@ export function RoutineEditorScreen(): React.JSX.Element {
           }}
           onConfirm={handleSaveConfig}
           onCancel={() => setEditingIndex(null)}
+          onMoveUp={
+            editingIndex > 0
+              ? () => {
+                  handleMoveExercise(editingIndex, -1);
+                  setEditingIndex(editingIndex - 1);
+                }
+              : undefined
+          }
+          onMoveDown={
+            editingIndex < exercises.length - 1
+              ? () => {
+                  handleMoveExercise(editingIndex, 1);
+                  setEditingIndex(editingIndex + 1);
+                }
+              : undefined
+          }
         />
-      )}
+      ) : null}
 
       <ConfirmDialog
         visible={pendingLeaveAction !== null}
-        title="Cambios sin guardar"
-        message="Tienes cambios sin guardar en esta rutina. ¿Seguro que quieres salir?"
+        title="¿Descartar cambios?"
+        message="Tienes cambios sin guardar en esta rutina."
         confirmText="Descartar cambios"
         cancelText="Seguir editando"
         variant="danger"
@@ -479,84 +469,85 @@ export function RoutineEditorScreen(): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  list: {
+    paddingHorizontal: 16,
+    paddingBottom: 24,
   },
-  screenTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-  },
-  exercisesHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
+  listHeader: {
+    paddingTop: 8,
   },
   sectionLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    marginTop: 28,
+    marginBottom: 12,
+    marginLeft: 4,
   },
   errorText: {
+    ...font('500'),
     fontSize: 13,
-    fontWeight: '500',
+    marginBottom: 12,
+    marginLeft: 4,
+  },
+  separator: {
+    height: 12,
   },
   emptyBox: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderStyle: 'dashed',
+    borderRadius: 20,
+    padding: 24,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    gap: 10,
   },
   emptyText: {
+    ...font('400'),
     fontSize: 14,
+    lineHeight: 20,
     textAlign: 'center',
   },
   exerciseCard: {
-    borderWidth: 1,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    padding: 16,
   },
   exerciseTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  exerciseInfo: {
-    flex: 1,
-    gap: 2,
+    gap: 12,
   },
   exerciseName: {
-    fontSize: 15,
-    fontWeight: '700',
+    ...font('600'),
+    flex: 1,
+    fontSize: 17,
   },
-  exerciseMuscle: {
-    fontSize: 13,
-  },
-  reorderGroup: {
-    flexDirection: 'row',
+  removeButton: {
+    width: 32,
+    height: 32,
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'center',
   },
-  iconBtn: {
-    padding: 6,
-  },
-  configPill: {
+  statsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+  },
+  statBox: {
+    flex: 1,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    gap: 8,
   },
-  configText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+  statLabel: {
+    ...font('500'),
+    fontSize: 12,
   },
-  configAction: {
-    fontSize: 13,
-    fontWeight: '700',
+  statValue: {
+    ...font('600'),
+    fontSize: 17,
+    marginTop: 2,
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
 });
-

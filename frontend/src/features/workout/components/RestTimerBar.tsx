@@ -1,8 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 
 import {
   cancelRestNotification,
@@ -13,7 +12,7 @@ import { useWorkoutStore } from '../store';
 import { formatRestClock } from '../utils';
 
 export function RestTimerBar(): React.JSX.Element | null {
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors } = useTheme();
   const rest = useWorkoutStore((state) => state.rest);
   const adjustRest = useWorkoutStore((state) => state.adjustRest);
   const skipRest = useWorkoutStore((state) => state.skipRest);
@@ -104,81 +103,48 @@ export function RestTimerBar(): React.JSX.Element | null {
 
   return (
     <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          paddingHorizontal: spacing.md,
-          paddingVertical: spacing.sm,
-          gap: spacing.sm,
-        },
-      ]}
+      style={[styles.container, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}
+      accessibilityLiveRegion="polite"
     >
-      <View style={[styles.progressTrack, { backgroundColor: colors.surfaceVariant }]}>
-        <View
-          style={[
-            styles.progressFill,
-            {
-              backgroundColor: colors.primary,
-              width: `${Math.round(progress * 100)}%`,
-            },
-          ]}
-        />
-      </View>
-
-      <View style={styles.controlsRow}>
+      <View style={styles.row}>
         <View style={styles.timerInfo}>
-          <Ionicons name="timer-outline" size={18} color={colors.primary} />
-          <Text style={[styles.timerLabel, { color: colors.textSecondary }]}>Descanso</Text>
+          <Text style={[styles.timerLabel, { color: colors.textSecondary }]}>
+            Descanso · {formatRestClock(rest.totalSeconds)}
+          </Text>
           <Text style={[styles.timerValue, { color: colors.text }]}>
             {formatRestClock(remainingSeconds)}
           </Text>
         </View>
-
-        <View style={styles.actionsRow}>
-          <Pressable
-            onPress={() => adjustRest(-15)}
-            style={({ pressed }) => [
-              styles.adjustButton,
-              {
-                backgroundColor: colors.surfaceVariant,
-                borderRadius: borderRadius.sm,
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.adjustText, { color: colors.text }]}>−15 s</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => adjustRest(15)}
-            style={({ pressed }) => [
-              styles.adjustButton,
-              {
-                backgroundColor: colors.surfaceVariant,
-                borderRadius: borderRadius.sm,
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.adjustText, { color: colors.text }]}>+15 s</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={handleSkip}
-            style={({ pressed }) => [
-              styles.skipButton,
-              {
-                backgroundColor: colors.primary,
-                borderRadius: borderRadius.sm,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.skipText, { color: colors.primaryText }]}>Saltar</Text>
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={() => adjustRest(15)}
+          accessibilityRole="button"
+          accessibilityLabel="Añadir 15 segundos"
+          style={({ pressed }) => [
+            styles.adjustButton,
+            { backgroundColor: colors.surfaceStrong, transform: [{ scale: pressed ? 0.95 : 1 }] },
+          ]}
+        >
+          <Text style={[styles.adjustText, { color: colors.text }]}>+15 s</Text>
+        </Pressable>
+        <Pressable
+          onPress={handleSkip}
+          accessibilityRole="button"
+          accessibilityLabel="Saltar descanso"
+          style={({ pressed }) => [
+            styles.skipButton,
+            { backgroundColor: colors.primary, transform: [{ scale: pressed ? 0.95 : 1 }] },
+          ]}
+        >
+          <Text style={[styles.skipText, { color: colors.primaryText }]}>Saltar</Text>
+        </Pressable>
+      </View>
+      <View style={[styles.progressTrack, { backgroundColor: colors.surfaceStrong }]}>
+        <View
+          style={[
+            styles.progressFill,
+            { backgroundColor: colors.primary, width: `${Math.round(progress * 100)}%` },
+          ]}
+        />
       </View>
     </View>
   );
@@ -186,56 +152,59 @@ export function RestTimerBar(): React.JSX.Element | null {
 
 const styles = StyleSheet.create({
   container: {
-    borderTopWidth: 1,
-  },
-  progressTrack: {
-    height: 4,
-    borderRadius: 999,
+    marginHorizontal: 12,
+    marginBottom: 8,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
-  progressFill: {
-    height: '100%',
-    borderRadius: 999,
-  },
-  controlsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  timerInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  timerLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  timerValue: {
-    fontSize: 18,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  actionsRow: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    paddingLeft: 18,
+    paddingRight: 10,
+    paddingVertical: 10,
+  },
+  timerInfo: {
+    flex: 1,
+  },
+  timerLabel: {
+    ...font('500'),
+    fontSize: 13,
+  },
+  timerValue: {
+    ...font('600'),
+    fontSize: 26,
+    letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
   },
   adjustButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    height: 48,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   adjustText: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...font('600'),
+    fontSize: 15,
   },
   skipButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    height: 48,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   skipText: {
-    fontSize: 13,
-    fontWeight: '700',
+    ...font('600'),
+    fontSize: 15,
+  },
+  progressTrack: {
+    height: 4,
+  },
+  progressFill: {
+    height: '100%',
   },
 });

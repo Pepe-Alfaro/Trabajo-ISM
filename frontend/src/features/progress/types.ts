@@ -16,6 +16,10 @@ export type ProgressPoint = {
   workout_id: string;
   date: string;
   max_weight_kg: number;
+  best_set_weight_kg: number;
+  best_set_reps: number;
+  estimated_1rm_kg: number;
+  volume_kg: number;
 };
 
 export type ExerciseProgressResponse = {

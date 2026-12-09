@@ -5,16 +5,22 @@ import {
   FlatList,
   Modal,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, EmptyState, ErrorState, LoadingView } from '@/core/components';
-import { useTheme } from '@/core/theme';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  LoadingView,
+  NavBar,
+  SearchField,
+} from '@/core/components';
+import { font, useTheme } from '@/core/theme';
 
 import { getMuscleGroups, searchExercises } from '../api';
 import type { ExercisePickerProps, ExerciseSummary, MuscleGroup } from '../types';
@@ -29,8 +35,8 @@ export function ExercisePicker({
   onConfirm,
   onCancel,
 }: ExercisePickerProps): React.JSX.Element {
-  const theme = useTheme();
-  const { colors, spacing, borderRadius } = theme;
+  const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([]);
   const [selectedMuscleGroupId, setSelectedMuscleGroupId] = useState<number | null>(null);
@@ -47,8 +53,6 @@ export function ExercisePicker({
 
   const alreadySet = useMemo(() => new Set(alreadySelectedIds), [alreadySelectedIds]);
   const requestIdRef = useRef(0);
-
-  // Reset local picker state whenever modal opens
   useEffect(() => {
     if (!visible) return;
     setSelectedMap({});
@@ -56,8 +60,6 @@ export function ExercisePicker({
     setDebouncedQuery('');
     setSelectedMuscleGroupId(null);
   }, [visible]);
-
-  // Load muscle groups when visible
   useEffect(() => {
     if (!visible) return;
     let active = true;
@@ -66,14 +68,11 @@ export function ExercisePicker({
         if (active) setMuscleGroups(groups);
       })
       .catch(() => {
-        // Muscle group filter chips are non-blocking if exercises load
       });
     return () => {
       active = false;
     };
   }, [visible]);
-
-  // 300ms debounce for search query
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQuery(searchInput.trim());
@@ -170,185 +169,108 @@ export function ExercisePicker({
     ({ item }: { item: ExerciseSummary }) => {
       const isSelected = Boolean(selectedMap[item.id]);
       const isAlreadyAdded = alreadySet.has(item.id);
-
+      const equipment = item.equipment ? item.equipment.charAt(0).toUpperCase() + item.equipment.slice(1) : null;
+      const meta = [equipment, item.muscle_group.name].filter(Boolean).join(' · ');
       return (
         <Pressable
           onPress={() => handleToggleExercise(item)}
           style={({ pressed }) => [
             styles.row,
             {
-              backgroundColor: isSelected ? `${colors.primary}14` : colors.card,
-              borderColor: isSelected ? colors.primary : colors.border,
-              borderRadius: borderRadius.md,
-              padding: spacing.md,
-              marginBottom: spacing.sm,
-              opacity: pressed ? 0.85 : 1,
+              borderBottomColor: colors.border,
+              backgroundColor: pressed ? colors.surface : 'transparent',
             },
           ]}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: isSelected }}
         >
           <View style={styles.rowContent}>
-            <View style={styles.rowTitleRow}>
-              <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
-                {item.name}
-              </Text>
-              {isAlreadyAdded && (
-                <View
-                  style={[
-                    styles.alreadyBadge,
-                    {
-                      backgroundColor: colors.surfaceVariant,
-                      borderRadius: borderRadius.sm,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.alreadyBadgeText, { color: colors.textSecondary }]}>
-                    Ya añadido
-                  </Text>
-                </View>
-              )}
-            </View>
-            <Text style={[styles.rowSubtitle, { color: colors.textSecondary }]}>
-              {item.muscle_group.name}
-              {item.equipment ? ` · ${item.equipment}` : ''}
+            <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
+              {item.name}
+            </Text>
+            <Text style={[styles.rowSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
+              {meta}
+              {isAlreadyAdded ? ' · Ya en la rutina' : ''}
             </Text>
           </View>
-
           <View
             style={[
-              styles.checkbox,
+              styles.check,
               {
-                borderColor: isSelected ? colors.primary : colors.border,
+                borderColor: isSelected ? colors.primary : colors.surfaceStrong,
                 backgroundColor: isSelected ? colors.primary : 'transparent',
-                borderRadius: multiple ? borderRadius.sm : borderRadius.full,
               },
             ]}
           >
-            {isSelected && <Ionicons name="checkmark" size={16} color={colors.primaryText} />}
+            {isSelected ? <Ionicons name="checkmark" size={18} color={colors.primaryText} /> : null}
           </View>
         </Pressable>
       );
     },
-    [selectedMap, alreadySet, handleToggleExercise, colors, borderRadius, spacing, multiple],
+    [selectedMap, alreadySet, handleToggleExercise, colors],
   );
+
+  const chips = [{ id: null as number | null, name: 'Todos' }, ...muscleGroups];
+  const count = selectedList.length;
+  const confirmLabel = multiple
+    ? count === 0
+      ? 'Añadir ejercicios'
+      : count === 1
+        ? 'Añadir 1 ejercicio'
+        : `Añadir ${count} ejercicios`
+    : 'Seleccionar';
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="fullScreen"
+      statusBarTranslucent
       onRequestClose={onCancel}
     >
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-        {/* Header */}
-        <View
-          style={[
-            styles.header,
-            {
-              borderBottomColor: colors.border,
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.sm,
-            },
-          ]}
-        >
-          <Pressable
-            onPress={onCancel}
-            hitSlop={8}
-            style={styles.headerButton}
-            accessibilityLabel="Cerrar selector de ejercicios"
-          >
-            <Ionicons name="close" size={24} color={colors.text} />
-          </Pressable>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            {multiple ? 'Añadir ejercicios' : 'Seleccionar ejercicio'}
-          </Text>
-          <View style={styles.headerButton} />
-        </View>
+      <View
+        style={[
+          styles.container,
+          { backgroundColor: colors.background, paddingTop: insets.top },
+        ]}
+      >
+        <NavBar
+          onBack={onCancel}
+          backIcon="close"
+          title={multiple ? 'Añadir ejercicios' : 'Elegir ejercicio'}
+        />
 
-        {/* Search input */}
-        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md }}>
-          <View
-            style={[
-              styles.searchBox,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderRadius: borderRadius.md,
-                paddingHorizontal: spacing.sm,
-              },
-            ]}
-          >
-            <Ionicons name="search" size={18} color={colors.textMuted} />
-            <TextInput
-              value={searchInput}
-              onChangeText={setSearchInput}
-              placeholder="Buscar ejercicio..."
-              placeholderTextColor={colors.textMuted}
-              style={[styles.searchInput, { color: colors.text }]}
-              returnKeyType="search"
-              autoCorrect={false}
-            />
-            {searchInput.length > 0 && (
-              <Pressable onPress={() => setSearchInput('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-              </Pressable>
-            )}
-          </View>
-        </View>
+        <SearchField
+          value={searchInput}
+          onChangeText={setSearchInput}
+          placeholder="Buscar ejercicio"
+          style={styles.search}
+        />
 
-        {/* Muscle group chips */}
-        <View style={{ paddingVertical: spacing.sm }}>
+        <View>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: spacing.md, gap: spacing.xs }}
+            contentContainerStyle={styles.chips}
           >
-            <Pressable
-              onPress={() => setSelectedMuscleGroupId(null)}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor:
-                    selectedMuscleGroupId === null
-                      ? colors.chipSelectedBackground
-                      : colors.chipBackground,
-                  borderRadius: borderRadius.full,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.xs,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  {
-                    color:
-                      selectedMuscleGroupId === null ? colors.chipSelectedText : colors.chipText,
-                  },
-                ]}
-              >
-                Todos
-              </Text>
-            </Pressable>
-
-            {muscleGroups.map((group) => {
+            {chips.map((group) => {
               const isActive = selectedMuscleGroupId === group.id;
               return (
                 <Pressable
-                  key={group.id}
+                  key={group.id ?? 'all'}
                   onPress={() =>
-                    setSelectedMuscleGroupId((prev) => (prev === group.id ? null : group.id))
+                    setSelectedMuscleGroupId((prev) =>
+                      group.id === null || prev === group.id ? null : group.id,
+                    )
                   }
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isActive }}
                   style={[
                     styles.chip,
                     {
                       backgroundColor: isActive
                         ? colors.chipSelectedBackground
                         : colors.chipBackground,
-                      borderRadius: borderRadius.full,
-                      paddingHorizontal: spacing.md,
-                      paddingVertical: spacing.xs,
                     },
                   ]}
                 >
@@ -366,16 +288,20 @@ export function ExercisePicker({
           </ScrollView>
         </View>
 
-        {/* Content */}
         <View style={styles.listContainer}>
           {loading ? (
             <LoadingView message="Cargando ejercicios..." />
           ) : error ? (
-            <ErrorState message={error} onRetry={() => fetchExercises(0, false)} />
+            <ErrorState
+              title="Sin conexión"
+              message={error}
+              onRetry={() => fetchExercises(0, false)}
+            />
           ) : items.length === 0 ? (
             <EmptyState
-              icon="barbell-outline"
-              message="No se encontraron ejercicios"
+              icon="search-outline"
+              title="Sin resultados"
+              message="No hay ejercicios que coincidan con la búsqueda."
               actionLabel={hasActiveFilters ? 'Limpiar filtros' : undefined}
               onAction={hasActiveFilters ? handleClearFilters : undefined}
             />
@@ -384,7 +310,7 @@ export function ExercisePicker({
               data={items}
               keyExtractor={(item) => String(item.id)}
               renderItem={renderExerciseItem}
-              contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.xl }}
+              contentContainerStyle={styles.list}
               onEndReached={handleLoadMore}
               onEndReachedThreshold={0.4}
               keyboardShouldPersistTaps="handled"
@@ -399,24 +325,22 @@ export function ExercisePicker({
           )}
         </View>
 
-        {/* Fixed bottom action */}
         <View
           style={[
             styles.bottomBar,
             {
-              backgroundColor: colors.surface,
-              borderTopColor: colors.border,
-              padding: spacing.md,
+              borderTopColor: isDark ? colors.border : colors.surfaceStrong,
+              paddingBottom: Math.max(insets.bottom, 12),
             },
           ]}
         >
           <Button
-            title={`Añadir (${selectedList.length})`}
+            title={confirmLabel}
             onPress={() => onConfirm(selectedList)}
-            disabled={selectedList.length === 0}
+            disabled={count === 0}
           />
         </View>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 }
@@ -425,90 +349,67 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  search: {
+    marginHorizontal: 16,
+    marginTop: 4,
   },
-  headerButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    height: 44,
+  chips: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     gap: 8,
   },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    paddingVertical: 8,
-  },
   chip: {
-    justifyContent: 'center',
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 20,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   chipText: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...font('600'),
+    fontSize: 14,
   },
   listContainer: {
     flex: 1,
   },
+  list: {
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
     gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowContent: {
     flex: 1,
-    gap: 4,
-  },
-  rowTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
   },
   rowTitle: {
+    ...font('500'),
     fontSize: 16,
-    fontWeight: '600',
-    flexShrink: 1,
-  },
-  alreadyBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  alreadyBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
   },
   rowSubtitle: {
+    ...font('400'),
     fontSize: 13,
-    textTransform: 'capitalize',
+    marginTop: 3,
   },
-  checkbox: {
-    width: 24,
-    height: 24,
+  check: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   footerLoader: {
     paddingVertical: 16,
-    alignItems: 'center',
   },
   bottomBar: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
 });
-

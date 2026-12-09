@@ -12,7 +12,7 @@ import {
 
 import { isApiError } from '@/core/api';
 import { Button, useToast } from '@/core/components';
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 
 import { sendRequest } from '../api';
 import type { NearbyUser } from '../types';
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontWeight: '700',
+    ...font('700'),
   },
   subtitle: {
     fontSize: 13,

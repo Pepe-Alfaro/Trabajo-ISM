@@ -1,11 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/core/components';
-import { useTheme } from '@/core/theme';
-
-import { formatElapsedTime } from '../utils';
+import { formatClock } from '@/core/format';
+import { font, useTheme } from '@/core/theme';
 
 export type FinishWorkoutDialogProps = {
   visible: boolean;
@@ -28,122 +27,78 @@ export function FinishWorkoutDialog({
   onDiscard,
   onCancel,
 }: FinishWorkoutDialogProps): React.JSX.Element {
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const hasCompletedSets = completedSetsCount > 0;
 
+  const message = !hasCompletedSets
+    ? 'Aún no has completado ninguna serie. Marca al menos una para poder guardar el entreno.'
+    : incompleteSetsCount > 0
+      ? `Llevas ${formatClock(durationSeconds)}. Las ${incompleteSetsCount} series sin marcar no se guardarán.`
+      : `Llevas ${formatClock(durationSeconds)} y has completado todas las series.`;
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={loading ? undefined : onCancel} />
-        <View
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={loading ? undefined : onCancel}
+    >
+      <Pressable
+        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+        onPress={loading ? undefined : onCancel}
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
           style={[
-            styles.dialog,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: borderRadius.lg,
-              padding: spacing.lg,
-              gap: spacing.md,
-            },
+            styles.sheet,
+            { backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, 16) + 12 },
           ]}
         >
-          <Text style={[styles.title, { color: colors.text }]}>Finalizar entrenamiento</Text>
+          <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
+          <Text style={[styles.title, { color: colors.text }]}>¿Terminar entrenamiento?</Text>
+          <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
 
-          <View
-            style={[
-              styles.statsBox,
-              {
-                backgroundColor: colors.surfaceVariant,
-                borderRadius: borderRadius.md,
-                padding: spacing.md,
-                gap: spacing.sm,
-              },
-            ]}
-          >
-            <View style={styles.statRow}>
+          <View style={styles.stats}>
+            <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
               <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Duración</Text>
               <Text style={[styles.statValue, { color: colors.text }]}>
-                {formatElapsedTime(durationSeconds)}
+                {formatClock(durationSeconds)}
               </Text>
             </View>
-            <View style={styles.statRow}>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                Series completadas
-              </Text>
-              <Text style={[styles.statValue, { color: colors.success }]}>
-                {completedSetsCount}
-              </Text>
-            </View>
-            <View style={styles.statRow}>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                Series sin completar
-              </Text>
+            <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
+              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Series</Text>
               <Text style={[styles.statValue, { color: colors.text }]}>
-                {incompleteSetsCount}
+                {completedSetsCount}
+                <Text style={{ color: colors.textMuted }}>
+                  {' / '}
+                  {completedSetsCount + incompleteSetsCount}
+                </Text>
               </Text>
             </View>
           </View>
 
-          {!hasCompletedSets ? (
-            <View
-              style={[
-                styles.noticeBox,
-                {
-                  backgroundColor: `${colors.danger}18`,
-                  borderRadius: borderRadius.sm,
-                  padding: spacing.sm,
-                },
-              ]}
-            >
-              <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
-              <Text style={[styles.noticeText, { color: colors.danger }]}>
-                No has registrado ninguna serie
-              </Text>
-            </View>
-          ) : incompleteSetsCount > 0 ? (
-            <View
-              style={[
-                styles.noticeBox,
-                {
-                  backgroundColor: `${colors.warning}18`,
-                  borderRadius: borderRadius.sm,
-                  padding: spacing.sm,
-                },
-              ]}
-            >
-              <Ionicons name="information-circle-outline" size={18} color={colors.warning} />
-              <Text style={[styles.noticeText, { color: colors.textSecondary }]}>
-                Las series sin marcar no se guardarán
-              </Text>
-            </View>
-          ) : null}
-
-          <View style={[styles.actions, { gap: spacing.sm }]}>
+          <View style={styles.actions}>
             {hasCompletedSets ? (
-              <Button
-                title="Confirmar"
-                variant="primary"
-                loading={loading}
-                onPress={onConfirm}
-              />
-            ) : (
-              <Button
-                title="Descartar"
-                variant="danger"
-                loading={loading}
-                onPress={onDiscard}
-              />
-            )}
-
+              <Button title="Terminar y guardar" loading={loading} onPress={onConfirm} />
+            ) : null}
             <Button
-              title="Cancelar"
+              title="Seguir entrenando"
               variant="secondary"
-              disabled={loading}
               onPress={onCancel}
+              disabled={loading}
+            />
+            <Button
+              title="Descartar entrenamiento"
+              variant="dangerGhost"
+              onPress={onDiscard}
+              disabled={loading}
+              style={styles.discard}
             />
           </View>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }
@@ -151,45 +106,57 @@ export function FinishWorkoutDialog({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
+    justifyContent: 'flex-end',
   },
-  dialog: {
-    width: '100%',
-    maxWidth: 380,
-    borderWidth: 1,
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+  },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 18,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    ...font('700'),
+    fontSize: 24,
+    letterSpacing: -0.3,
   },
-  statsBox: {},
-  statRow: {
+  message: {
+    ...font('400'),
+    fontSize: 16,
+    lineHeight: 23,
+    marginTop: 10,
+  },
+  stats: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 20,
+    marginBottom: 24,
+  },
+  stat: {
+    flex: 1,
+    borderRadius: 16,
+    padding: 16,
   },
   statLabel: {
-    fontSize: 14,
+    ...font('500'),
+    fontSize: 13,
   },
   statValue: {
-    fontSize: 15,
-    fontWeight: '700',
+    ...font('600'),
+    fontSize: 24,
+    marginTop: 4,
     fontVariant: ['tabular-nums'],
   },
-  noticeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  noticeText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '500',
-  },
   actions: {
-    marginTop: 4,
+    gap: 12,
+  },
+  discard: {
+    minHeight: 44,
   },
 });

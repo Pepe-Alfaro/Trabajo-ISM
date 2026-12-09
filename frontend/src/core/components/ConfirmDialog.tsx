@@ -1,7 +1,8 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 
 import { Button } from './Button';
 
@@ -28,55 +29,49 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps): React.JSX.Element {
-  const { colors, borderRadius, spacing } = useTheme();
+  const { colors, borderRadius } = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <Modal
       visible={visible}
       transparent
       animationType="fade"
+      statusBarTranslucent
       onRequestClose={loading ? undefined : onCancel}
     >
       <Pressable
-        style={styles.backdrop}
+        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
         onPress={loading ? undefined : onCancel}
       >
         <Pressable
           onPress={(e) => e.stopPropagation()}
           style={[
-            styles.dialog,
+            styles.sheet,
             {
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderRadius: borderRadius.lg,
-              padding: spacing.lg,
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: borderRadius.xl + 4,
+              borderTopRightRadius: borderRadius.xl + 4,
+              paddingBottom: Math.max(insets.bottom, 16) + 12,
             },
           ]}
         >
+          <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-          <Text
-            style={[
-              styles.message,
-              { color: colors.textSecondary, marginTop: spacing.sm, marginBottom: spacing.lg },
-            ]}
-          >
-            {message}
-          </Text>
+          <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
 
           <View style={styles.actions}>
+            <Button
+              title={confirmText}
+              variant={variant === 'danger' ? 'destructive' : 'primary'}
+              onPress={onConfirm}
+              loading={loading}
+            />
             <Button
               title={cancelText}
               variant="secondary"
               onPress={onCancel}
               disabled={loading}
-              style={styles.actionButton}
-            />
-            <Button
-              title={confirmText}
-              variant={variant === 'danger' ? 'danger' : 'primary'}
-              onPress={onConfirm}
-              loading={loading}
-              style={styles.actionButton}
             />
           </View>
         </Pressable>
@@ -88,30 +83,34 @@ export function ConfirmDialog({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
+    justifyContent: 'flex-end',
   },
-  dialog: {
+  sheet: {
     width: '100%',
-    maxWidth: 400,
-    borderWidth: 1,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+  },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 18,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    ...font('700'),
+    fontSize: 24,
+    letterSpacing: -0.3,
   },
   message: {
-    fontSize: 14,
-    lineHeight: 20,
+    ...font('400'),
+    fontSize: 16,
+    lineHeight: 23,
+    marginTop: 10,
+    marginBottom: 24,
+    maxWidth: 300,
   },
   actions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-  },
-  actionButton: {
-    flex: 1,
+    gap: 12,
   },
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '@/core/theme';
+import { font, useTheme } from '@/core/theme';
 
 export interface LoadingViewProps {
   message?: string;
@@ -30,6 +30,7 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   message: {
+    ...font('500'),
     fontSize: 14,
     textAlign: 'center',
   },

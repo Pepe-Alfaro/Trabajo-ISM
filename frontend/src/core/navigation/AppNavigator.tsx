@@ -1,20 +1,13 @@
-import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/core/auth';
 import { LoadingView, Screen } from '@/core/components';
 import { useTheme } from '@/core/theme';
 import { LoginScreen, RegisterScreen, WelcomeScreen } from '@/features/auth';
-import {
-  CommunityProvider,
-  CommunityScreen,
-  RequestsScreen,
-  useCommunity,
-} from '@/features/community';
+import { CommunityProvider, CommunityScreen, RequestsScreen } from '@/features/community';
 import { HistoryScreen, WorkoutDetailScreen } from '@/features/history';
 import {
   ChangePasswordScreen,
@@ -28,7 +21,10 @@ import {
   RoutineEditorScreen,
   RoutinesScreen,
 } from '@/features/routines';
-import { ActiveWorkoutScreen, WorkoutMiniBar } from '@/features/workout';
+import { HomeScreen } from '@/features/home';
+import { ActiveWorkoutScreen } from '@/features/workout';
+
+import { TabBar } from './TabBar';
 
 import type { AuthStackParamList, MainTabParamList, RootStackParamList } from './types';
 
@@ -37,66 +33,16 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 
 function MainTabs(): React.JSX.Element {
-  const { colors } = useTheme();
-  const { incomingCount } = useCommunity();
-
   return (
-    <View style={styles.flex}>
-      <View style={styles.flex}>
-        <Tab.Navigator
-          screenOptions={({ route }) => ({
-            headerShown: false,
-            tabBarActiveTintColor: colors.primary,
-            tabBarInactiveTintColor: colors.textMuted,
-            tabBarStyle: {
-              backgroundColor: colors.surface,
-              borderTopColor: colors.border,
-            },
-            tabBarIcon: ({ color, size }) => {
-              const iconMap: Record<keyof MainTabParamList, keyof typeof Ionicons.glyphMap> = {
-                Routines: 'barbell-outline',
-                History: 'time-outline',
-                Progress: 'trending-up-outline',
-                Community: 'people-outline',
-                Profile: 'person-outline',
-              };
-              return <Ionicons name={iconMap[route.name]} size={size} color={color} />;
-            },
-          })}
-        >
-          <Tab.Screen
-            name="Routines"
-            component={RoutinesScreen}
-            options={{ title: 'Rutinas' }}
-          />
-          <Tab.Screen
-            name="History"
-            component={HistoryScreen}
-            options={{ title: 'Historial' }}
-          />
-          <Tab.Screen
-            name="Progress"
-            component={ProgressScreen}
-            options={{ title: 'Progreso' }}
-          />
-          <Tab.Screen
-            name="Community"
-            component={CommunityScreen}
-            options={{
-              title: 'Comunidad',
-              tabBarBadge: incomingCount > 0 ? incomingCount : undefined,
-            }}
-          />
-          <Tab.Screen
-            name="Profile"
-            component={ProfileScreen}
-            options={{ title: 'Perfil' }}
-          />
-        </Tab.Navigator>
-      </View>
-
-      <WorkoutMiniBar />
-    </View>
+    <Tab.Navigator
+      tabBar={(props) => <TabBar {...props} />}
+      screenOptions={{ headerShown: false }}
+    >
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Routines" component={RoutinesScreen} />
+      <Tab.Screen name="History" component={HistoryScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
+    </Tab.Navigator>
   );
 }
 
@@ -106,26 +52,13 @@ function AuthNavigator(): React.JSX.Element {
   return (
     <AuthStack.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
-        headerTintColor: colors.text,
-        headerShadowVisible: false,
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <AuthStack.Screen
-        name="Welcome"
-        component={WelcomeScreen}
-        options={{ headerShown: false }}
-      />
-      <AuthStack.Screen
-        name="Login"
-        component={LoginScreen}
-        options={{ title: 'Iniciar sesión' }}
-      />
-      <AuthStack.Screen
-        name="Register"
-        component={RegisterScreen}
-        options={{ title: 'Registrarse' }}
-      />
+      <AuthStack.Screen name="Welcome" component={WelcomeScreen} />
+      <AuthStack.Screen name="Login" component={LoginScreen} />
+      <AuthStack.Screen name="Register" component={RegisterScreen} />
     </AuthStack.Navigator>
   );
 }
@@ -137,61 +70,30 @@ function RootNavigator(): React.JSX.Element {
     <CommunityProvider>
       <RootStack.Navigator
         screenOptions={{
-          headerStyle: { backgroundColor: colors.surface },
-          headerTintColor: colors.text,
-          headerShadowVisible: false,
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
         }}
       >
-        <RootStack.Screen
-          name="MainTabs"
-          component={MainTabs}
-          options={{ headerShown: false }}
-        />
+        <RootStack.Screen name="MainTabs" component={MainTabs} />
         <RootStack.Screen
           name="ActiveWorkout"
           component={ActiveWorkoutScreen}
-          options={{ presentation: 'modal', headerShown: false }}
+          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
         />
-        <RootStack.Screen
-          name="RoutineDetail"
-          component={RoutineDetailScreen}
-          options={{ title: 'Detalle de rutina' }}
-        />
+        <RootStack.Screen name="RoutineDetail" component={RoutineDetailScreen} />
         <RootStack.Screen
           name="RoutineEditor"
           component={RoutineEditorScreen}
-          options={{ title: 'Rutina' }}
+          options={{ presentation: 'modal' }}
         />
-        <RootStack.Screen
-          name="WorkoutDetail"
-          component={WorkoutDetailScreen}
-          options={{ title: 'Detalle de entrenamiento' }}
-        />
-        <RootStack.Screen
-          name="ExerciseProgress"
-          component={ExerciseProgressScreen}
-          options={{ title: 'Progreso' }}
-        />
-        <RootStack.Screen
-          name="EditProfile"
-          component={EditProfileScreen}
-          options={{ title: 'Editar perfil' }}
-        />
-        <RootStack.Screen
-          name="ChangePassword"
-          component={ChangePasswordScreen}
-          options={{ title: 'Cambiar contraseña' }}
-        />
-        <RootStack.Screen
-          name="DeleteAccount"
-          component={DeleteAccountScreen}
-          options={{ title: 'Eliminar cuenta' }}
-        />
-        <RootStack.Screen
-          name="Requests"
-          component={RequestsScreen}
-          options={{ title: 'Solicitudes' }}
-        />
+        <RootStack.Screen name="WorkoutDetail" component={WorkoutDetailScreen} />
+        <RootStack.Screen name="Progress" component={ProgressScreen} />
+        <RootStack.Screen name="ExerciseProgress" component={ExerciseProgressScreen} />
+        <RootStack.Screen name="Community" component={CommunityScreen} />
+        <RootStack.Screen name="EditProfile" component={EditProfileScreen} />
+        <RootStack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+        <RootStack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
+        <RootStack.Screen name="Requests" component={RequestsScreen} />
       </RootStack.Navigator>
     </CommunityProvider>
   );
@@ -228,9 +130,3 @@ export function AppNavigator(): React.JSX.Element {
     </NavigationContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-});
