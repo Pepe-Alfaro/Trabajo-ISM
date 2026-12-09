@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { isApiError } from '@/core/api';
@@ -109,8 +109,15 @@ export function ProfileScreen(): React.JSX.Element {
   const [loggingOut, setLoggingOut] = useState(false);
   const [picker, setPicker] = useState<Picker>(null);
 
+  const profileRef = useRef<UserProfile | null>(null);
+  profileRef.current = profile;
+  const userRef = useRef(user);
+  userRef.current = user;
+
   const loadProfile = useCallback(
     async (isRefresh = false) => {
+      const profile = profileRef.current;
+      const user = userRef.current;
       if (isRefresh) {
         setRefreshing(true);
       } else if (!profile) {
@@ -141,7 +148,7 @@ export function ProfileScreen(): React.JSX.Element {
         setRefreshing(false);
       }
     },
-    [profile, setUser, user],
+    [setUser],
   );
 
   useFocusEffect(
