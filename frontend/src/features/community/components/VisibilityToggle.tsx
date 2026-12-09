@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { isApiError } from '@/core/api';
@@ -42,18 +42,20 @@ export function VisibilityToggle({
     [community, onVisibilityChange],
   );
 
-  const syncVisibility = useCallback(async () => {
-    try {
-      const status = await getVisibility();
-      updateVisibleState(status.visible);
-    } catch {
-      // Ignora error inicial de estado
-    }
-  }, [updateVisibleState]);
+  const updateVisibleRef = useRef(updateVisibleState);
+  updateVisibleRef.current = updateVisibleState;
 
   useEffect(() => {
-    void syncVisibility();
-  }, [syncVisibility]);
+    let cancelled = false;
+    getVisibility()
+      .then((status) => {
+        if (!cancelled) updateVisibleRef.current(status.visible);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useVisibilityHeartbeat({
     active: visible,
