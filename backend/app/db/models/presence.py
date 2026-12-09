@@ -14,8 +14,8 @@ class Presence(Base):
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    workout_id: Mapped[UUID] = mapped_column(
-        ForeignKey("workouts.id", ondelete="CASCADE"), unique=True
+    workout_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("workouts.id", ondelete="SET NULL"), unique=True
     )
     lat: Mapped[float] = mapped_column(Double)
     lon: Mapped[float] = mapped_column(Double)

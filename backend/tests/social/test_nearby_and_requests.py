@@ -328,9 +328,7 @@ def test_two_users_shared_session_full_flow(auth_client) -> None:
     assert fin_a.json()["total_volume_kg"] == 500.0
     assert fin_b.json()["total_volume_kg"] == 960.0
 
-    # Visibilities are deactivated, shared session and separate sets remain in DB
-    assert user_a.get("/api/v1/social/visibility").json() == {"visible": False}
-    assert user_b.get("/api/v1/social/visibility").json() == {"visible": False}
+    assert user_a.get("/api/v1/social/visibility").json()["visible"] is True
 
     with SessionLocal() as db:
         finished_shared = list(

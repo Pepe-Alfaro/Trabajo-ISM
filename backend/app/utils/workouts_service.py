@@ -320,7 +320,7 @@ def finish_workout(
             total_completed_sets += 1
             total_volume += weight * s_in.reps
 
-    social_service.deactivate_visibility(db, user_id)
+    social_service.detach_workout(db, user_id)
     db.flush()
 
     return WorkoutFinishOut(
@@ -334,7 +334,7 @@ def finish_workout(
 
 
 def discard_workout(db: Session, user_id: UUID, workout_id: UUID) -> None:
-    """Discard an active workout and deactivate visibility without touching partner sessions (CU-16)."""
+    """Discard an active workout without touching partner sessions (CU-16)."""
     workout = db.scalar(
         select(Workout)
         .where(Workout.id == workout_id, Workout.user_id == user_id)
@@ -349,7 +349,7 @@ def discard_workout(db: Session, user_id: UUID, workout_id: UUID) -> None:
             "No se puede descartar un entrenamiento ya finalizado",
         )
 
-    social_service.deactivate_visibility(db, user_id)
+    social_service.detach_workout(db, user_id)
     db.delete(workout)
     db.flush()
 
@@ -359,6 +359,6 @@ def cleanup_stale_active_workouts(db: Session, max_age_hours: int = 12) -> int:
     cutoff = datetime.now(UTC) - timedelta(hours=max_age_hours)
     stale = (Workout.status == WorkoutStatus.active, Workout.started_at < cutoff)
     for user_id in db.scalars(select(Workout.user_id).where(*stale)).all():
-        social_service.deactivate_visibility(db, user_id)
+        social_service.detach_workout(db, user_id)
     result = db.execute(delete(Workout).where(*stale))
     return int(result.rowcount or 0)

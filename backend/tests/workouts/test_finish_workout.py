@@ -78,7 +78,7 @@ def test_finish_workout_saves_completed_sets_discards_empty_and_is_idempotent(
     deactivated_calls: list[uuid.UUID] = []
     monkeypatch.setattr(
         social_service,
-        "deactivate_visibility",
+        "detach_workout",
         lambda db, uid: deactivated_calls.append(uid),
     )
 

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy import select, update
 
@@ -28,21 +29,24 @@ def test_visibility_endpoints_require_auth(client) -> None:
     assert client.delete("/api/v1/social/visibility").status_code == 401
 
 
-def test_visibility_requires_active_workout_and_valid_coords(auth_client) -> None:
+def test_visibility_without_workout_and_valid_coords(auth_client) -> None:
     carlos = auth_client(username="carlos_vis")
 
     initial = carlos.get("/api/v1/social/visibility")
     assert initial.status_code == 200
     assert initial.json() == {"visible": False}
 
-    no_workout = carlos.post(
-        "/api/v1/social/visibility",
-        json={"lat": 37.88, "lon": -4.77, "muscle_group_id": 1},
-    )
-    assert no_workout.status_code == 409
-    assert no_workout.json()["error"]["code"] == "NO_ACTIVE_WORKOUT"
+    no_workout = carlos.post("/api/v1/social/visibility", json={"lat": 37.88, "lon": -4.77})
+    assert no_workout.status_code == 200
+    assert carlos.get("/api/v1/social/visibility").json()["visible"] is True
+    with SessionLocal() as db:
+        assert db.get(Presence, carlos.user.id).workout_id is None
 
-    _start_workout(carlos)
+    workout_id = _start_workout(carlos)
+    heartbeat = carlos.put("/api/v1/social/visibility", json={"lat": 37.88, "lon": -4.77})
+    assert heartbeat.status_code == 200
+    with SessionLocal() as db:
+        assert str(db.get(Presence, carlos.user.id).workout_id) == workout_id
 
     bad_lat = carlos.post("/api/v1/social/visibility", json={"lat": 95.0, "lon": -4.77})
     assert bad_lat.status_code == 422
@@ -188,7 +192,7 @@ def test_expired_presence_ignored_and_cleaned_up(auth_client) -> None:
         assert req.status == RequestStatus.cancelled
 
 
-def test_finish_and_discard_workout_deactivate_visibility_and_on_user_deleted(auth_client) -> None:
+def test_finish_and_discard_workout_keep_visibility_and_on_user_deleted(auth_client) -> None:
     carlos = auth_client(username="carlos_w_vis")
     partner = auth_client(username="partner_w_vis")
 
@@ -206,7 +210,6 @@ def test_finish_and_discard_workout_deactivate_visibility_and_on_user_deleted(au
     req = carlos.post("/api/v1/social/requests", json={"receiver_id": str(partner.user.id)})
     assert req.status_code == 201
 
-    # Finishing workout automatically deactivates visibility and cancels pending requests
     fin = carlos.post(
         f"/api/v1/workouts/{w_id}/finish",
         json={
@@ -222,15 +225,19 @@ def test_finish_and_discard_workout_deactivate_visibility_and_on_user_deleted(au
         },
     )
     assert fin.status_code == 200
-    assert carlos.get("/api/v1/social/visibility").json() == {"visible": False}
+    assert carlos.get("/api/v1/social/visibility").json()["visible"] is True
+    with SessionLocal() as db:
+        assert db.get(Presence, carlos.user.id).workout_id is None
+        assert db.get(TrainingRequest, UUID(req.json()["id"])).status == RequestStatus.cancelled
 
-    # Test discard workout + on_user_deleted
     w2_id = _start_workout(carlos)
     carlos.post("/api/v1/social/visibility", json={"lat": 37.88, "lon": -4.77, "muscle_group_id": 1})
     req2 = carlos.post("/api/v1/social/requests", json={"receiver_id": str(partner.user.id)})
     assert req2.status_code == 201
     assert carlos.delete(f"/api/v1/workouts/{w2_id}").status_code == 204
-    assert carlos.get("/api/v1/social/visibility").json() == {"visible": False}
+    assert carlos.get("/api/v1/social/visibility").json()["visible"] is True
+    with SessionLocal() as db:
+        assert db.get(Presence, carlos.user.id).workout_id is None
 
     with SessionLocal.begin() as db:
         on_user_deleted(db, partner.user.id)
