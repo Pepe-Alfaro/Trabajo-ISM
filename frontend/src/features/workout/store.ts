@@ -53,6 +53,7 @@ type WorkoutStore = ActiveWorkoutState & {
   conflictPrompt: ConflictPrompt | null;
   remoteActiveConflictId: string | null;
   startWorkout: (routineId: string | null) => Promise<void>;
+  loadSharedWorkout: (response: WorkoutStartResponse, partner: SharedPartner) => void;
   resolveConflictContinue: () => void;
   resolveConflictDiscardAndStart: () => Promise<void>;
   dismissConflictPrompt: () => void;
@@ -204,6 +205,23 @@ export const useWorkoutStore = create<WorkoutStore>()(
           }
           throw error;
         }
+      },
+
+      loadSharedWorkout: (response, partner) => {
+        set((state) => ({
+          workoutId: response.id,
+          routineId: response.routine_id,
+          routineName: response.routine_name,
+          startedAt: response.started_at,
+          exercises: mapStartResponseToExercises(response),
+          rest: null,
+          sharedPartner: partner,
+          lastCompletedExerciseLocalId: null,
+          conflictPrompt: null,
+          remoteActiveConflictId: null,
+          pendingFinish: state.pendingFinish,
+        }));
+        openActiveWorkoutModal();
       },
 
       resolveConflictContinue: () => {
@@ -580,6 +598,10 @@ export const useWorkoutStore = create<WorkoutStore>()(
 
 export async function startWorkout(routineId: string | null): Promise<void> {
   await useWorkoutStore.getState().startWorkout(routineId);
+}
+
+export function loadSharedWorkout(response: WorkoutStartResponse, partner: SharedPartner): void {
+  useWorkoutStore.getState().loadSharedWorkout(response, partner);
 }
 
 export function setSharedPartner(partner: SharedPartner | null): void {
