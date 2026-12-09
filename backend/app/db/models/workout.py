@@ -2,7 +2,17 @@ import enum
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, String, func, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    String,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base_class import Base
@@ -37,3 +47,8 @@ class Workout(Base):
     shared_session_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("shared_sessions.id", ondelete="SET NULL")
     )
+    live_exercise_name: Mapped[str | None] = mapped_column(String(120))
+    live_completed_sets: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    live_total_sets: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    live_resting_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    live_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

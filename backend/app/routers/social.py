@@ -8,6 +8,8 @@ from pydantic import AfterValidator
 from app.core.deps import CurrentUser, DbSession
 from app.db.models.training_request import RequestStatus
 from app.models.social import (
+    LiveProgressIn,
+    SharedSessionStatusOut,
     NearbyUserOut,
     TrainingRequestAcceptOut,
     TrainingRequestActionOut,
@@ -17,7 +19,7 @@ from app.models.social import (
     VisibilityIn,
     VisibilityOut,
 )
-from app.utils import social_service
+from app.utils import shared_session_service, social_service
 
 social_router = APIRouter(prefix="/social", tags=["social"])
 
@@ -124,3 +126,29 @@ def cancel_training_request(
     db: DbSession,
 ) -> TrainingRequestActionOut:
     return social_service.cancel_training_request(db, current_user.id, request_id)
+
+
+@social_router.get("/session", response_model=SharedSessionStatusOut)
+def get_shared_session(
+    current_user: CurrentUser,
+    db: DbSession,
+) -> SharedSessionStatusOut:
+    return shared_session_service.get_session_status(db, current_user.id)
+
+
+@social_router.put("/session/progress", status_code=status.HTTP_204_NO_CONTENT)
+def update_live_progress(
+    body: LiveProgressIn,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> None:
+    shared_session_service.update_live_progress(db, current_user.id, body)
+
+
+@social_router.post("/session/leave", status_code=status.HTTP_204_NO_CONTENT)
+def leave_shared_session(
+    current_user: CurrentUser,
+    db: DbSession,
+) -> None:
+    shared_session_service.leave_session(db, current_user.id)
+

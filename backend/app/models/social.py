@@ -84,3 +84,38 @@ class TrainingRequestAcceptOut(BaseModel):
 
 class TrainingRequestActionOut(BaseModel):
     status: Literal["rejected", "cancelled"]
+
+
+class LiveProgressIn(BaseModel):
+    current_exercise: str | None = Field(default=None, max_length=120)
+    completed_sets: int = Field(default=0, ge=0, le=999)
+    total_sets: int = Field(default=0, ge=0, le=999)
+    resting_until: datetime | None = None
+
+    @field_validator("current_exercise")
+    @classmethod
+    def strip_exercise(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped if stripped else None
+
+
+class PartnerProgressOut(BaseModel):
+    current_exercise: str | None
+    completed_sets: int
+    total_sets: int
+    resting_until: datetime | None
+    updated_at: datetime | None
+
+
+class SharedSessionOut(BaseModel):
+    id: UUID
+    partner: RequestUserOut
+    started_at: datetime
+    partner_status: Literal["training", "finished", "left"]
+    partner_progress: PartnerProgressOut | None
+
+
+class SharedSessionStatusOut(BaseModel):
+    session: SharedSessionOut | None
