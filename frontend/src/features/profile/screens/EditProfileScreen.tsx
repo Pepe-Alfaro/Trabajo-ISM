@@ -5,7 +5,7 @@ import { StyleSheet, View, ScrollView } from 'react-native';
 import { isApiError } from '@/core/api';
 import { useAuth } from '@/core/auth';
 import { Button, NavBar, Screen, TextField, useToast } from '@/core/components';
-import { font, useTheme } from '@/core/theme';
+import { useTheme } from '@/core/theme';
 import { validateEmail, validateUsername } from '@/features/auth';
 
 import { updateProfile } from '../api';
