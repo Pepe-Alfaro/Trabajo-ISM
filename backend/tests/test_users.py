@@ -51,6 +51,7 @@ def test_get_me(auth_client):
         "weight_kg": 75.5,
         "accepts_requests": True,
         "created_at": body["created_at"],
+        "avatar_url": None,
     }
 
 

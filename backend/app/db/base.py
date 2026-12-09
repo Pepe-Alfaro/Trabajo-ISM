@@ -8,6 +8,7 @@ from app.db.models.routine_exercise import RoutineExercise
 from app.db.models.shared_session import SharedSession
 from app.db.models.training_request import RequestStatus, TrainingRequest
 from app.db.models.user import User
+from app.db.models.user_avatar import UserAvatar
 from app.db.models.workout import Workout, WorkoutStatus
 from app.db.models.workout_exercise import WorkoutExercise
 from app.db.models.workout_invite import WorkoutInvite
@@ -25,6 +26,7 @@ __all__ = [
     "SharedSession",
     "TrainingRequest",
     "User",
+    "UserAvatar",
     "Workout",
     "WorkoutExercise",
     "WorkoutInvite",

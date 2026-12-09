@@ -1,7 +1,8 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, computed_field
 
 
 def password_has_letter_and_digit(password: str) -> str:
@@ -28,6 +29,12 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
+def avatar_url_for(user_id: UUID, updated_at: datetime | None) -> str | None:
+    if updated_at is None:
+        return None
+    return f"/api/v1/users/{user_id}/avatar?v={int(updated_at.timestamp())}"
+
+
 class UserPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -35,6 +42,12 @@ class UserPublic(BaseModel):
     username: str
     email: str
     display_name: str | None
+    avatar_updated_at: datetime | None = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def avatar_url(self) -> str | None:
+        return avatar_url_for(self.id, self.avatar_updated_at)
 
 
 class TokenResponse(BaseModel):
