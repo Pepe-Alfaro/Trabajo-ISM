@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { isApiError } from '@/core/api';
 import { Button, EmptyState, ErrorState, LoadingView, NavBar, Screen } from '@/core/components';
@@ -14,7 +14,7 @@ import { getNearbyUsers, getVisibility } from '../api';
 import { useCommunity } from '../CommunityContext';
 import { SendRequestSheet } from '../components/SendRequestSheet';
 import { VisibilityToggle } from '../components/VisibilityToggle';
-import { getCurrentLocationCoords } from '../location';
+import { getCurrentLocationCoords, isLocationError } from '../location';
 import type { NearbyUser } from '../types';
 
 type CommunityNavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -50,13 +50,17 @@ export function CommunityScreen(): React.JSX.Element {
         setNearby([]);
         return;
       }
-      const coords = await getCurrentLocationCoords();
+      const coords = await getCurrentLocationCoords({ allowCached: true });
       const users = await getNearbyUsers(coords.lat, coords.lon);
       setNearby(users);
     } catch (err) {
       if (isApiError(err) && err.code === 'MUST_BE_VISIBLE') {
         setIsVisible(false);
         setNearby([]);
+      } else if (isLocationError(err) && err.code === 'permission') {
+        setPermissionDenied(true);
+      } else if (isLocationError(err)) {
+        setError(err.message);
       } else {
         setError(
           isApiError(err)
@@ -207,6 +211,8 @@ export function CommunityScreen(): React.JSX.Element {
           icon="location-outline"
           title="Sin permiso de ubicación"
           message="Necesitamos acceso a tu ubicación para mostrarte personas entrenando en tu gimnasio."
+          actionLabel="Abrir ajustes"
+          onAction={() => void Linking.openSettings()}
         />
       ) : !isVisible ? (
         <EmptyState

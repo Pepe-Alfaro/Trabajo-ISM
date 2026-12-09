@@ -9,7 +9,7 @@ import { font, useTheme } from '@/core/theme';
 import { activateVisibility, deactivateVisibility, getVisibility } from '../api';
 import { useOptionalCommunity } from '../CommunityContext';
 import { useVisibilityHeartbeat } from '../hooks/useVisibilityHeartbeat';
-import { getCurrentLocationCoords, requestLocationPermission } from '../location';
+import { getCurrentLocationCoords, isLocationError, requestLocationPermission } from '../location';
 
 export type VisibilityToggleProps = {
   workoutActive: boolean;
@@ -124,10 +124,12 @@ export function VisibilityToggle({
       showToast({ message: 'Ahora eres visible en tu gimnasio', type: 'success' });
     } catch (err) {
       setConfirmOpen(false);
+      if (isLocationError(err) && err.code === 'permission') onPermissionDenied?.();
       showToast({
-        message: isApiError(err)
-          ? err.message
-          : 'No se pudo activar la visibilidad.',
+        message:
+          isApiError(err) || isLocationError(err)
+            ? err.message
+            : 'No se pudo activar la visibilidad.',
         type: 'error',
       });
     } finally {

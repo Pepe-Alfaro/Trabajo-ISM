@@ -31,8 +31,8 @@ export function useVisibilityHeartbeat({
     const intervalId = setInterval(() => {
       void (async () => {
         try {
-          const coords = await getCurrentLocationCoords();
-          if (cancelled) return;
+          const coords = await getCurrentLocationCoords().catch(() => null);
+          if (cancelled || !coords) return;
           await updateVisibility({
             lat: coords.lat,
             lon: coords.lon,
