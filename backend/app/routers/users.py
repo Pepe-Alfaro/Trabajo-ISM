@@ -72,11 +72,11 @@ AVATAR_SIGNATURES = {
 
 
 @router.put("/me/avatar")
-async def upload_avatar(file: UploadFile, user: CurrentUser, db: DbSession) -> UserProfile:
+def upload_avatar(file: UploadFile, user: CurrentUser, db: DbSession) -> UserProfile:
     content_type = (file.content_type or "").lower()
     if content_type not in AVATAR_SIGNATURES:
         raise AppError(415, "UNSUPPORTED_IMAGE", "La foto debe ser JPG, PNG o WebP", "file")
-    data = await file.read(MAX_AVATAR_BYTES + 1)
+    data = file.file.read(MAX_AVATAR_BYTES + 1)
     if len(data) > MAX_AVATAR_BYTES:
         raise AppError(413, "IMAGE_TOO_LARGE", "La foto es demasiado grande", "file")
     if not data.startswith(AVATAR_SIGNATURES[content_type]) or (
