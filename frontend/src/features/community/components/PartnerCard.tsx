@@ -64,7 +64,11 @@ export function PartnerCard(): React.JSX.Element | null {
       : null;
   } else if (progress.current_exercise) {
     headline = progress.current_exercise;
-    detail = stale ? "Sin conexión hace un rato" : "Haciendo series";
+    detail = stale
+      ? "Sin conexión hace un rato"
+      : progress.total_sets > 0
+        ? null
+        : "Haciendo series";
   } else {
     headline = "Ha completado todas sus series";
   }
@@ -147,6 +151,14 @@ export function PartnerCard(): React.JSX.Element | null {
           >
             {headline}
           </Text>
+          {detail ? (
+            <Text
+              style={[styles.detail, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              {detail}
+            </Text>
+          ) : null}
           {status === "training" && progress && progress.total_sets > 0 ? (
             <View style={styles.progressRow}>
               <View
@@ -166,13 +178,6 @@ export function PartnerCard(): React.JSX.Element | null {
                 {progress.completed_sets}/{progress.total_sets}
               </Text>
             </View>
-          ) : detail ? (
-            <Text
-              style={[styles.detail, { color: colors.textSecondary }]}
-              numberOfLines={1}
-            >
-              {detail}
-            </Text>
           ) : null}
         </View>
         <Pressable
