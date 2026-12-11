@@ -372,9 +372,32 @@ export const useWorkoutStore = create<WorkoutStore>()(
         set((state) => ({
           exercises: state.exercises.map((ex) => {
             if (ex.localId !== exLocalId) return ex;
+            const index = ex.sets.findIndex((s) => s.localId === setLocalId);
+            if (index === -1) return ex;
+            const target = ex.sets[index];
+            const weightChanged = patch.weightKg !== undefined && patch.weightKg !== target.weightKg;
+            const repsChanged = patch.reps !== undefined && patch.reps !== target.reps;
+            if (!weightChanged && !repsChanged) return ex;
+            const nextWeight = weightChanged ? patch.weightKg : null;
+            const nextReps = repsChanged ? patch.reps : null;
             return {
               ...ex,
-              sets: ex.sets.map((s) => (s.localId === setLocalId ? { ...s, ...patch } : s)),
+              sets: ex.sets.map((s, i) => {
+                if (i === index) {
+                  return {
+                    ...s,
+                    ...patch,
+                    weightEdited: s.weightEdited || weightChanged,
+                    repsEdited: s.repsEdited || repsChanged,
+                  };
+                }
+                if (i < index || s.completed) return s;
+                return {
+                  ...s,
+                  weightKg: nextWeight != null && !s.weightEdited ? nextWeight : s.weightKg,
+                  reps: nextReps != null && !s.repsEdited ? nextReps : s.reps,
+                };
+              }),
             };
           }),
         }));

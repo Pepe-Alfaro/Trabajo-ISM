@@ -220,8 +220,16 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     if (!editing) return;
     const found = findSet(editing);
     const previous = found ? found.exercise.previous[found.index] : undefined;
+    const earlier = found
+      ? found.exercise.sets
+          .slice(0, found.index)
+          .reverse()
+          .find((s) => (editing.field === 'weight' ? s.weightKg : s.reps) !== null)
+      : undefined;
     const fallback =
-      editing.field === 'weight' ? (previous?.weightKg ?? 0) : (previous?.reps ?? 0);
+      editing.field === 'weight'
+        ? (earlier?.weightKg ?? previous?.weightKg ?? 0)
+        : (earlier?.reps ?? previous?.reps ?? 0);
     const current = draftToValue(draft, editing.field) ?? fallback;
     const next = Math.max(0, Math.round((current + delta) * 100) / 100);
     freshRef.current = true;
