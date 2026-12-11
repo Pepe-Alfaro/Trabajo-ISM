@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Screen } from '@/core/components';
 import { formatClock, formatDayMonth, formatNumber, formatSet, weekdayName } from '@/core/format';
+import { useCountUp } from '@/core/hooks';
 import { font, useTheme } from '@/core/theme';
 
 import type { FinishWorkoutResponse } from '../types';
@@ -28,24 +29,28 @@ export function WorkoutSummaryScreen({
   const { colors, isDark } = useTheme();
   const today = new Date();
   const accent = isDark ? colors.primary : colors.primaryStrong;
+  const duration = useCountUp(summary.duration_seconds);
+  const volume = useCountUp(summary.total_volume_kg);
+  const sets = useCountUp(summary.completed_sets);
+  const exercises = useCountUp(summary.exercise_count);
 
   const tiles = [
-    { label: 'Duración', value: formatClock(summary.duration_seconds), unit: null, highlight: false },
+    { label: 'Duración', value: formatClock(Math.round(duration)), unit: null, highlight: false },
     {
       label: 'Volumen',
-      value: formatNumber(summary.total_volume_kg, 0),
+      value: formatNumber(volume, 0),
       unit: 'kg',
       highlight: false,
     },
     {
       label: 'Series',
-      value: String(summary.completed_sets),
+      value: String(Math.round(sets)),
       unit: totalSets && totalSets > summary.completed_sets ? `/ ${totalSets}` : null,
       highlight: false,
     },
     {
       label: 'Ejercicios',
-      value: String(summary.exercise_count),
+      value: String(Math.round(exercises)),
       unit: null,
       highlight: true,
     },

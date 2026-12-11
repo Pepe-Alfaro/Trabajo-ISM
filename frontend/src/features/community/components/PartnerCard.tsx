@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ConfirmDialog, useToast, UserAvatar } from '@/core/components';
 import { formatClock } from '@/core/format';
@@ -34,6 +34,20 @@ export function PartnerCard(): React.JSX.Element | null {
   const progress = session?.partner_progress ?? null;
   const restingUntil = progress?.resting_until ? new Date(progress.resting_until).getTime() : null;
   const now = useNow(session !== null);
+  const targetPercent =
+    progress && progress.total_sets > 0
+      ? (progress.completed_sets / progress.total_sets) * 100
+      : 0;
+  const fill = useRef(new Animated.Value(targetPercent)).current;
+
+  useEffect(() => {
+    Animated.timing(fill, {
+      toValue: targetPercent,
+      duration: 400,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [fill, targetPercent]);
 
   if (!community || !session) return null;
 
@@ -69,10 +83,6 @@ export function PartnerCard(): React.JSX.Element | null {
     headline = 'Ha completado todas sus series';
   }
 
-  const percent =
-    progress && progress.total_sets > 0
-      ? Math.round((progress.completed_sets / progress.total_sets) * 100)
-      : 0;
 
   const handleLeave = async () => {
     setLeaving(true);
@@ -149,7 +159,18 @@ export function PartnerCard(): React.JSX.Element | null {
           {status === 'training' && progress && progress.total_sets > 0 ? (
             <View style={styles.progressRow}>
               <View style={[styles.track, { backgroundColor: colors.surfaceStrong }]}>
-                <View style={[styles.fill, { width: `${percent}%`, backgroundColor: accent }]} />
+                <Animated.View
+                  style={[
+                    styles.fill,
+                    {
+                      width: fill.interpolate({
+                        inputRange: [0, 100],
+                        outputRange: ['0%', '100%'],
+                      }),
+                      backgroundColor: accent,
+                    },
+                  ]}
+                />
               </View>
               <Text style={[styles.count, { color: colors.textSecondary }]}>
                 {progress.completed_sets}/{progress.total_sets}

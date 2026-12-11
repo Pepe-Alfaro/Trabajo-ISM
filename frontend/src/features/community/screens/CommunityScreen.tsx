@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Easing,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -24,6 +25,7 @@ import {
   useToast,
 } from '@/core/components';
 import { formatRelativeDays, pluralize } from '@/core/format';
+import { useReducedMotion } from '@/core/hooks';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { font, useTheme } from '@/core/theme';
 import { useWorkoutStore } from '@/features/workout/store';
@@ -575,21 +577,23 @@ function Hint({
 function VisibilityPulse({ active }: { active: boolean }): React.JSX.Element {
   const { colors } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
-    if (!active) {
+    if (!active || reducedMotion) {
       scale.setValue(1);
       return;
     }
+    const easing = Easing.inOut(Easing.sin);
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(scale, { toValue: 1.35, duration: 900, useNativeDriver: true }),
-        Animated.timing(scale, { toValue: 1, duration: 900, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1.35, duration: 900, easing, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1, duration: 900, easing, useNativeDriver: true }),
       ]),
     );
     loop.start();
     return () => loop.stop();
-  }, [active, scale]);
+  }, [active, reducedMotion, scale]);
 
   return (
     <View style={styles.pulseWrap}>
