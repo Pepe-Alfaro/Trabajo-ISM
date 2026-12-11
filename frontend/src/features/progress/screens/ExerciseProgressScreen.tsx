@@ -17,7 +17,7 @@ import type { RootStackParamList } from '@/core/navigation/types';
 import { font, useTheme } from '@/core/theme';
 
 import { getExerciseProgress } from '../api';
-import { BarChart } from '../components/BarChart';
+import { LineChart } from '../components/LineChart';
 import type { ExerciseProgressResponse, ProgressPoint } from '../types';
 
 type ExerciseProgressRouteProp = RouteProp<RootStackParamList, 'ExerciseProgress'>;
@@ -67,6 +67,7 @@ export function ExerciseProgressScreen(): React.JSX.Element {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [metric, setMetric] = useState<Metric>('orm');
+  const [scrub, setScrub] = useState<number | null>(null);
 
   const loadProgress = useCallback(async () => {
     setLoading(true);
@@ -85,7 +86,7 @@ export function ExerciseProgressScreen(): React.JSX.Element {
   }, [loadProgress]);
 
   const points = useMemo(() => progress?.points ?? [], [progress]);
-  const recentPoints = useMemo(() => points.slice(-12), [points]);
+  const recentPoints = useMemo(() => points.slice(-24), [points]);
   const hasWeight = progress?.has_weight_data ?? false;
   const effectiveMetric: Metric = hasWeight ? metric : 'volume';
 
@@ -129,6 +130,10 @@ export function ExerciseProgressScreen(): React.JSX.Element {
 
     const name = progress.exercise.name || exerciseName || 'Ejercicio';
     const deltaPositive = summary.delta >= 0;
+    const decimals = effectiveMetric === 'volume' ? 0 : 1;
+    const scrubbed = scrub !== null ? recentPoints[scrub] : undefined;
+    const headlineValue = scrubbed ? metricValue(scrubbed, effectiveMetric) : summary.current;
+    const metricLabel = METRICS.find((m) => m.value === effectiveMetric)?.label ?? 'Volumen';
 
     return (
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -151,10 +156,17 @@ export function ExerciseProgressScreen(): React.JSX.Element {
         <View style={[styles.chartCard, { backgroundColor: colors.surface }]}>
           <View style={styles.chartHeader}>
             <Text style={[styles.bigValue, { color: colors.text }]}>
-              {formatNumber(summary.current, effectiveMetric === 'volume' ? 0 : 1)}
+              {formatNumber(headlineValue, decimals)}
               <Text style={[styles.bigUnit, { color: colors.textSecondary }]}> kg</Text>
             </Text>
-            {points.length > 1 ? (
+            {scrubbed ? (
+              <Text style={[styles.delta, { color: colors.textSecondary }]}>
+                {formatDayMonth(parseDate(scrubbed.date))} ·{' '}
+                {scrubbed.best_set_weight_kg > 0
+                  ? formatSet(scrubbed.best_set_weight_kg, scrubbed.best_set_reps)
+                  : `${scrubbed.best_set_reps} reps`}
+              </Text>
+            ) : points.length > 1 ? (
               <Text style={[styles.delta, { color: deltaPositive ? accent : colors.danger }]}>
                 {deltaPositive ? '+' : ''}
                 {formatNumber(summary.delta, effectiveMetric === 'volume' ? 0 : 1)} kg en{' '}
@@ -162,9 +174,18 @@ export function ExerciseProgressScreen(): React.JSX.Element {
               </Text>
             ) : null}
           </View>
-          <BarChart
-            data={recentPoints.map((p) => ({ key: p.workout_id, value: metricValue(p, effectiveMetric) }))}
+          <LineChart
+            data={recentPoints.map((p) => ({
+              key: p.workout_id,
+              value: metricValue(p, effectiveMetric),
+            }))}
             axisLabels={axisLabelsFor(recentPoints)}
+            decimals={decimals}
+            onScrub={setScrub}
+            accessibilityLabel={`${metricLabel} de ${name}: ${formatNumber(
+              metricValue(recentPoints[0], effectiveMetric),
+              decimals,
+            )} kg en la primera sesión y ${formatNumber(summary.current, decimals)} kg en la última`}
           />
         </View>
 
