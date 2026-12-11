@@ -323,6 +323,25 @@ export function ProfileScreen(): React.JSX.Element {
             value={`${settings.weeklyGoal} entrenos`}
             onPress={() => setPicker('goal')}
           />
+          <Row
+            icon="pulse-outline"
+            label="Vibraciones"
+            right={
+              <View style={styles.switchWrap}>
+                <Switch
+                  value={settings.haptics}
+                  onValueChange={settings.setHaptics}
+                  trackColor={{
+                    false: colors.surfaceStrong,
+                    true: colors.primary,
+                  }}
+                  thumbColor="#FFFFFF"
+                  ios_backgroundColor={colors.surfaceStrong}
+                  accessibilityLabel="Vibraciones"
+                />
+              </View>
+            }
+          />
         </Section>
 
         <Section title="Apariencia">

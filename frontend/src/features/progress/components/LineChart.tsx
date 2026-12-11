@@ -3,6 +3,7 @@ import { PanResponder, StyleSheet, Text, View, type LayoutChangeEvent } from 're
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { formatNumber } from '@/core/format';
+import { haptics } from '@/core/haptics';
 import { font, useTheme } from '@/core/theme';
 
 export type LinePoint = {
@@ -81,6 +82,7 @@ export function LineChart({
     const update = (index: number | null) => {
       if (activeRef.current === index) return;
       activeRef.current = index;
+      if (index !== null) haptics.selection();
       setActive(index);
       onScrub?.(index);
     };

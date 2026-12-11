@@ -13,6 +13,7 @@ import {
   useToast,
 } from '@/core/components';
 import { formatNumber } from '@/core/format';
+import { haptics } from '@/core/haptics';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { useSettings } from '@/core/settings';
 import { font, useTheme } from '@/core/theme';
@@ -231,6 +232,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         : (earlier?.reps ?? previous?.reps ?? 0);
     const current = draftToValue(draft, editing.field) ?? fallback;
     const next = Math.max(0, Math.round((current + delta) * 100) / 100);
+    haptics.selection();
     freshRef.current = true;
     setDraft(valueToDraft(next, editing.field));
   };
@@ -303,6 +305,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     try {
       const result = await finishWorkout();
       if (result.ok) {
+        haptics.success();
         await cancelAllRestNotifications();
         setFinishDialogVisible(false);
         setCompletedSummary({

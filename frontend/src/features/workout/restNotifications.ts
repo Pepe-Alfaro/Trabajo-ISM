@@ -1,4 +1,4 @@
-import * as Haptics from 'expo-haptics';
+import { haptics } from '@/core/haptics';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -89,9 +89,5 @@ export async function cancelAllRestNotifications(): Promise<void> {
 }
 
 export async function triggerRestCompletedHaptic(): Promise<void> {
-  try {
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  } catch {
-    // Ignore haptic errors on devices/simulators without haptic hardware
-  }
+  haptics.success();
 }

@@ -11,11 +11,13 @@ interface SettingsState {
   weightIncrement: number;
   defaultRestSeconds: number;
   weeklyGoal: number;
+  haptics: boolean;
   setTheme: (theme: ThemePreference) => void;
   setAccent: (accent: AccentId) => void;
   setWeightIncrement: (value: number) => void;
   setDefaultRestSeconds: (value: number) => void;
   setWeeklyGoal: (value: number) => void;
+  setHaptics: (value: boolean) => void;
 }
 
 export const WEIGHT_INCREMENT_OPTIONS = [1, 1.25, 2.5, 5];
@@ -30,11 +32,13 @@ export const useSettings = create<SettingsState>()(
       weightIncrement: 2.5,
       defaultRestSeconds: 120,
       weeklyGoal: 4,
+      haptics: true,
       setTheme: (theme) => set({ theme }),
       setAccent: (accent) => set({ accent }),
       setWeightIncrement: (weightIncrement) => set({ weightIncrement }),
       setDefaultRestSeconds: (defaultRestSeconds) => set({ defaultRestSeconds }),
       setWeeklyGoal: (weeklyGoal) => set({ weeklyGoal }),
+      setHaptics: (haptics) => set({ haptics }),
     }),
     {
       name: 'gymtracker-settings',
@@ -45,6 +49,7 @@ export const useSettings = create<SettingsState>()(
         weightIncrement: state.weightIncrement,
         defaultRestSeconds: state.defaultRestSeconds,
         weeklyGoal: state.weeklyGoal,
+        haptics: state.haptics,
       }),
     },
   ),
