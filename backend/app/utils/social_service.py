@@ -179,6 +179,13 @@ def detach_workout(db: Session, user_id: UUID) -> None:
     db.flush()
 
 
+def attach_workout(db: Session, user_id: UUID, workout_id: UUID) -> None:
+    presence = db.get(Presence, user_id)
+    if presence is not None:
+        presence.workout_id = workout_id
+        db.flush()
+
+
 def _active_workout_id(db: Session, user_id: UUID) -> UUID | None:
     return db.scalar(
         select(Workout.id).where(Workout.user_id == user_id, Workout.status == WorkoutStatus.active)
@@ -536,7 +543,6 @@ def accept_training_request(
     sender_workout = db.scalar(
         select(Workout)
         .where(
-            Workout.id == sender_presence.workout_id,
             Workout.user_id == req.sender_id,
             Workout.status == WorkoutStatus.active,
         )
@@ -545,7 +551,6 @@ def accept_training_request(
     receiver_workout = db.scalar(
         select(Workout)
         .where(
-            Workout.id == receiver_presence.workout_id,
             Workout.user_id == req.receiver_id,
             Workout.status == WorkoutStatus.active,
         )

@@ -241,6 +241,21 @@ def test_accept_unavailable_when_sender_not_visible_or_out_of_range(auth_client)
     assert res.json()["error"]["code"] == "SENDER_NOT_AVAILABLE"
 
 
+def test_visible_before_starting_workout_can_train_together(auth_client) -> None:
+    alice = auth_client(username="alice_early")
+    bob = auth_client(username="bob_early")
+    alice.post("/api/v1/social/visibility", json={"lat": 37.88, "lon": -4.77})
+    bob.post("/api/v1/social/visibility", json={"lat": 37.8801, "lon": -4.77})
+    _start_workout(alice)
+    _start_workout(bob)
+
+    nearby = bob.get("/api/v1/social/nearby?lat=37.8801&lon=-4.77").json()
+    assert [(item["username"], item["training"]) for item in nearby] == [("alice_early", True)]
+
+    req_id = alice.post("/api/v1/social/requests", json={"receiver_id": str(bob.user.id)}).json()["id"]
+    assert bob.post(f"/api/v1/social/requests/{req_id}/accept").status_code == 200
+
+
 def test_two_users_shared_session_full_flow(auth_client) -> None:
     """A envía, B acepta (cancela otras pendientes), ambos finalizan y la sesión compartida queda separada."""
     user_a = auth_client(username="user_a_e2e")

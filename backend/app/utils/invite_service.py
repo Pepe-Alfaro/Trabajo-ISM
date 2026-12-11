@@ -22,7 +22,7 @@ from app.models.social import (
     WorkoutInviteOut,
 )
 from app.models.auth import avatar_url_for
-from app.utils import friends_service, workouts_service
+from app.utils import friends_service, social_service, workouts_service
 from app.utils.routines import get_routine_for_workout
 
 INVITE_TTL = timedelta(minutes=30)
@@ -231,6 +231,7 @@ def accept_invite(
     )
     db.add(workout)
     db.flush()
+    social_service.attach_workout(db, user_id, workout.id)
 
     session = SharedSession(request_id=None, user_a_id=invite.sender_id, user_b_id=user_id)
     db.add(session)

@@ -162,6 +162,7 @@ def start_workout(db: Session, user_id: UUID, data: WorkoutStartIn) -> WorkoutSt
             raise
         raise _active_workout_exists(_get_active(db, user_id)) from exc
 
+    social_service.attach_workout(db, user_id, workout.id)
     return build_start_out(db, user_id, workout, routine)
 
 
