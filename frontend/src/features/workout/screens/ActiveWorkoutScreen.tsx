@@ -28,7 +28,7 @@ import { type EditingCell, ExerciseBlock } from '../components/ExerciseBlock';
 import { FinishWorkoutDialog } from '../components/FinishWorkoutDialog';
 import { Keypad, type KeypadField } from '../components/Keypad';
 import { RestTimerBar } from '../components/RestTimerBar';
-import { cancelRestNotification } from '../restNotifications';
+import { cancelAllRestNotifications } from '../restNotifications';
 import { useWorkoutStore } from '../store';
 import type { FinishWorkoutResponse } from '../types';
 import { computeElapsedSeconds, formatElapsedTime } from '../utils';
@@ -67,7 +67,6 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const startedAt = useWorkoutStore((state) => state.startedAt);
   const exercises = useWorkoutStore((state) => state.exercises);
   const sharedPartner = useWorkoutStore((state) => state.sharedPartner);
-  const rest = useWorkoutStore((state) => state.rest);
 
   const addExercises = useWorkoutStore((state) => state.addExercises);
   const removeExercise = useWorkoutStore((state) => state.removeExercise);
@@ -301,11 +300,10 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     const sessionRoutineName = routineName;
     const partnerName = sharedPartner?.username ?? null;
     const totalSets = completedSetsCount + incompleteSetsCount;
-    const pendingNotificationId = rest?.notificationId;
     try {
       const result = await finishWorkout();
       if (result.ok) {
-        await cancelRestNotification(pendingNotificationId);
+        await cancelAllRestNotifications();
         setFinishDialogVisible(false);
         setCompletedSummary({
           summary: result.summary,
@@ -316,7 +314,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         return;
       }
       if (result.reason === 'offline') {
-        await cancelRestNotification(pendingNotificationId);
+        await cancelAllRestNotifications();
         setFinishDialogVisible(false);
         showToast({ message: result.message, type: 'info', duration: 4000 });
         navigation.navigate('MainTabs', { screen: 'Home' });
@@ -331,9 +329,8 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const handleConfirmDiscard = async () => {
     if (submittingDiscard) return;
     setSubmittingDiscard(true);
-    const pendingNotificationId = rest?.notificationId;
     try {
-      await cancelRestNotification(pendingNotificationId);
+      await cancelAllRestNotifications();
       await discardWorkout();
       setDiscardDialogVisible(false);
       showToast({ message: 'Entrenamiento descartado', type: 'info' });

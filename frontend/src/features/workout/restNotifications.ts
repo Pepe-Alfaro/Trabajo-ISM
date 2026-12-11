@@ -3,6 +3,8 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 const REST_CHANNEL_ID = 'workout-rest-timer';
+const REST_KIND = 'rest-timer';
+const REST_TITLE = 'Descanso terminado';
 let channelConfigured = false;
 
 async function ensureRestChannel(): Promise<void> {
@@ -38,13 +40,15 @@ export async function scheduleRestEndNotification(endsAt: number): Promise<strin
   if (!granted) return null;
 
   await ensureRestChannel();
+  await cancelAllRestNotifications();
 
   try {
     const id = await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Descanso terminado',
+        title: REST_TITLE,
         body: 'Es momento de empezar la siguiente serie.',
         sound: true,
+        data: { kind: REST_KIND },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -66,6 +70,21 @@ export async function cancelRestNotification(
     await Notifications.cancelScheduledNotificationAsync(notificationId);
   } catch {
     // Ignore cancellation errors if already fired or dismissed
+  }
+}
+
+export async function cancelAllRestNotifications(): Promise<void> {
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      scheduled
+        .filter(
+          (item) => item.content.data?.kind === REST_KIND || item.content.title === REST_TITLE,
+        )
+        .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
+    );
+  } catch {
+    return;
   }
 }
 

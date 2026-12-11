@@ -14,6 +14,7 @@ import {
   isActiveWorkoutConflict,
   startWorkoutRequest,
 } from './api';
+import { cancelAllRestNotifications } from './restNotifications';
 import type {
   ActiveWorkoutState,
   ExerciseEntry,
@@ -208,6 +209,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
       },
 
       loadSharedWorkout: (response, partner) => {
+        void cancelAllRestNotifications();
         set((state) => ({
           workoutId: response.id,
           routineId: response.routine_id,
