@@ -174,6 +174,24 @@ def test_sender_sees_expired_invite(auth_client) -> None:
     assert [(item["id"], item["status"]) for item in sent] == [(invite["id"], "cancelled")]
 
 
+def test_can_invite_again_after_partner_leaves(auth_client) -> None:
+    alice = auth_client(username="inv_alice6")
+    bob = auth_client(username="inv_bob6")
+    carol = auth_client(username="inv_carol6")
+    _start(alice)
+    invite = alice.post("/api/v1/social/invites", json={"receiver_id": str(bob.user.id)}).json()
+    bob_workout = bob.post(f"/api/v1/social/invites/{invite['id']}/accept", json={}).json()["workout"]["id"]
+
+    blocked = alice.post("/api/v1/social/invites", json={"receiver_id": str(carol.user.id)})
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["code"] == "ALREADY_SHARED"
+
+    assert bob.delete(f"/api/v1/workouts/{bob_workout}").status_code == 204
+    again = alice.post("/api/v1/social/invites", json={"receiver_id": str(carol.user.id)})
+    assert again.status_code == 201
+    assert carol.post(f"/api/v1/social/invites/{again.json()['id']}/accept", json={}).status_code == 200
+
+
 def test_partner_search(auth_client) -> None:
     me = auth_client(username="search_me")
     auth_client(username="gymbro_one")

@@ -44,7 +44,16 @@ def _in_live_session(db: Session, workout: Workout) -> bool:
     if workout.shared_session_id is None:
         return False
     session = db.get(SharedSession, workout.shared_session_id)
-    return session is not None and session.ended_at is None
+    if session is None or session.ended_at is not None:
+        return False
+    partner_active = db.scalar(
+        select(Workout.id).where(
+            Workout.shared_session_id == session.id,
+            Workout.user_id != workout.user_id,
+            Workout.status == WorkoutStatus.active,
+        )
+    )
+    return partner_active is not None
 
 
 def _routine_for(db: Session, invite: WorkoutInvite) -> RoutineForWorkout | None:
