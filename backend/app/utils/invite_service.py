@@ -229,8 +229,15 @@ def accept_invite(
         status=WorkoutStatus.active,
         started_at=now,
     )
-    db.add(workout)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(workout)
+            db.flush()
+    except IntegrityError as exc:
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        if constraint != "uq_workouts_user_id_active":
+            raise
+        raise AppError(409, "ACTIVE_WORKOUT_EXISTS", "Ya tienes un entrenamiento en curso") from exc
     social_service.attach_workout(db, user_id, workout.id)
 
     session = SharedSession(request_id=None, user_a_id=invite.sender_id, user_b_id=user_id)

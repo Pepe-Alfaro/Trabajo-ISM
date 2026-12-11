@@ -185,9 +185,10 @@ def send_request(db: Session, user_id: UUID, other_id: UUID) -> FriendRequestRes
         return FriendRequestResultOut(relation=relation_for(existing, user_id), request_id=existing.id)
 
     friendship = Friendship(requester_id=user_id, addressee_id=other_id)
-    db.add(friendship)
     try:
-        db.flush()
+        with db.begin_nested():
+            db.add(friendship)
+            db.flush()
     except IntegrityError as exc:
         raise AppError(409, "FRIEND_REQUEST_EXISTS", "Ya hay una solicitud entre vosotros") from exc
     return FriendRequestResultOut(relation="sent", request_id=friendship.id)
