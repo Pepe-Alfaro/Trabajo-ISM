@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ActionSheet, ConfirmDialog } from '@/core/components';
 import { formatNumber, formatRest, formatSet } from '@/core/format';
@@ -30,12 +30,14 @@ export type ExerciseBlockProps = {
 function Cell({
   value,
   state,
+  edited,
   onPress,
   accessibilityLabel,
   width,
 }: {
   value: string;
   state: 'done' | 'editing' | 'todo';
+  edited: boolean;
   onPress: () => void;
   accessibilityLabel: string;
   width: number;
@@ -43,6 +45,25 @@ function Cell({
   const { colors } = useTheme();
   const done = state === 'done';
   const editing = state === 'editing';
+  const flash = useRef(new Animated.Value(0)).current;
+  const lastValue = useRef(value);
+  const lastState = useRef(state);
+
+  useEffect(() => {
+    const changedOnItsOwn =
+      value !== lastValue.current && state === 'todo' && lastState.current === 'todo';
+    lastValue.current = value;
+    lastState.current = state;
+    if (!changedOnItsOwn) return;
+    flash.setValue(1);
+    Animated.timing(flash, {
+      toValue: 0,
+      duration: 450,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [value, state, flash]);
+
   return (
     <Pressable
       onPress={onPress}
@@ -58,8 +79,15 @@ function Cell({
         },
       ]}
     >
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.flash, { backgroundColor: colors.primarySoft, opacity: flash }]}
+      />
       <Text
-        style={[styles.cellText, { color: done || editing ? colors.text : colors.textFaint }]}
+        style={[
+          styles.cellText,
+          { color: done || editing || edited ? colors.text : colors.textFaint },
+        ]}
         numberOfLines={1}
       >
         {value}
@@ -140,6 +168,7 @@ export function ExerciseBlock({
           width={80}
           value={weightEditing ? draftText : weightValue}
           state={weightEditing ? 'editing' : baseState}
+          edited={set.weightEdited ?? false}
           onPress={() => onSelectCell(set.localId, 'weight')}
           accessibilityLabel={`Peso de la serie ${set.setNumber}: ${weightValue} kilos`}
         />
@@ -147,6 +176,7 @@ export function ExerciseBlock({
           width={64}
           value={repsEditing ? draftText : repsValue}
           state={repsEditing ? 'editing' : baseState}
+          edited={set.repsEdited ?? false}
           onPress={() => onSelectCell(set.localId, 'reps')}
           accessibilityLabel={`Repeticiones de la serie ${set.setNumber}: ${repsValue}`}
         />
@@ -370,6 +400,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  flash: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 10,
   },
   cellText: {
     ...font('600'),
