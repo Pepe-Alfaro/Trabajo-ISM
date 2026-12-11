@@ -25,6 +25,7 @@ class User(Base):
     height_cm: Mapped[int | None] = mapped_column(SmallInteger)
     weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     accepts_requests: Mapped[bool] = mapped_column(server_default=true())
+    avatar_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     privacy_accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

@@ -11,6 +11,7 @@ from app.core.errors import AppError
 from app.db.models.workout import Workout, WorkoutStatus
 from app.db.models.workout_exercise import WorkoutExercise
 from app.db.models.workout_set import WorkoutSet
+from app.models.routines import RoutineForWorkout
 from app.models.workouts import (
     ActiveWorkoutOut,
     ExerciseSummaryOut,
@@ -96,36 +97,9 @@ def _active_workout_exists(active: Workout | None) -> HTTPException:
     )
 
 
-def start_workout(db: Session, user_id: UUID, data: WorkoutStartIn) -> WorkoutStartOut:
-    """Start a new active workout from a routine or from scratch (CU-10, RF-07)."""
-    active = _get_active(db, user_id)
-    if active is not None:
-        raise _active_workout_exists(active)
-
-    routine = (
-        get_routine_for_workout(db, user_id, data.routine_id)
-        if data.routine_id is not None
-        else None
-    )
-
-    now = datetime.now(UTC)
-    workout = Workout(
-        user_id=user_id,
-        routine_id=data.routine_id,
-        routine_name=routine.name if routine is not None else None,
-        status=WorkoutStatus.active,
-        started_at=now,
-    )
-    try:
-        with db.begin_nested():
-            db.add(workout)
-            db.flush()
-    except IntegrityError as exc:
-        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
-        if constraint != "uq_workouts_user_id_active":
-            raise
-        raise _active_workout_exists(_get_active(db, user_id)) from exc
-
+def build_start_out(
+    db: Session, user_id: UUID, workout: Workout, routine: RoutineForWorkout | None
+) -> WorkoutStartOut:
     exercises_out: list[WorkoutStartExerciseOut] = []
     if routine is not None and routine.exercises:
         exercise_ids = [item.exercise_id for item in routine.exercises]
@@ -156,6 +130,40 @@ def start_workout(db: Session, user_id: UUID, data: WorkoutStartIn) -> WorkoutSt
         started_at=workout.started_at,
         exercises=exercises_out,
     )
+
+
+def start_workout(db: Session, user_id: UUID, data: WorkoutStartIn) -> WorkoutStartOut:
+    """Start a new active workout from a routine or from scratch (CU-10, RF-07)."""
+    active = _get_active(db, user_id)
+    if active is not None:
+        raise _active_workout_exists(active)
+
+    routine = (
+        get_routine_for_workout(db, user_id, data.routine_id)
+        if data.routine_id is not None
+        else None
+    )
+
+    now = datetime.now(UTC)
+    workout = Workout(
+        user_id=user_id,
+        routine_id=data.routine_id,
+        routine_name=routine.name if routine is not None else None,
+        status=WorkoutStatus.active,
+        started_at=now,
+    )
+    try:
+        with db.begin_nested():
+            db.add(workout)
+            db.flush()
+    except IntegrityError as exc:
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        if constraint != "uq_workouts_user_id_active":
+            raise
+        raise _active_workout_exists(_get_active(db, user_id)) from exc
+
+    social_service.attach_workout(db, user_id, workout.id)
+    return build_start_out(db, user_id, workout, routine)
 
 
 def get_active_workout(db: Session, user_id: UUID) -> ActiveWorkoutOut:
@@ -313,7 +321,7 @@ def finish_workout(
             total_completed_sets += 1
             total_volume += weight * s_in.reps
 
-    social_service.deactivate_visibility(db, user_id)
+    social_service.detach_workout(db, user_id)
     db.flush()
 
     return WorkoutFinishOut(
@@ -327,7 +335,7 @@ def finish_workout(
 
 
 def discard_workout(db: Session, user_id: UUID, workout_id: UUID) -> None:
-    """Discard an active workout and deactivate visibility without touching partner sessions (CU-16)."""
+    """Discard an active workout without touching partner sessions (CU-16)."""
     workout = db.scalar(
         select(Workout)
         .where(Workout.id == workout_id, Workout.user_id == user_id)
@@ -342,7 +350,7 @@ def discard_workout(db: Session, user_id: UUID, workout_id: UUID) -> None:
             "No se puede descartar un entrenamiento ya finalizado",
         )
 
-    social_service.deactivate_visibility(db, user_id)
+    social_service.detach_workout(db, user_id)
     db.delete(workout)
     db.flush()
 
@@ -352,6 +360,6 @@ def cleanup_stale_active_workouts(db: Session, max_age_hours: int = 12) -> int:
     cutoff = datetime.now(UTC) - timedelta(hours=max_age_hours)
     stale = (Workout.status == WorkoutStatus.active, Workout.started_at < cutoff)
     for user_id in db.scalars(select(Workout.user_id).where(*stale)).all():
-        social_service.deactivate_visibility(db, user_id)
+        social_service.detach_workout(db, user_id)
     result = db.execute(delete(Workout).where(*stale))
     return int(result.rowcount or 0)

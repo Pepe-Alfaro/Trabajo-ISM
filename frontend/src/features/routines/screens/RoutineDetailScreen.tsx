@@ -21,7 +21,9 @@ import {
 import { pluralize } from '@/core/format';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { font, useTheme } from '@/core/theme';
+import { InviteFriendSheet, type PartnerCandidate, useOptionalCommunity } from '@/features/community';
 import { startWorkout, useActiveWorkout } from '@/features/workout';
+import { useWorkoutStore } from '@/features/workout/store';
 
 import { deleteRoutine, getRoutine } from '../api';
 import type { RoutineDetail, RoutineExercise } from '../types';
@@ -46,6 +48,8 @@ export function RoutineDetailScreen(): React.JSX.Element {
   const [starting, setStarting] = useState(false);
   const [confirmDeleteVisible, setConfirmDeleteVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const community = useOptionalCommunity();
 
   const loadRoutine = useCallback(async () => {
     setLoading(true);
@@ -80,6 +84,23 @@ export function RoutineDetailScreen(): React.JSX.Element {
         message: 'No se pudo iniciar el entrenamiento',
         type: 'error',
       });
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const handleTrainTogether = async (candidate: PartnerCandidate) => {
+    setInviteOpen(false);
+    if (starting || !community) return;
+    setStarting(true);
+    try {
+      await startWorkout(routineId);
+      const state = useWorkoutStore.getState();
+      if (state.workoutId && state.routineId === routineId) {
+        await community.inviteFriend(candidate);
+      }
+    } catch {
+      showToast({ message: 'No se pudo iniciar el entrenamiento', type: 'error' });
     } finally {
       setStarting(false);
     }
@@ -194,7 +215,23 @@ export function RoutineDetailScreen(): React.JSX.Element {
           onPress={handleStartWorkout}
           icon={<Ionicons name="play" size={16} color={colors.primaryText} />}
         />
+        {!hasActive && community ? (
+          <Button
+            title="Entrenar juntos"
+            variant="secondary"
+            disabled={starting}
+            onPress={() => setInviteOpen(true)}
+            icon={<Ionicons name="people" size={16} color={colors.text} />}
+          />
+        ) : null}
       </View>
+
+      <InviteFriendSheet
+        visible={inviteOpen}
+        routineName={routine?.name ?? null}
+        onClose={() => setInviteOpen(false)}
+        onSelect={(candidate) => void handleTrainTogether(candidate)}
+      />
 
       <ActionSheet
         visible={menuVisible}
@@ -294,5 +331,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
+    gap: 10,
   },
 });

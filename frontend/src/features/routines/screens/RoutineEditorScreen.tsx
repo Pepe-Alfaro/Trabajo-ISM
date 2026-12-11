@@ -7,7 +7,6 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { ApiError } from '@/core/api';
 import {
-  Button,
   ConfirmDialog,
   ErrorState,
   LoadingView,
@@ -22,6 +21,7 @@ import type { RootStackParamList } from '@/core/navigation/types';
 import { useSettings } from '@/core/settings';
 import { font, useTheme } from '@/core/theme';
 import type { ExerciseSummary } from '@/features/exercises';
+import { useOptionalCommunity } from '@/features/community/CommunityContext';
 import { ExercisePicker } from '@/features/exercises';
 
 import { createRoutine, getRoutine, updateRoutine } from '../api';
@@ -62,7 +62,9 @@ export function RoutineEditorScreen(): React.JSX.Element {
   const route = useRoute<EditorRouteProp>();
   const navigation = useNavigation<EditorNavProp>();
   const routineId = route.params?.routineId;
+  const trainWith = route.params?.trainWith;
   const isEditing = Boolean(routineId);
+  const community = useOptionalCommunity();
 
   const { colors } = useTheme();
   const defaultRestSeconds = useSettings((state) => state.defaultRestSeconds);
@@ -244,7 +246,13 @@ export function RoutineEditorScreen(): React.JSX.Element {
         await updateRoutine(routineId, payload);
         showToast({ message: 'Rutina actualizada', type: 'success' });
       } else {
-        await createRoutine(payload);
+        const created = await createRoutine(payload);
+        if (trainWith && community) {
+          allowLeaveRef.current = true;
+          navigation.goBack();
+          void community.trainTogether(trainWith, created.id);
+          return;
+        }
         showToast({ message: 'Rutina creada', type: 'success' });
       }
 
@@ -293,7 +301,7 @@ export function RoutineEditorScreen(): React.JSX.Element {
       title={isEditing ? 'Editar rutina' : 'Nueva rutina'}
       right={
         <TextAction
-          label={saving ? 'Guardando…' : 'Guardar'}
+          label={saving ? 'Guardando…' : trainWith ? 'Empezar' : 'Guardar'}
           tone="primary"
           onPress={handleSave}
           disabled={saving || loading || Boolean(loadError)}
@@ -343,6 +351,14 @@ export function RoutineEditorScreen(): React.JSX.Element {
               maxLength={60}
               error={nameError}
             />
+            {trainWith ? (
+              <View style={[styles.trainBanner, { backgroundColor: colors.primarySoft }]}>
+                <Ionicons name="people" size={18} color={colors.primaryStrong} />
+                <Text style={[styles.trainBannerText, { color: colors.text }]}>
+                  Al pulsar Empezar, @{trainWith.username} y tú haréis esta rutina juntos.
+                </Text>
+              </View>
+            ) : null}
             <Overline style={styles.sectionLabel}>Ejercicios · {exercises.length}</Overline>
             {exercisesError ? (
               <Text style={[styles.errorText, { color: colors.danger }]}>{exercisesError}</Text>
@@ -350,12 +366,42 @@ export function RoutineEditorScreen(): React.JSX.Element {
           </View>
         }
         ListEmptyComponent={
-          <View style={[styles.emptyBox, { borderColor: colors.surfaceStrong }]}>
-            <Ionicons name="barbell-outline" size={26} color={colors.textMuted} />
+          <Pressable
+            onPress={() => setPickerVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Añadir ejercicios"
+            style={({ pressed }) => [
+              styles.emptyBox,
+              {
+                borderColor: colors.primary,
+                backgroundColor: colors.primarySoft,
+                transform: [{ scale: pressed ? 0.985 : 1 }],
+              },
+            ]}
+          >
+            <View style={[styles.emptyIcon, { backgroundColor: colors.primary }]}>
+              <Ionicons name="add" size={26} color={colors.primaryText} />
+            </View>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>Añadir ejercicios</Text>
             <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-              Añade los ejercicios de esta rutina con sus series, repeticiones y descanso.
+              Elige los ejercicios de esta rutina y luego ajusta sus series, repeticiones y descanso.
             </Text>
-          </View>
+          </Pressable>
+        }
+        ListFooterComponent={
+          exercises.length > 0 ? (
+            <Pressable
+              onPress={() => setPickerVisible(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.addMore,
+                { borderColor: colors.surfaceStrong, transform: [{ scale: pressed ? 0.985 : 1 }] },
+              ]}
+            >
+              <Ionicons name="add" size={22} color={colors.text} />
+              <Text style={[styles.addMoreText, { color: colors.text }]}>Añadir ejercicio</Text>
+            </Pressable>
+          ) : undefined
         }
         renderItem={({ item, index }) => (
           <Pressable
@@ -406,15 +452,6 @@ export function RoutineEditorScreen(): React.JSX.Element {
           </Pressable>
         )}
       />
-
-      <View style={styles.footer}>
-        <Button
-          title="Añadir ejercicio"
-          variant="secondary"
-          icon={<Ionicons name="add" size={22} color={colors.text} />}
-          onPress={() => setPickerVisible(true)}
-        />
-      </View>
 
       <ExercisePicker
         visible={pickerVisible}
@@ -494,9 +531,10 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderRadius: 20,
-    padding: 24,
+    paddingVertical: 28,
+    paddingHorizontal: 24,
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   emptyText: {
     ...font('400'),
@@ -545,9 +583,44 @@ const styles = StyleSheet.create({
     fontSize: 17,
     marginTop: 2,
   },
-  footer: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 12,
+  trainBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    marginTop: 12,
+  },
+  trainBannerText: {
+    ...font('500'),
+    fontSize: 14,
+    lineHeight: 19,
+    flex: 1,
+  },
+  emptyIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    ...font('600'),
+    fontSize: 17,
+  },
+  addMore: {
+    height: 56,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  addMoreText: {
+    ...font('600'),
+    fontSize: 16,
   },
 });

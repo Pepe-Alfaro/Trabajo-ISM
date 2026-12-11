@@ -1,10 +1,13 @@
-from fastapi import APIRouter
+from datetime import UTC, datetime
+from uuid import UUID
+
+from fastapi import APIRouter, Response, UploadFile
 from sqlalchemy import func, update
 
 from app.core.deps import CurrentUser, DbSession, TokenPayload
 from app.core.errors import AppError
 from app.core.security import hash_password, verify_password
-from app.db.base import RefreshToken, User
+from app.db.base import RefreshToken, User, UserAvatar
 from app.models.users import AccountDelete, PasswordChange, UserProfile, UserUpdate
 from app.utils import social_service
 from app.utils.accounts import TAKEN, flush_user, is_taken
@@ -58,3 +61,62 @@ def delete_me(body: AccountDelete, user: CurrentUser, db: DbSession) -> None:
         raise wrong_password("password")
     social_service.on_user_deleted(db, user.id)
     db.delete(user)
+
+
+MAX_AVATAR_BYTES = 1_500_000
+AVATAR_SIGNATURES = {
+    "image/jpeg": (b"\xff\xd8\xff",),
+    "image/png": (b"\x89PNG\r\n\x1a\n",),
+    "image/webp": (b"RIFF",),
+}
+
+
+@router.put("/me/avatar")
+def upload_avatar(file: UploadFile, user: CurrentUser, db: DbSession) -> UserProfile:
+    content_type = (file.content_type or "").lower()
+    if content_type not in AVATAR_SIGNATURES:
+        raise AppError(415, "UNSUPPORTED_IMAGE", "La foto debe ser JPG, PNG o WebP", "file")
+    data = file.file.read(MAX_AVATAR_BYTES + 1)
+    if len(data) > MAX_AVATAR_BYTES:
+        raise AppError(413, "IMAGE_TOO_LARGE", "La foto es demasiado grande", "file")
+    if not data.startswith(AVATAR_SIGNATURES[content_type]) or (
+        content_type == "image/webp" and data[8:12] != b"WEBP"
+    ):
+        raise AppError(415, "UNSUPPORTED_IMAGE", "El archivo no es una imagen válida", "file")
+
+    now = datetime.now(UTC)
+    avatar = db.get(UserAvatar, user.id)
+    if avatar is None:
+        db.add(UserAvatar(user_id=user.id, content_type=content_type, data=data, updated_at=now))
+    else:
+        avatar.content_type = content_type
+        avatar.data = data
+        avatar.updated_at = now
+    user.avatar_updated_at = now
+    flush_user(db)
+    db.refresh(user)
+    return UserProfile.model_validate(user)
+
+
+@router.delete("/me/avatar")
+def delete_avatar(user: CurrentUser, db: DbSession) -> UserProfile:
+    avatar = db.get(UserAvatar, user.id)
+    if avatar is not None:
+        db.delete(avatar)
+    user.avatar_updated_at = None
+    flush_user(db)
+    db.refresh(user)
+    return UserProfile.model_validate(user)
+
+
+@router.get("/{user_id}/avatar")
+def get_avatar(user_id: UUID, db: DbSession) -> Response:
+    avatar = db.get(UserAvatar, user_id)
+    if avatar is None:
+        raise AppError(404, "AVATAR_NOT_FOUND", "Sin foto de perfil")
+    return Response(
+        content=avatar.data,
+        media_type=avatar.content_type,
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+

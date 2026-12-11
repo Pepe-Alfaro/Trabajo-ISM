@@ -1,3 +1,5 @@
+import type { WorkoutStartResponse } from '@/features/workout/types';
+
 export type MuscleGroupRef = {
   id: number;
   name: string;
@@ -22,6 +24,10 @@ export type VisibilityPayload = {
 export type NearbyUser = {
   user_id: string;
   username: string;
+  display_name?: string | null;
+  avatar_url?: string | null;
+  training?: boolean;
+  friend_relation?: FriendRelation;
   distance_label: string;
   muscle_group: MuscleGroupRef | null;
   accepts_requests: boolean;
@@ -33,22 +39,112 @@ export type RequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
 export type RequestUserRef = {
   user_id: string;
   username: string;
+  avatar_url?: string | null;
 };
 
-export type TrainingRequestItem = {
+export type PartnerStatus = 'training' | 'finished' | 'left';
+
+export type LiveSet = {
+  weight_kg: number | null;
+  reps: number | null;
+  completed: boolean;
+};
+
+export type LiveExercise = {
+  name: string;
+  sets: LiveSet[];
+};
+
+export type PartnerProgress = {
+  workout_started_at: string;
+  exercises: LiveExercise[];
+  current_exercise: string | null;
+  completed_sets: number;
+  total_sets: number;
+  resting_until: string | null;
+  updated_at: string | null;
+};
+
+export type SharedSession = {
+  id: string;
+  partner: RequestUserRef;
+  started_at: string;
+  partner_status: PartnerStatus;
+  partner_progress: PartnerProgress | null;
+};
+
+export type LiveProgressPayload = {
+  exercises: LiveExercise[];
+  current_exercise: string | null;
+  completed_sets: number;
+  total_sets: number;
+  resting_until: string | null;
+};
+
+export type WorkoutInvite = {
   id: string;
   from: RequestUserRef;
   to: RequestUserRef;
-  message: string | null;
+  routine_name: string | null;
+  exercise_count: number;
+  muscle_groups: string[];
   status: RequestStatus;
   created_at: string;
-  from_muscle_group: string | null;
-  distance_label: string | null;
 };
 
-export type AcceptRequestResponse = {
-  request_id: string;
-  status: 'accepted';
+export type PartnerCandidate = {
+  user_id: string;
+  username: string;
+  display_name: string | null;
+  avatar_url?: string | null;
+  is_friend?: boolean;
+  sessions_together: number;
+  last_trained_at: string | null;
+};
+
+export type InviteAcceptResponse = {
+  workout: WorkoutStartResponse;
   shared_session_id: string;
   partner: RequestUserRef;
 };
+
+export type FriendRelation = 'none' | 'friend' | 'sent' | 'received';
+
+export type FriendActivity = 'training' | 'visible' | 'offline';
+
+export type UserCard = {
+  user_id: string;
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
+};
+
+export type Friend = UserCard & {
+  activity: FriendActivity;
+  muscle_group: MuscleGroupRef | null;
+  sessions_together: number;
+  last_trained_at: string | null;
+  friends_since: string | null;
+};
+
+export type FriendRequest = {
+  id: string;
+  user: UserCard;
+  created_at: string;
+};
+
+export type FriendRequests = {
+  received: FriendRequest[];
+  sent: FriendRequest[];
+};
+
+export type FriendRequestResult = {
+  relation: FriendRelation;
+  request_id: string | null;
+};
+
+export type UserSearchResult = UserCard & {
+  relation: FriendRelation;
+  request_id: string | null;
+};
+

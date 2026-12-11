@@ -16,15 +16,20 @@ import { formatNumber } from '@/core/format';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { useSettings } from '@/core/settings';
 import { font, useTheme } from '@/core/theme';
-import { VisibilityToggle } from '@/features/community';
+import {
+  InviteFriendButton,
+  PartnerCard,
+  PendingInviteCard,
+  VisibilityToggle,
+} from '@/features/community';
 import { ExercisePicker, type ExerciseSummary } from '@/features/exercises';
 
 import { type EditingCell, ExerciseBlock } from '../components/ExerciseBlock';
 import { FinishWorkoutDialog } from '../components/FinishWorkoutDialog';
 import { Keypad, type KeypadField } from '../components/Keypad';
 import { RestTimerBar } from '../components/RestTimerBar';
-import { cancelRestNotification } from '../restNotifications';
-import { useCurrentMuscleGroupId, useWorkoutStore } from '../store';
+import { cancelAllRestNotifications } from '../restNotifications';
+import { useWorkoutStore } from '../store';
 import type { FinishWorkoutResponse } from '../types';
 import { computeElapsedSeconds, formatElapsedTime } from '../utils';
 import { WorkoutSummaryScreen } from './WorkoutSummaryScreen';
@@ -62,7 +67,6 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const startedAt = useWorkoutStore((state) => state.startedAt);
   const exercises = useWorkoutStore((state) => state.exercises);
   const sharedPartner = useWorkoutStore((state) => state.sharedPartner);
-  const rest = useWorkoutStore((state) => state.rest);
 
   const addExercises = useWorkoutStore((state) => state.addExercises);
   const removeExercise = useWorkoutStore((state) => state.removeExercise);
@@ -73,7 +77,6 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const finishWorkout = useWorkoutStore((state) => state.finishWorkout);
   const discardWorkout = useWorkoutStore((state) => state.discardWorkout);
 
-  const currentMuscleGroupId = useCurrentMuscleGroupId();
 
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(() =>
     computeElapsedSeconds(startedAt),
@@ -87,6 +90,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     summary: FinishWorkoutResponse;
     routineName: string | null;
     totalSets: number;
+    partnerName: string | null;
   } | null>(null);
   const [editing, setEditing] = useState<EditingCell | null>(null);
   const [draft, setDraft] = useState('');
@@ -215,8 +219,16 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     if (!editing) return;
     const found = findSet(editing);
     const previous = found ? found.exercise.previous[found.index] : undefined;
+    const earlier = found
+      ? found.exercise.sets
+          .slice(0, found.index)
+          .reverse()
+          .find((s) => (editing.field === 'weight' ? s.weightKg : s.reps) !== null)
+      : undefined;
     const fallback =
-      editing.field === 'weight' ? (previous?.weightKg ?? 0) : (previous?.reps ?? 0);
+      editing.field === 'weight'
+        ? (earlier?.weightKg ?? previous?.weightKg ?? 0)
+        : (earlier?.reps ?? previous?.reps ?? 0);
     const current = draftToValue(draft, editing.field) ?? fallback;
     const next = Math.max(0, Math.round((current + delta) * 100) / 100);
     freshRef.current = true;
@@ -255,6 +267,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         summary={completedSummary.summary}
         routineName={completedSummary.routineName}
         totalSets={completedSummary.totalSets}
+        partnerName={completedSummary.partnerName}
         onViewHistory={() => navigation.navigate('MainTabs', { screen: 'History' })}
         onDone={() => navigation.navigate('MainTabs', { screen: 'Home' })}
       />
@@ -285,18 +298,23 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     if (editing) closeKeypad();
     setSubmittingFinish(true);
     const sessionRoutineName = routineName;
+    const partnerName = sharedPartner?.username ?? null;
     const totalSets = completedSetsCount + incompleteSetsCount;
-    const pendingNotificationId = rest?.notificationId;
     try {
       const result = await finishWorkout();
       if (result.ok) {
-        await cancelRestNotification(pendingNotificationId);
+        await cancelAllRestNotifications();
         setFinishDialogVisible(false);
-        setCompletedSummary({ summary: result.summary, routineName: sessionRoutineName, totalSets });
+        setCompletedSummary({
+          summary: result.summary,
+          routineName: sessionRoutineName,
+          totalSets,
+          partnerName,
+        });
         return;
       }
       if (result.reason === 'offline') {
-        await cancelRestNotification(pendingNotificationId);
+        await cancelAllRestNotifications();
         setFinishDialogVisible(false);
         showToast({ message: result.message, type: 'info', duration: 4000 });
         navigation.navigate('MainTabs', { screen: 'Home' });
@@ -311,9 +329,8 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const handleConfirmDiscard = async () => {
     if (submittingDiscard) return;
     setSubmittingDiscard(true);
-    const pendingNotificationId = rest?.notificationId;
     try {
-      await cancelRestNotification(pendingNotificationId);
+      await cancelAllRestNotifications();
       await discardWorkout();
       setDiscardDialogVisible(false);
       showToast({ message: 'Entrenamiento descartado', type: 'info' });
@@ -361,13 +378,11 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         style={styles.progress}
       />
       <View style={styles.socialRow}>
-        <VisibilityToggle workoutActive={workoutId !== null} muscleGroupId={currentMuscleGroupId} />
-        {sharedPartner ? (
-          <Text style={[styles.partner, { color: colors.textSecondary }]} numberOfLines={1}>
-            Con @{sharedPartner.username}
-          </Text>
-        ) : null}
+        <VisibilityToggle />
+        <InviteFriendButton routineName={routineName} />
       </View>
+      <PendingInviteCard />
+      <PartnerCard />
 
       <ScrollView
         style={styles.flex}
@@ -530,11 +545,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 8,
-  },
-  partner: {
-    ...font('500'),
-    fontSize: 13,
-    flex: 1,
   },
   scroll: {
     paddingTop: 8,

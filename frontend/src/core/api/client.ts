@@ -186,7 +186,7 @@ async function request<T>(
 
   let serializedBody: BodyInit | undefined;
   if (body !== undefined) {
-    if (typeof body === 'string') {
+    if (typeof body === 'string' || body instanceof FormData) {
       serializedBody = body;
     } else if (body instanceof URLSearchParams) {
       headers['Content-Type'] = headers['Content-Type'] ?? 'application/x-www-form-urlencoded';

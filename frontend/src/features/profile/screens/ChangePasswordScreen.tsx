@@ -4,7 +4,7 @@ import { StyleSheet, View, ScrollView } from 'react-native';
 
 import { isApiError } from '@/core/api';
 import { Button, NavBar, Screen, TextField, useToast } from '@/core/components';
-import { font, useTheme } from '@/core/theme';
+import { useTheme } from '@/core/theme';
 import { validatePassword } from '@/features/auth';
 
 import { changePassword } from '../api';

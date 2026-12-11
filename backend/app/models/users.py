@@ -3,9 +3,9 @@ from decimal import Decimal
 from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field, model_validator
 
-from app.models.auth import Email, Password, Username
+from app.models.auth import Email, Password, Username, avatar_url_for
 
 
 def empty_to_none(value: object) -> object:
@@ -25,6 +25,12 @@ class UserProfile(BaseModel):
     weight_kg: float | None
     accepts_requests: bool
     created_at: datetime
+    avatar_updated_at: datetime | None = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def avatar_url(self) -> str | None:
+        return avatar_url_for(self.id, self.avatar_updated_at)
 
 
 class UserUpdate(BaseModel):

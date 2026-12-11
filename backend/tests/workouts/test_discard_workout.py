@@ -58,7 +58,7 @@ def test_discard_finished_workout_returns_409(
     assert res.json()["error"]["code"] == "WORKOUT_FINISHED"
 
 
-def test_discard_active_workout_calls_deactivate_visibility_and_keeps_partner_shared_session(
+def test_discard_active_workout_detaches_presence_and_keeps_partner_shared_session(
     client: TestClient, db_session: Session, make_user, auth_headers, monkeypatch
 ) -> None:
     user_a = make_user("discard_a")
@@ -89,7 +89,7 @@ def test_discard_active_workout_calls_deactivate_visibility_and_keeps_partner_sh
     deactivated_calls: list[uuid.UUID] = []
     monkeypatch.setattr(
         social_service,
-        "deactivate_visibility",
+        "detach_workout",
         lambda db, uid: deactivated_calls.append(uid),
     )
 

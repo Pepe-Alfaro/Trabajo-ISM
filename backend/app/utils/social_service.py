@@ -25,6 +25,7 @@ from app.models.social import (
     VisibilityInactiveOut,
     VisibilityOut,
 )
+from app.models.auth import avatar_url_for
 from app.models.workouts import MuscleGroupOut
 from app.utils.geo import bounding_box, distance_label, haversine_m
 
@@ -169,6 +170,28 @@ def deactivate_visibility(db: Session, user_id: UUID) -> None:
     db.flush()
 
 
+def detach_workout(db: Session, user_id: UUID) -> None:
+    now = datetime.now(UTC)
+    presence = db.get(Presence, user_id)
+    if presence is not None:
+        presence.workout_id = None
+    _cancel_pending_requests_for_users(db, [user_id], now)
+    db.flush()
+
+
+def attach_workout(db: Session, user_id: UUID, workout_id: UUID) -> None:
+    presence = db.get(Presence, user_id)
+    if presence is not None:
+        presence.workout_id = workout_id
+        db.flush()
+
+
+def _active_workout_id(db: Session, user_id: UUID) -> UUID | None:
+    return db.scalar(
+        select(Workout.id).where(Workout.user_id == user_id, Workout.status == WorkoutStatus.active)
+    )
+
+
 def on_user_deleted(db: Session, user_id: UUID) -> None:
     """Limpia la presencia y cancela solicitudes pendientes antes de borrar una cuenta."""
     deactivate_visibility(db, user_id)
@@ -211,17 +234,7 @@ def get_visibility(db: Session, user_id: UUID) -> VisibilityOut:
 
 
 def activate_visibility(db: Session, user_id: UUID, data: VisibilityIn) -> VisibilityActiveOut:
-    """Activate or upsert social visibility during an active workout (CU-20)."""
-    active_workout = db.scalar(
-        select(Workout).where(Workout.user_id == user_id, Workout.status == WorkoutStatus.active)
-    )
-    if active_workout is None:
-        raise AppError(
-            409,
-            "NO_ACTIVE_WORKOUT",
-            "Necesitas un entrenamiento activo para hacerte visible",
-        )
-
+    active_workout_id = _active_workout_id(db, user_id)
     mg_out = _validate_muscle_group(db, data.muscle_group_id)
     now = datetime.now(UTC)
     cutoff = _presence_cutoff(now)
@@ -230,7 +243,7 @@ def activate_visibility(db: Session, user_id: UUID, data: VisibilityIn) -> Visib
     if presence is not None:
         if _ensure_utc(presence.updated_at) < cutoff:
             _cancel_pending_requests_for_users(db, [user_id], now)
-        presence.workout_id = active_workout.id
+        presence.workout_id = active_workout_id
         presence.lat = data.lat
         presence.lon = data.lon
         presence.muscle_group_id = data.muscle_group_id
@@ -238,7 +251,7 @@ def activate_visibility(db: Session, user_id: UUID, data: VisibilityIn) -> Visib
     else:
         presence = Presence(
             user_id=user_id,
-            workout_id=active_workout.id,
+            workout_id=active_workout_id,
             lat=data.lat,
             lon=data.lon,
             muscle_group_id=data.muscle_group_id,
@@ -262,6 +275,7 @@ def update_visibility(db: Session, user_id: UUID, data: VisibilityIn) -> Visibil
     if presence is None:
         raise AppError(404, "NOT_VISIBLE", "No tienes la visibilidad activada")
 
+    presence.workout_id = _active_workout_id(db, user_id)
     presence.lat = data.lat
     presence.lon = data.lon
     presence.muscle_group_id = data.muscle_group_id
@@ -311,10 +325,13 @@ def get_nearby_users(
     ).all()
 
     candidates: list[tuple[float, User, MuscleGroup | None]] = []
+    training_ids: set[UUID] = set()
     for presence, other_user, mg in rows:
         dist_m = haversine_m(lat, lon, presence.lat, presence.lon)
         if dist_m <= NEARBY_RADIUS_M:
             candidates.append((dist_m, other_user, mg))
+            if presence.workout_id is not None:
+                training_ids.add(other_user.id)
 
     if not candidates:
         return []
@@ -345,10 +362,18 @@ def get_nearby_users(
         else:
             request_status_map[req.sender_id] = "received"
 
+    from app.utils import friends_service
+
+    friendships = friends_service.relations_with(db, user_id, other_ids)
+
     return [
         NearbyUserOut(
             user_id=other_user.id,
             username=other_user.username,
+            display_name=other_user.display_name,
+            avatar_url=avatar_url_for(other_user.id, other_user.avatar_updated_at),
+            training=other_user.id in training_ids,
+            friend_relation=friends_service.relation_for(friendships.get(other_user.id), user_id),
             distance_label=distance_label(dist_m),
             muscle_group=MuscleGroupOut.model_validate(mg) if mg is not None else None,
             accepts_requests=other_user.accepts_requests,
@@ -518,7 +543,6 @@ def accept_training_request(
     sender_workout = db.scalar(
         select(Workout)
         .where(
-            Workout.id == sender_presence.workout_id,
             Workout.user_id == req.sender_id,
             Workout.status == WorkoutStatus.active,
         )
@@ -527,7 +551,6 @@ def accept_training_request(
     receiver_workout = db.scalar(
         select(Workout)
         .where(
-            Workout.id == receiver_presence.workout_id,
             Workout.user_id == req.receiver_id,
             Workout.status == WorkoutStatus.active,
         )

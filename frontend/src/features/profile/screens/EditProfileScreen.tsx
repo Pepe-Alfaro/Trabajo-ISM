@@ -5,10 +5,11 @@ import { StyleSheet, View, ScrollView } from 'react-native';
 import { isApiError } from '@/core/api';
 import { useAuth } from '@/core/auth';
 import { Button, NavBar, Screen, TextField, useToast } from '@/core/components';
-import { font, useTheme } from '@/core/theme';
+import { useTheme } from '@/core/theme';
 import { validateEmail, validateUsername } from '@/features/auth';
 
 import { updateProfile } from '../api';
+import { AvatarEditor } from '../components/AvatarEditor';
 
 export function EditProfileScreen(): React.JSX.Element {
   const navigation = useNavigation();
@@ -117,6 +118,7 @@ export function EditProfileScreen(): React.JSX.Element {
         contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
         keyboardShouldPersistTaps="handled"
       >
+      <AvatarEditor />
       <TextField
         label="Usuario"
         value={username}

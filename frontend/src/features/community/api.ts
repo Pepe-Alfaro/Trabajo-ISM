@@ -3,17 +3,20 @@ import { mockDelay } from '@/core/api/mock';
 import { getMockAuthUser } from '@/core/auth';
 import { MOCK_MUSCLE_GROUPS } from '@/features/exercises/mocks';
 
-import {
-  INITIAL_MOCK_NEARBY,
-  INITIAL_MOCK_RECEIVED_REQUESTS,
-  INITIAL_MOCK_SENT_REQUESTS,
-} from './mocks';
+import { INITIAL_MOCK_NEARBY } from './mocks';
 import type {
-  AcceptRequestResponse,
+  Friend,
+  FriendRequestResult,
+  FriendRequests,
+  UserCard,
+  UserSearchResult,
+  InviteAcceptResponse,
+  PartnerCandidate,
+  WorkoutInvite,
   MuscleGroupRef,
   NearbyUser,
-  RequestStatus,
-  TrainingRequestItem,
+  LiveProgressPayload,
+  SharedSession,
   VisibilityPayload,
   VisibilityStatus,
 } from './types';
@@ -22,8 +25,52 @@ let mockVisible = false;
 let mockMuscleGroup: MuscleGroupRef | null = null;
 let mockUpdatedAt = new Date().toISOString();
 let mockNearby: NearbyUser[] = INITIAL_MOCK_NEARBY.map((u) => ({ ...u }));
-let mockReceived: TrainingRequestItem[] = INITIAL_MOCK_RECEIVED_REQUESTS.map((r) => ({ ...r }));
-let mockSent: TrainingRequestItem[] = INITIAL_MOCK_SENT_REQUESTS.map((r) => ({ ...r }));
+let mockSession: SharedSession | null = null;
+let mockSentInvites: WorkoutInvite[] = [];
+const MOCK_PARTNERS: PartnerCandidate[] = [
+  {
+    user_id: 'u-mock-carlos',
+    username: 'carlos_c',
+    display_name: 'Carlos',
+    is_friend: true,
+    sessions_together: 12,
+    last_trained_at: new Date(Date.now() - 86_400_000).toISOString(),
+  },
+  {
+    user_id: 'u-mock-laura',
+    username: 'laura_fit',
+    display_name: 'Laura',
+    is_friend: true,
+    sessions_together: 3,
+    last_trained_at: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+  },
+  {
+    user_id: 'u-mock-dani',
+    username: 'dani_lifts',
+    display_name: null,
+    is_friend: true,
+    sessions_together: 0,
+    last_trained_at: null,
+  },
+];
+
+function mockSessionWith(partner: { user_id: string; username: string }): SharedSession {
+  return {
+    id: `shared-mock-${Date.now()}`,
+    partner: { ...partner },
+    started_at: new Date().toISOString(),
+    partner_status: 'training',
+    partner_progress: {
+      workout_started_at: new Date().toISOString(),
+      exercises: [],
+      current_exercise: null,
+      completed_sets: 0,
+      total_sets: 0,
+      resting_until: null,
+      updated_at: null,
+    },
+  };
+}
 
 function resolveMuscleGroup(id: number | null): MuscleGroupRef | null {
   if (!id) return null;
@@ -89,13 +136,6 @@ export async function deactivateVisibility(): Promise<void> {
     await mockDelay(150);
     mockVisible = false;
     mockMuscleGroup = null;
-    mockReceived = mockReceived.map((r) =>
-      r.status === 'pending' ? { ...r, status: 'cancelled' } : r,
-    );
-    mockSent = mockSent.map((r) =>
-      r.status === 'pending' ? { ...r, status: 'cancelled' } : r,
-    );
-    mockNearby = mockNearby.map((u) => ({ ...u, request_status: null }));
     return;
   }
   await apiClient.delete<void>('/social/visibility');
@@ -118,126 +158,251 @@ export async function getNearbyUsers(lat: number, lon: number): Promise<NearbyUs
   });
 }
 
-export async function listRequests(
-  box: 'received' | 'sent',
-  status?: RequestStatus,
-): Promise<TrainingRequestItem[]> {
+export async function getSharedSession(): Promise<SharedSession | null> {
   if (USE_MOCKS) {
-    await mockDelay(180);
-    const source = box === 'received' ? mockReceived : mockSent;
-    const filtered = status ? source.filter((r) => r.status === status) : source;
-    return filtered.map((r) => ({ ...r }));
+    await mockDelay(120);
+    return mockSession ? { ...mockSession } : null;
   }
-  return apiClient.get<TrainingRequestItem[]>('/social/requests', {
-    params: { box, status },
+  const res = await apiClient.get<{ session: SharedSession | null }>('/social/session');
+  return res.session;
+}
+
+export async function updateLiveProgress(payload: LiveProgressPayload): Promise<void> {
+  if (USE_MOCKS) {
+    await mockDelay(60);
+    return;
+  }
+  await apiClient.put<void>('/social/session/progress', payload);
+}
+
+export async function leaveSharedSession(): Promise<void> {
+  if (USE_MOCKS) {
+    await mockDelay(150);
+    mockSession = null;
+    return;
+  }
+  await apiClient.post<void>('/social/session/leave');
+}
+
+export async function listPartnerCandidates(query?: string): Promise<PartnerCandidate[]> {
+  if (USE_MOCKS) {
+    await mockDelay(150);
+    const term = (query ?? '').trim().replace(/^@/, '').toLowerCase();
+    return term
+      ? MOCK_PARTNERS.filter((p) => p.username.startsWith(term))
+      : MOCK_PARTNERS.filter((p) => p.is_friend || p.sessions_together > 0);
+  }
+  return apiClient.get<PartnerCandidate[]>('/social/partners', {
+    params: query?.trim() ? { q: query.trim() } : undefined,
   });
 }
 
-export async function sendRequest(
-  receiverId: string,
-  message?: string,
-): Promise<TrainingRequestItem> {
+export async function listInvites(box: 'received' | 'sent'): Promise<WorkoutInvite[]> {
   if (USE_MOCKS) {
-    await mockDelay(220);
-    const target = mockNearby.find((u) => u.user_id === receiverId);
-    if (!target) {
-      throw {
-        status: 409,
-        code: 'RECEIVER_NOT_AVAILABLE',
-        message: 'Ya no está disponible',
-      };
-    }
-    if (!target.accepts_requests) {
-      throw {
-        status: 409,
-        code: 'REQUESTS_DISABLED',
-        message: 'No acepta solicitudes',
-      };
-    }
-    if (target.request_status !== null) {
-      throw {
-        status: 409,
-        code: 'REQUEST_ALREADY_PENDING',
-        message: 'Ya hay una solicitud pendiente',
-      };
-    }
+    await mockDelay(120);
+    return box === 'sent' ? mockSentInvites.map((i) => ({ ...i })) : [];
+  }
+  return apiClient.get<WorkoutInvite[]>('/social/invites', { params: { box } });
+}
 
+export async function sendInvite(receiverId: string): Promise<WorkoutInvite> {
+  if (USE_MOCKS) {
+    await mockDelay(200);
     const me = getMockAuthUser();
-    const created: TrainingRequestItem = {
-      id: `req-mock-${Date.now()}`,
+    const target =
+      MOCK_PARTNERS.find((p) => p.user_id === receiverId) ??
+      MOCK_PEOPLE.find((p) => p.user_id === receiverId) ??
+      MOCK_PARTNERS[0];
+    const invite: WorkoutInvite = {
+      id: `inv-mock-${Date.now()}`,
       from: { user_id: me.id, username: me.username },
       to: { user_id: target.user_id, username: target.username },
-      message: message?.trim() || null,
+      routine_name: null,
+      exercise_count: 0,
+      muscle_groups: [],
       status: 'pending',
       created_at: new Date().toISOString(),
-      from_muscle_group: mockMuscleGroup?.name ?? null,
-      distance_label: target.distance_label,
     };
-    mockSent = [created, ...mockSent];
-    mockNearby = mockNearby.map((u) =>
-      u.user_id === receiverId ? { ...u, request_status: 'sent' } : u,
-    );
-    return created;
+    mockSentInvites = [invite];
+    setTimeout(() => {
+      if (mockSentInvites[0]?.id !== invite.id || mockSentInvites[0].status !== 'pending') return;
+      mockSentInvites = [{ ...invite, status: 'accepted' }];
+      mockSession = mockSessionWith(invite.to);
+    }, 6000);
+    return invite;
   }
+  return apiClient.post<WorkoutInvite>('/social/invites', { receiver_id: receiverId });
+}
 
-  return apiClient.post<TrainingRequestItem>('/social/requests', {
-    receiver_id: receiverId,
-    message: message?.trim() || undefined,
+export async function acceptInvite(
+  id: string,
+  discardActive: boolean,
+): Promise<InviteAcceptResponse> {
+  if (USE_MOCKS) {
+    await mockDelay(200);
+    throw { status: 409, code: 'INVITE_NOT_PENDING', message: 'La invitación ya no está disponible' };
+  }
+  return apiClient.post<InviteAcceptResponse>(`/social/invites/${id}/accept`, {
+    discard_active: discardActive,
   });
 }
 
-export async function acceptRequest(id: string): Promise<AcceptRequestResponse> {
+export async function rejectInvite(id: string): Promise<void> {
   if (USE_MOCKS) {
-    await mockDelay(220);
-    const target = mockReceived.find((r) => r.id === id);
-    if (!target || target.status !== 'pending') {
-      throw {
-        status: 409,
-        code: 'REQUEST_NOT_PENDING',
-        message: 'La solicitud ya no está disponible',
+    await mockDelay(120);
+    return;
+  }
+  await apiClient.post<void>(`/social/invites/${id}/reject`);
+}
+
+export async function cancelInvite(id: string): Promise<void> {
+  if (USE_MOCKS) {
+    await mockDelay(120);
+    mockSentInvites = mockSentInvites.map((i) => (i.id === id ? { ...i, status: 'cancelled' } : i));
+    return;
+  }
+  await apiClient.post<void>(`/social/invites/${id}/cancel`);
+}
+
+const MOCK_PEOPLE: UserCard[] = [
+  { user_id: 'u-mock-carlos', username: 'carlos_c', display_name: 'Carlos', avatar_url: null },
+  { user_id: 'u-mock-laura', username: 'laura_fit', display_name: 'Laura', avatar_url: null },
+  { user_id: 'u-mock-dani', username: 'dani_lifts', display_name: null, avatar_url: null },
+  { user_id: 'u-mock-marcos', username: 'marcos_r', display_name: 'Marcos Ruiz', avatar_url: null },
+  { user_id: 'u-mock-pepe', username: 'pepe_l', display_name: null, avatar_url: null },
+  { user_id: 'u-mock-elias', username: 'elias_m', display_name: 'Elías', avatar_url: null },
+];
+
+let mockFriends: Friend[] = [
+  {
+    ...MOCK_PEOPLE[0],
+    activity: 'training',
+    muscle_group: { id: 1, name: 'Pecho' },
+    sessions_together: 12,
+    last_trained_at: new Date(Date.now() - 86_400_000).toISOString(),
+    friends_since: '2026-09-01T10:00:00Z',
+  },
+  {
+    ...MOCK_PEOPLE[1],
+    activity: 'visible',
+    muscle_group: null,
+    sessions_together: 3,
+    last_trained_at: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+    friends_since: '2026-10-12T10:00:00Z',
+  },
+  {
+    ...MOCK_PEOPLE[2],
+    activity: 'offline',
+    muscle_group: null,
+    sessions_together: 0,
+    last_trained_at: null,
+    friends_since: '2026-11-20T10:00:00Z',
+  },
+];
+
+let mockFriendRequests: FriendRequests = {
+  received: [{ id: 'fr-mock-1', user: MOCK_PEOPLE[3], created_at: new Date().toISOString() }],
+  sent: [],
+};
+
+function mockRelation(userId: string): { relation: UserSearchResult['relation']; request_id: string | null } {
+  if (mockFriends.some((f) => f.user_id === userId)) return { relation: 'friend', request_id: null };
+  const received = mockFriendRequests.received.find((r) => r.user.user_id === userId);
+  if (received) return { relation: 'received', request_id: received.id };
+  const sent = mockFriendRequests.sent.find((r) => r.user.user_id === userId);
+  if (sent) return { relation: 'sent', request_id: sent.id };
+  return { relation: 'none', request_id: null };
+}
+
+export async function listFriends(): Promise<Friend[]> {
+  if (USE_MOCKS) {
+    await mockDelay(160);
+    return mockFriends.map((f) => ({ ...f }));
+  }
+  return apiClient.get<Friend[]>('/friends');
+}
+
+export async function listFriendRequests(): Promise<FriendRequests> {
+  if (USE_MOCKS) {
+    await mockDelay(120);
+    return { received: [...mockFriendRequests.received], sent: [...mockFriendRequests.sent] };
+  }
+  return apiClient.get<FriendRequests>('/friends/requests');
+}
+
+export async function searchUsers(query: string): Promise<UserSearchResult[]> {
+  if (USE_MOCKS) {
+    await mockDelay(150);
+    const term = query.trim().replace(/^@/, '').toLowerCase();
+    if (!term) return [];
+    return MOCK_PEOPLE.filter(
+      (p) => p.username.startsWith(term) || (p.display_name ?? '').toLowerCase().includes(term),
+    ).map((p) => ({ ...p, ...mockRelation(p.user_id) }));
+  }
+  return apiClient.get<UserSearchResult[]>('/friends/search', { params: { q: query.trim() } });
+}
+
+export async function sendFriendRequest(userId: string): Promise<FriendRequestResult> {
+  if (USE_MOCKS) {
+    await mockDelay(150);
+    const current = mockRelation(userId);
+    if (current.relation === 'received' && current.request_id) {
+      return acceptFriendRequest(current.request_id);
+    }
+    if (current.relation !== 'none') return current;
+    const person = MOCK_PEOPLE.find((p) => p.user_id === userId);
+    if (!person) throw { status: 404, code: 'USER_NOT_FOUND', message: 'Usuario no encontrado' };
+    const request = { id: `fr-mock-${Date.now()}`, user: person, created_at: new Date().toISOString() };
+    mockFriendRequests = { ...mockFriendRequests, sent: [request, ...mockFriendRequests.sent] };
+    return { relation: 'sent', request_id: request.id };
+  }
+  return apiClient.post<FriendRequestResult>('/friends/requests', { user_id: userId });
+}
+
+export async function acceptFriendRequest(requestId: string): Promise<FriendRequestResult> {
+  if (USE_MOCKS) {
+    await mockDelay(150);
+    const request = mockFriendRequests.received.find((r) => r.id === requestId);
+    if (request) {
+      mockFriendRequests = {
+        ...mockFriendRequests,
+        received: mockFriendRequests.received.filter((r) => r.id !== requestId),
       };
+      mockFriends = [
+        ...mockFriends,
+        {
+          ...request.user,
+          activity: 'offline',
+          muscle_group: null,
+          sessions_together: 0,
+          last_trained_at: null,
+          friends_since: new Date().toISOString(),
+        },
+      ];
     }
-    mockReceived = mockReceived.map((r) =>
-      r.id === id
-        ? { ...r, status: 'accepted' }
-        : r.status === 'pending'
-          ? { ...r, status: 'cancelled' }
-          : r,
-    );
-    return {
-      request_id: id,
-      status: 'accepted',
-      shared_session_id: `shared-mock-${Date.now()}`,
-      partner: { ...target.from },
+    return { relation: 'friend', request_id: requestId };
+  }
+  return apiClient.post<FriendRequestResult>(`/friends/requests/${requestId}/accept`);
+}
+
+export async function deleteFriendRequest(requestId: string): Promise<void> {
+  if (USE_MOCKS) {
+    await mockDelay(120);
+    mockFriendRequests = {
+      received: mockFriendRequests.received.filter((r) => r.id !== requestId),
+      sent: mockFriendRequests.sent.filter((r) => r.id !== requestId),
     };
+    return;
   }
-  return apiClient.post<AcceptRequestResponse>(`/social/requests/${id}/accept`);
+  await apiClient.delete<void>(`/friends/requests/${requestId}`);
 }
 
-export async function rejectRequest(id: string): Promise<{ status: 'rejected' }> {
+export async function removeFriend(userId: string): Promise<void> {
   if (USE_MOCKS) {
-    await mockDelay(180);
-    mockReceived = mockReceived.map((r) =>
-      r.id === id ? { ...r, status: 'rejected' } : r,
-    );
-    return { status: 'rejected' };
+    await mockDelay(120);
+    mockFriends = mockFriends.filter((f) => f.user_id !== userId);
+    return;
   }
-  return apiClient.post<{ status: 'rejected' }>(`/social/requests/${id}/reject`);
+  await apiClient.delete<void>(`/friends/${userId}`);
 }
 
-export async function cancelRequest(id: string): Promise<{ status: 'cancelled' }> {
-  if (USE_MOCKS) {
-    await mockDelay(180);
-    const req = mockSent.find((r) => r.id === id);
-    mockSent = mockSent.map((r) =>
-      r.id === id ? { ...r, status: 'cancelled' } : r,
-    );
-    if (req) {
-      mockNearby = mockNearby.map((u) =>
-        u.user_id === req.to.user_id ? { ...u, request_status: null } : u,
-      );
-    }
-    return { status: 'cancelled' };
-  }
-  return apiClient.post<{ status: 'cancelled' }>(`/social/requests/${id}/cancel`);
-}

@@ -43,7 +43,7 @@ def test_cleanup_stale_active_workouts(auth_client):
     with SessionLocal() as db:
         assert db.get(Workout, stale_id) is None
         assert db.get(Workout, fresh_id) is not None
-        assert db.get(Presence, stale_user.user.id) is None
+        assert db.get(Presence, stale_user.user.id).workout_id is None
         assert db.get(Presence, fresh_user.user.id) is not None
         assert db.scalar(select(TrainingRequest.status)) == RequestStatus.cancelled
     assert stale_user.post("/api/v1/workouts", json={"routine_id": None}).status_code == 201

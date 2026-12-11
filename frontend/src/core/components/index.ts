@@ -28,3 +28,5 @@ export {
 } from './ui';
 export { ActionSheet } from './ActionSheet';
 export type { ActionSheetOption } from './ActionSheet';
+export { resolveAvatarUrl, UserAvatar } from './UserAvatar';
+export type { UserAvatarProps } from './UserAvatar';

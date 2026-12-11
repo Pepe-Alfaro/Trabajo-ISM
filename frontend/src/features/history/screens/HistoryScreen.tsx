@@ -21,7 +21,6 @@ import {
   LargeTitle,
   LoadingView,
   Screen,
-  SegmentedControl,
 } from '@/core/components';
 import {
   formatMinutes,
@@ -42,8 +41,6 @@ type HistoryNavProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'History'>,
   NativeStackNavigationProp<RootStackParamList>
 >;
-
-type Mode = 'month' | 'list';
 
 const PAGE_SIZE = 50;
 const WEEK_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -186,7 +183,6 @@ export function HistoryScreen(): React.JSX.Element {
   const navigation = useNavigation<HistoryNavProp>();
   const { colors } = useTheme();
 
-  const [mode, setMode] = useState<Mode>('month');
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -248,9 +244,9 @@ export function HistoryScreen(): React.JSX.Element {
   const monthStartTs = new Date(cursor.year, cursor.month, 1).getTime();
 
   useEffect(() => {
-    if (mode !== 'month' || oldestLoadedTs === null) return;
+    if (oldestLoadedTs === null) return;
     if (oldestLoadedTs >= monthStartTs) handleLoadMore();
-  }, [mode, oldestLoadedTs, monthStartTs, handleLoadMore]);
+  }, [oldestLoadedTs, monthStartTs, handleLoadMore]);
 
   const monthItems = useMemo(
     () =>
@@ -287,24 +283,7 @@ export function HistoryScreen(): React.JSX.Element {
   const openWorkout = (item: HistoryItem) =>
     navigation.navigate('WorkoutDetail', { workoutId: item.id });
 
-  const header = (
-    <LargeTitle
-      title="Historial"
-      right={
-        items.length > 0 ? (
-          <SegmentedControl
-            options={[
-              { value: 'month', label: 'Mes' },
-              { value: 'list', label: 'Lista' },
-            ]}
-            value={mode}
-            onChange={setMode}
-            style={styles.toggle}
-          />
-        ) : undefined
-      }
-    />
-  );
+  const header = <LargeTitle title="Historial" />;
 
   if (loading && items.length === 0) {
     return (
@@ -364,52 +343,36 @@ export function HistoryScreen(): React.JSX.Element {
   return (
     <Screen>
       {header}
-      {mode === 'list' ? (
-        <FlatList
-          key="list"
-          data={items}
-          keyExtractor={(item) => item.id}
-          renderItem={renderRow}
-          ItemSeparatorComponent={Separator}
-          contentContainerStyle={styles.list}
-          onEndReached={handleLoadMore}
-          onEndReachedThreshold={0.4}
-          refreshControl={refreshControl}
-          ListFooterComponent={footer}
-        />
-      ) : (
-        <FlatList
-          key="month"
-          data={visibleMonthItems}
-          keyExtractor={(item) => item.id}
-          renderItem={renderRow}
-          ItemSeparatorComponent={Separator}
-          contentContainerStyle={styles.list}
-          refreshControl={refreshControl}
-          ListHeaderComponent={
-            <View style={styles.calendarWrap}>
-              <Calendar
-                year={cursor.year}
-                month={cursor.month}
-                workoutDays={workoutDays}
-                selectedDay={selectedDay}
-                onSelectDay={setSelectedDay}
-                onPrev={() => shiftMonth(-1)}
-                onNext={() => shiftMonth(1)}
-                canGoNext={canGoNext}
-              />
-            </View>
-          }
-          ListEmptyComponent={
-            loadingMore ? undefined : (
-              <Text style={[styles.emptyMonth, { color: colors.textSecondary }]}>
-                Sin entrenos en {monthName(cursor.month).toLowerCase()}.
-              </Text>
-            )
-          }
-          ListFooterComponent={footer}
-        />
-      )}
+      <FlatList
+        data={visibleMonthItems}
+        keyExtractor={(item) => item.id}
+        renderItem={renderRow}
+        ItemSeparatorComponent={Separator}
+        contentContainerStyle={styles.list}
+        refreshControl={refreshControl}
+        ListHeaderComponent={
+          <View style={styles.calendarWrap}>
+            <Calendar
+              year={cursor.year}
+              month={cursor.month}
+              workoutDays={workoutDays}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
+              onPrev={() => shiftMonth(-1)}
+              onNext={() => shiftMonth(1)}
+              canGoNext={canGoNext}
+            />
+          </View>
+        }
+        ListEmptyComponent={
+          loadingMore ? undefined : (
+            <Text style={[styles.emptyMonth, { color: colors.textSecondary }]}>
+              Sin entrenos en {monthName(cursor.month).toLowerCase()}.
+            </Text>
+          )
+        }
+        ListFooterComponent={footer}
+      />
     </Screen>
   );
 }
@@ -419,9 +382,6 @@ function Separator(): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  toggle: {
-    width: 136,
-  },
   list: {
     paddingHorizontal: 16,
     paddingBottom: 24,

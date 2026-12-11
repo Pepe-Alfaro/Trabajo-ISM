@@ -74,6 +74,8 @@ export type SetEntry = {
   weightKg: number | null;
   reps: number | null;
   completed: boolean;
+  weightEdited?: boolean;
+  repsEdited?: boolean;
 };
 
 export type ExerciseEntry = {
