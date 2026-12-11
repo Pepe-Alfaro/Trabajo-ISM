@@ -90,6 +90,7 @@ export type ExerciseEntry = {
   localId: string;
   exercise: WorkoutExerciseInfo;
   restSeconds: number;
+  targetReps?: number;
   previous: { setNumber: number; weightKg: number; reps: number }[];
   sets: SetEntry[];
 };

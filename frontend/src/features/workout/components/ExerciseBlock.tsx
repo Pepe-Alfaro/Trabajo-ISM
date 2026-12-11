@@ -25,7 +25,18 @@ export type ExerciseBlockProps = {
   onToggleSetComplete: (setLocalId: string) => boolean;
   onRemoveExercise: () => void;
   onInvalidComplete: () => void;
+  weightStep: number;
+  onApplyWeight: (weightKg: number) => void;
 };
+
+function suggestedWeight(entry: ExerciseEntry, step: number): number | null {
+  const target = entry.targetReps;
+  if (!target || entry.exercise.is_bodyweight || entry.previous.length === 0) return null;
+  if (entry.sets.some((s) => s.completed || s.weightEdited)) return null;
+  if (!entry.previous.every((p) => p.reps >= target)) return null;
+  const top = Math.max(...entry.previous.map((p) => p.weightKg));
+  return top > 0 ? Math.round((top + step) * 100) / 100 : null;
+}
 
 function Cell({
   value,
@@ -107,6 +118,8 @@ export function ExerciseBlock({
   onToggleSetComplete,
   onRemoveExercise,
   onInvalidComplete,
+  weightStep,
+  onApplyWeight,
 }: ExerciseBlockProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const accent = isDark ? colors.primary : colors.primaryStrong;
@@ -115,6 +128,7 @@ export function ExerciseBlock({
   const [confirmRemoveExercise, setConfirmRemoveExercise] = useState(false);
 
   const completed = entry.sets.filter((s) => s.completed).length;
+  const suggestion = suggestedWeight(entry, weightStep);
   const meta = `${entry.sets.length} ${entry.sets.length === 1 ? 'serie' : 'series'}${
     entry.restSeconds > 0 ? ` · Descanso ${formatRest(entry.restSeconds)}` : ''
   }`;
@@ -223,6 +237,26 @@ export function ExerciseBlock({
         </Pressable>
       </View>
 
+      {suggestion !== null ? (
+        <Pressable
+          onPress={() => onApplyWeight(suggestion)}
+          accessibilityRole="button"
+          accessibilityLabel={`Completaste todas las repeticiones la última vez. Probar con ${formatNumber(suggestion, 2)} kilos`}
+          style={({ pressed }) => [
+            styles.suggestion,
+            { backgroundColor: colors.primarySoft, transform: [{ scale: pressed ? 0.98 : 1 }] },
+          ]}
+        >
+          <Ionicons name="trending-up" size={16} color={accent} />
+          <Text style={[styles.suggestionText, { color: colors.text }]} numberOfLines={1}>
+            Completaste todas las reps ·{' '}
+            <Text style={[styles.suggestionAction, { color: accent }]}>
+              Probar {formatNumber(suggestion, 2)} kg
+            </Text>
+          </Text>
+        </Pressable>
+      ) : null}
+
       <View style={styles.columns}>
         <Text
           style={[styles.columnLabel, styles.colSetLabel, { color: colors.textFaint }]}
@@ -329,6 +363,24 @@ const styles = StyleSheet.create({
   meta: {
     ...font('400'),
     fontSize: 13,
+  },
+  suggestion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 8,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  suggestionText: {
+    ...font('500'),
+    flex: 1,
+    fontSize: 13,
+  },
+  suggestionAction: {
+    ...font('700'),
   },
   more: {
     width: 48,

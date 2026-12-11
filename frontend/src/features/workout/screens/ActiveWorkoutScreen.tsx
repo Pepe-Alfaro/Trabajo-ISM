@@ -417,6 +417,11 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
                 return toggleSetCompleted(entry.localId, setLocalId);
               }}
               onRemoveExercise={() => removeExercise(entry.localId)}
+              weightStep={weightIncrement}
+              onApplyWeight={(weightKg) => {
+                const first = entry.sets.find((s) => !s.completed);
+                if (first) updateSet(entry.localId, first.localId, { weightKg });
+              }}
               onInvalidComplete={() =>
                 showToast({ message: 'Introduce el peso y las repeticiones', type: 'error' })
               }

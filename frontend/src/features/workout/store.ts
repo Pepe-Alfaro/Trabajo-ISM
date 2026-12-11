@@ -120,6 +120,7 @@ function mapStartResponseToExercises(response: WorkoutStartResponse): ExerciseEn
       localId: createLocalId('ex'),
       exercise: item.exercise,
       restSeconds: item.rest_seconds,
+      targetReps: item.target_reps,
       previous,
       sets,
     };
