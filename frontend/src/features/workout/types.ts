@@ -66,6 +66,14 @@ export type FinishWorkoutResponse = {
   completed_sets: number;
   total_volume_kg: number;
   is_shared: boolean;
+  records?: PersonalRecord[];
+};
+
+export type PersonalRecord = {
+  exercise_id: number;
+  exercise_name: string;
+  weight_kg: number;
+  reps: number;
 };
 
 export type SetEntry = {

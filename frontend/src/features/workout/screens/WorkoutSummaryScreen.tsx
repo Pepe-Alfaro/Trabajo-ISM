@@ -3,7 +3,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Screen } from '@/core/components';
-import { formatClock, formatNumber, weekdayName, formatDayMonth } from '@/core/format';
+import { formatClock, formatDayMonth, formatNumber, formatSet, weekdayName } from '@/core/format';
 import { font, useTheme } from '@/core/theme';
 
 import type { FinishWorkoutResponse } from '../types';
@@ -91,6 +91,21 @@ export function WorkoutSummaryScreen({
           ))}
         </View>
 
+        {summary.records && summary.records.length > 0 ? (
+          <View style={[styles.records, { backgroundColor: colors.primarySoft }]}>
+            {summary.records.map((record) => (
+              <Text
+                key={record.exercise_id}
+                style={[styles.recordText, { color: colors.text }]}
+                numberOfLines={2}
+              >
+                <Text style={[styles.recordLabel, { color: accent }]}>Nuevo PR</Text> en{' '}
+                {record.exercise_name}: {formatSet(record.weight_kg, record.reps)}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+
         {summary.is_shared ? (
           <View style={[styles.shared, { backgroundColor: colors.surface }]}>
             <Ionicons name="people-outline" size={20} color={accent} />
@@ -159,6 +174,20 @@ const styles = StyleSheet.create({
   tileUnit: {
     ...font('500'),
     fontSize: 15,
+  },
+  records: {
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 12,
+    gap: 8,
+  },
+  recordText: {
+    ...font('500'),
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  recordLabel: {
+    ...font('700'),
   },
   shared: {
     flexDirection: 'row',
