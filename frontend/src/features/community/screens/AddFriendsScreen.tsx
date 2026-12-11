@@ -8,6 +8,7 @@ import { font, useTheme } from '@/core/theme';
 
 import { acceptFriendRequest, deleteFriendRequest, searchUsers, sendFriendRequest } from '../api';
 import { useCommunity } from '../CommunityContext';
+import { LoadError } from '../components/LoadError';
 import { PersonRow, PillButton } from '../components/PersonRow';
 import type { FriendRelation, UserSearchResult } from '../types';
 
@@ -25,6 +26,8 @@ export function AddFriendsScreen(): React.JSX.Element {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const term = query.trim();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!term) {
@@ -37,10 +40,14 @@ export function AddFriendsScreen(): React.JSX.Element {
     const timer = setTimeout(() => {
       searchUsers(term)
         .then((items) => {
-          if (!cancelled) setResults(items);
+          if (cancelled) return;
+          setResults(items);
+          setFailed(false);
         })
         .catch(() => {
-          if (!cancelled) setResults([]);
+          if (cancelled) return;
+          setResults([]);
+          setFailed(true);
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -50,7 +57,7 @@ export function AddFriendsScreen(): React.JSX.Element {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [term]);
+  }, [term, attempt]);
 
   const updateResult = (userId: string, relation: FriendRelation, requestId: string | null) => {
     setResults((prev) =>
@@ -134,6 +141,8 @@ export function AddFriendsScreen(): React.JSX.Element {
             <View style={[styles.group, { backgroundColor: colors.surface }]}>
               {loading && results.length === 0 ? (
                 <ActivityIndicator color={colors.textMuted} style={styles.loader} />
+              ) : failed ? (
+                <LoadError onRetry={() => setAttempt((n) => n + 1)} />
               ) : results.length === 0 ? (
                 <Text style={[styles.empty, { color: colors.textSecondary }]}>
                   No hay nadie con ese nombre.
