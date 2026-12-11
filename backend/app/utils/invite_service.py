@@ -163,9 +163,10 @@ def list_invites(
     _expire_stale(db, now)
     owner = WorkoutInvite.receiver_id == user_id if box == "received" else WorkoutInvite.sender_id == user_id
     window = WorkoutInvite.created_at >= now - INVITE_TTL
-    conditions = [owner, window]
     if box == "received":
-        conditions.append(WorkoutInvite.status == RequestStatus.pending)
+        conditions = [owner, window, WorkoutInvite.status == RequestStatus.pending]
+    else:
+        conditions = [owner, or_(window, WorkoutInvite.responded_at >= now - INVITE_TTL)]
     invites = list(
         db.scalars(select(WorkoutInvite).where(*conditions).order_by(WorkoutInvite.created_at.desc()))
     )

@@ -158,6 +158,22 @@ def test_reject_cancel_replace_and_expire(auth_client) -> None:
     assert fifth
 
 
+def test_sender_sees_expired_invite(auth_client) -> None:
+    alice = auth_client(username="inv_alice5")
+    bob = auth_client(username="inv_bob5")
+    _start(alice)
+    invite = alice.post("/api/v1/social/invites", json={"receiver_id": str(bob.user.id)}).json()
+    with SessionLocal.begin() as db:
+        db.execute(
+            update(WorkoutInvite)
+            .where(WorkoutInvite.id == invite["id"])
+            .values(created_at=datetime.now(UTC) - timedelta(minutes=31))
+        )
+
+    sent = alice.get("/api/v1/social/invites?box=sent").json()
+    assert [(item["id"], item["status"]) for item in sent] == [(invite["id"], "cancelled")]
+
+
 def test_partner_search(auth_client) -> None:
     me = auth_client(username="search_me")
     auth_client(username="gymbro_one")

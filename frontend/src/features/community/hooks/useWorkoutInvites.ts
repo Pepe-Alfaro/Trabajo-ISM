@@ -70,9 +70,11 @@ export function useWorkoutInvites({
       try {
         const items = await listInvites('sent');
         const current = items.find((item) => item.id === sentId);
-        if (!current || current.status === 'pending') return;
+        if (current?.status === 'pending') return;
         setSentInvite(null);
-        if (current.status === 'accepted') {
+        if (!current) {
+          showToast({ message: 'La invitación ha caducado', type: 'info' });
+        } else if (current.status === 'accepted') {
           onSessionStartedRef.current(null);
         } else if (current.status === 'rejected') {
           showToast({ message: `@${current.to.username} no puede entrenar ahora`, type: 'info' });
