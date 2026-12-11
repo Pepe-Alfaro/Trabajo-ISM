@@ -99,57 +99,17 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 20,
   },
-  avatar: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    ...font('700'),
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  headerText: {
-    flex: 1,
-  },
-  overline: {
-    ...font('600'),
-    fontSize: 12,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
   title: {
     ...font('700'),
     fontSize: 24,
     letterSpacing: -0.3,
     marginTop: 2,
   },
-  meta: {
-    ...font('500'),
-    fontSize: 14,
-    marginTop: 2,
-  },
-  message: {
-    borderRadius: 14,
-    padding: 14,
-    marginTop: 18,
-  },
-  messageText: {
-    ...font('500'),
-    fontSize: 15,
-    lineHeight: 21,
-  },
   body: {
     ...font('400'),
     fontSize: 15,
     lineHeight: 22,
     marginTop: 16,
-  },
-  actions: {
-    gap: 12,
-    marginTop: 24,
   },
   centered: {
     alignItems: 'center',
