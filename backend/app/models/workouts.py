@@ -100,6 +100,13 @@ class WorkoutFinishIn(BaseModel):
         return value.astimezone(UTC)
 
 
+class PersonalRecordOut(BaseModel):
+    exercise_id: int
+    exercise_name: str
+    weight_kg: float
+    reps: int
+
+
 class WorkoutFinishOut(BaseModel):
     id: UUID
     duration_seconds: int
@@ -107,3 +114,4 @@ class WorkoutFinishOut(BaseModel):
     completed_sets: int
     total_volume_kg: float
     is_shared: bool
+    records: list[PersonalRecordOut] = []

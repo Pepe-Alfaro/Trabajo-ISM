@@ -16,6 +16,7 @@ from app.models.workouts import (
     ActiveWorkoutOut,
     ExerciseSummaryOut,
     MuscleGroupOut,
+    PersonalRecordOut,
     PreviousSetOut,
     WorkoutFinishExerciseIn,
     WorkoutFinishIn,
@@ -229,6 +230,58 @@ def _build_finish_summary_from_db(db: Session, workout: Workout) -> WorkoutFinis
     )
 
 
+def _previous_best(db: Session, user_id: UUID, exercise_id: int, workout_id: UUID) -> tuple[Decimal, int] | None:
+    row = db.execute(
+        select(WorkoutSet.weight_kg, WorkoutSet.reps)
+        .join(WorkoutExercise, WorkoutExercise.id == WorkoutSet.workout_exercise_id)
+        .join(Workout, Workout.id == WorkoutExercise.workout_id)
+        .where(
+            Workout.user_id == user_id,
+            Workout.id != workout_id,
+            Workout.status == WorkoutStatus.finished,
+            WorkoutExercise.exercise_id == exercise_id,
+            WorkoutSet.completed.is_(True),
+        )
+        .order_by(WorkoutSet.weight_kg.desc(), WorkoutSet.reps.desc())
+        .limit(1)
+    ).first()
+    return (row.weight_kg, row.reps) if row is not None else None
+
+
+def _personal_records(
+    db: Session,
+    user_id: UUID,
+    workout_id: UUID,
+    kept_exercises: list[tuple[WorkoutFinishExerciseIn, list[WorkoutFinishSetIn]]],
+    names: dict[int, str],
+) -> list[PersonalRecordOut]:
+    best_by_exercise: dict[int, tuple[Decimal, int]] = {}
+    for ex_in, completed_sets in kept_exercises:
+        for s_in in completed_sets:
+            assert s_in.weight_kg is not None and s_in.reps is not None
+            candidate = (s_in.weight_kg.quantize(Decimal("0.01")), s_in.reps)
+            current = best_by_exercise.get(ex_in.exercise_id)
+            if current is None or candidate > current:
+                best_by_exercise[ex_in.exercise_id] = candidate
+
+    records: list[PersonalRecordOut] = []
+    for exercise_id, best in best_by_exercise.items():
+        if best[0] <= 0:
+            continue
+        previous = _previous_best(db, user_id, exercise_id, workout_id)
+        if previous is None or best <= (previous[0], previous[1]):
+            continue
+        records.append(
+            PersonalRecordOut(
+                exercise_id=exercise_id,
+                exercise_name=names.get(exercise_id, ""),
+                weight_kg=float(best[0]),
+                reps=best[1],
+            )
+        )
+    return records
+
+
 def finish_workout(
     db: Session, user_id: UUID, workout_id: UUID, data: WorkoutFinishIn
 ) -> WorkoutFinishOut:
@@ -289,6 +342,14 @@ def finish_workout(
             field="exercises",
         )
 
+    records = _personal_records(
+        db,
+        user_id,
+        workout.id,
+        kept_exercises,
+        {ex_id: ex.name for ex_id, ex in existing_exercises.items()},
+    )
+
     duration_seconds = int((data.finished_at - started_at).total_seconds())
     workout.status = WorkoutStatus.finished
     workout.finished_at = data.finished_at
@@ -331,6 +392,7 @@ def finish_workout(
         completed_sets=total_completed_sets,
         total_volume_kg=round(float(total_volume), 2),
         is_shared=workout.shared_session_id is not None,
+        records=records,
     )
 
 
