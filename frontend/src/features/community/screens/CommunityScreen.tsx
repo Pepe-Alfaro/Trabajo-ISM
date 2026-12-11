@@ -457,7 +457,12 @@ export function CommunityScreen(): React.JSX.Element {
                           />
                         </Pressable>
                       ) : relation === 'sent' ? (
-                        <Ionicons name="time-outline" size={18} color={colors.textMuted} />
+                        <Ionicons
+                          name="time-outline"
+                          size={18}
+                          color={colors.textMuted}
+                          accessibilityLabel="Solicitud enviada"
+                        />
                       ) : null}
                       {person.accepts_requests ? (
                         <PillButton
