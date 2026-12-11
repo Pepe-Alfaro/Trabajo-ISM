@@ -17,6 +17,7 @@ class ExerciseSummaryOut(BaseModel):
     name: str
     muscle_group: MuscleGroupOut
     is_bodyweight: bool
+    equipment: str | None = None
 
 
 class PreviousSetOut(BaseModel):

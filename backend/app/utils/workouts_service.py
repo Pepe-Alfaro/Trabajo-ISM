@@ -114,6 +114,7 @@ def build_start_out(
                         id=item.muscle_group.id, name=item.muscle_group.name
                     ),
                     is_bodyweight=item.is_bodyweight,
+                    equipment=item.equipment,
                 ),
                 position=item.position,
                 target_sets=item.sets,

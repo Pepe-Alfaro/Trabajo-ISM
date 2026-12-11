@@ -226,6 +226,7 @@ def get_routine_for_workout(db: Session, user_id: UUID, routine_id: UUID) -> Rou
             exercise_name=exercise.name,
             muscle_group=MuscleGroupOut.model_validate(muscle_group),
             is_bodyweight=exercise.is_bodyweight,
+            equipment=exercise.equipment,
         )
         for re, exercise, muscle_group in rows
     ]

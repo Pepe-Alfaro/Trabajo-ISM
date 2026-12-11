@@ -66,6 +66,7 @@ class RoutineWorkoutExercise(BaseModel):
     exercise_name: str
     muscle_group: MuscleGroupOut
     is_bodyweight: bool
+    equipment: str | None = None
 
 
 class RoutineForWorkout(BaseModel):

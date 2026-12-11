@@ -159,6 +159,7 @@ def test_start_workout_from_routine_includes_previous_sets(
         "name": "Sentadilla",
         "muscle_group": {"id": 6, "name": "Cuádriceps"},
         "is_bodyweight": False,
+        "equipment": "barra",
     }
     assert first["position"] == 0
     assert first["target_sets"] == 4
