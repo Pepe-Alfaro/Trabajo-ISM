@@ -32,7 +32,7 @@ import { RestTimerBar } from '../components/RestTimerBar';
 import { cancelAllRestNotifications } from '../restNotifications';
 import { useWorkoutStore } from '../store';
 import type { FinishWorkoutResponse } from '../types';
-import { computeElapsedSeconds, formatElapsedTime } from '../utils';
+import { computeElapsedSeconds, formatElapsedTime, platesLabel } from '../utils';
 import { WorkoutSummaryScreen } from './WorkoutSummaryScreen';
 
 type ActiveWorkoutNavProp = NativeStackNavigationProp<RootStackParamList, 'ActiveWorkout'>;
@@ -452,6 +452,11 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
           previousLabel={
             keypadPrevious
               ? `${formatNumber(keypadPrevious.weightKg, 2)} × ${keypadPrevious.reps}`
+              : null
+          }
+          platesLabel={
+            editingContext.exercise.exercise.equipment === 'barra'
+              ? platesLabel(draftToValue(draft, 'weight'))
               : null
           }
           step={editing.field === 'weight' ? weightIncrement : 1}

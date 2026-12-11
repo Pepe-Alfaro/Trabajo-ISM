@@ -55,3 +55,25 @@ export function isLikelyNetworkError(error: unknown): boolean {
   }
   return false;
 }
+
+const BAR_KG = 20;
+const PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
+
+export function platesLabel(totalKg: number | null): string | null {
+  if (totalKg === null || totalKg <= 0) return null;
+  if (totalKg < BAR_KG) return `Menos que la barra (${BAR_KG} kg)`;
+  if (totalKg === BAR_KG) return 'Solo la barra';
+  let side = Math.round(((totalKg - BAR_KG) / 2) * 100) / 100;
+  const plates: number[] = [];
+  for (const plate of PLATES_KG) {
+    while (side >= plate) {
+      plates.push(plate);
+      side = Math.round((side - plate) * 100) / 100;
+    }
+  }
+  const list = plates.map((plate) => String(plate).replace('.', ',')).join(' + ');
+  const leftover = Math.round(side * 2 * 100) / 100;
+  return leftover > 0
+    ? `Por lado: ${list} · faltan ${String(leftover).replace('.', ',')} kg`
+    : `Por lado: ${list}`;
+}

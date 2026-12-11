@@ -59,6 +59,7 @@ export function Keypad({
   field,
   setNumber,
   previousLabel,
+  platesLabel,
   step,
   onDigit,
   onComma,
@@ -70,6 +71,7 @@ export function Keypad({
   field: KeypadField;
   setNumber: number;
   previousLabel: string | null;
+  platesLabel?: string | null;
   step: number;
   onDigit: (digit: string) => void;
   onComma: () => void;
@@ -111,6 +113,15 @@ export function Keypad({
           <Text style={[styles.previous, { color: colors.textMuted }]}>Anterior {previousLabel}</Text>
         ) : null}
       </View>
+      {isWeight && platesLabel ? (
+        <Text
+          style={[styles.plates, { color: colors.textSecondary }]}
+          numberOfLines={1}
+          accessibilityLiveRegion="polite"
+        >
+          {platesLabel}
+        </Text>
+      ) : null}
       <View style={styles.grid}>
         <View style={styles.row}>
           <Key label="1" onPress={() => onDigit('1')} />
@@ -193,6 +204,14 @@ const styles = StyleSheet.create({
   previous: {
     ...font('500'),
     fontSize: 14,
+  },
+  plates: {
+    ...font('500'),
+    fontSize: 13,
+    paddingHorizontal: 6,
+    marginTop: -6,
+    paddingBottom: 12,
+    fontVariant: ['tabular-nums'],
   },
   grid: {
     gap: 8,
