@@ -1,8 +1,7 @@
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/core/components';
+import { BottomSheet, Button } from '@/core/components';
 import { formatClock } from '@/core/format';
 import { font, useTheme } from '@/core/theme';
 
@@ -28,7 +27,6 @@ export function FinishWorkoutDialog({
   onCancel,
 }: FinishWorkoutDialogProps): React.JSX.Element {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const hasCompletedSets = completedSetsCount > 0;
 
   const message = !hasCompletedSets
@@ -38,89 +36,52 @@ export function FinishWorkoutDialog({
       : `Llevas ${formatClock(durationSeconds)} y has completado todas las series.`;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-      onRequestClose={loading ? undefined : onCancel}
-    >
-      <Pressable
-        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
-        onPress={loading ? undefined : onCancel}
-      >
-        <Pressable
-          onPress={(e) => e.stopPropagation()}
-          style={[
-            styles.sheet,
-            { backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, 16) + 12 },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
-          <Text style={[styles.title, { color: colors.text }]}>¿Terminar entrenamiento?</Text>
-          <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
+    <BottomSheet visible={visible} onClose={onCancel} dismissible={!loading}>
+      <Text style={[styles.title, { color: colors.text }]}>¿Terminar entrenamiento?</Text>
+      <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
 
-          <View style={styles.stats}>
-            <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Duración</Text>
-              <Text style={[styles.statValue, { color: colors.text }]}>
-                {formatClock(durationSeconds)}
-              </Text>
-            </View>
-            <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Series</Text>
-              <Text style={[styles.statValue, { color: colors.text }]}>
-                {completedSetsCount}
-                <Text style={{ color: colors.textMuted }}>
-                  {' / '}
-                  {completedSetsCount + incompleteSetsCount}
-                </Text>
-              </Text>
-            </View>
-          </View>
+      <View style={styles.stats}>
+        <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Duración</Text>
+          <Text style={[styles.statValue, { color: colors.text }]}>
+            {formatClock(durationSeconds)}
+          </Text>
+        </View>
+        <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Series</Text>
+          <Text style={[styles.statValue, { color: colors.text }]}>
+            {completedSetsCount}
+            <Text style={{ color: colors.textMuted }}>
+              {' / '}
+              {completedSetsCount + incompleteSetsCount}
+            </Text>
+          </Text>
+        </View>
+      </View>
 
-          <View style={styles.actions}>
-            {hasCompletedSets ? (
-              <Button title="Terminar y guardar" loading={loading} onPress={onConfirm} />
-            ) : null}
-            <Button
-              title="Seguir entrenando"
-              variant="secondary"
-              onPress={onCancel}
-              disabled={loading}
-            />
-            <Button
-              title="Descartar entrenamiento"
-              variant="dangerGhost"
-              onPress={onDiscard}
-              disabled={loading}
-              style={styles.discard}
-            />
-          </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+      <View style={styles.actions}>
+        {hasCompletedSets ? (
+          <Button title="Terminar y guardar" loading={loading} onPress={onConfirm} />
+        ) : null}
+        <Button
+          title="Seguir entrenando"
+          variant="secondary"
+          onPress={onCancel}
+          disabled={loading}
+        />
+        <Button
+          title="Descartar entrenamiento"
+          variant="dangerGhost"
+          onPress={onDiscard}
+          disabled={loading}
+          style={styles.discard}
+        />
+      </View>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 18,
-  },
   title: {
     ...font('700'),
     fontSize: 24,

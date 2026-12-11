@@ -1,37 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Button, UserAvatar } from '@/core/components';
+import { BottomSheet, Button, UserAvatar } from '@/core/components';
 import { font, useTheme } from '@/core/theme';
 
 export function Sheet({
   visible,
   onClose,
   children,
+  dismissible = true,
 }: {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  dismissible?: boolean;
 }): React.JSX.Element {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onClose}>
-        <Pressable
-          onPress={(e) => e.stopPropagation()}
-          style={[
-            styles.sheet,
-            { backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, 16) + 12 },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
-          {children}
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <BottomSheet visible={visible} onClose={onClose} handleGap={20} dismissible={dismissible}>
+      {children}
+    </BottomSheet>
   );
 }
 
@@ -82,23 +70,6 @@ export function PartnerJoinedSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 20,
-  },
   title: {
     ...font('700'),
     fontSize: 24,

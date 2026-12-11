@@ -151,7 +151,7 @@ export function IncomingInviteSheet({
   }, [invite?.id]);
 
   return (
-    <Sheet visible={invite !== null} onClose={busy ? () => undefined : onLater}>
+    <Sheet visible={invite !== null} onClose={onLater} dismissible={busy === null}>
       {invite ? (
         <>
           <View style={styles.header}>
