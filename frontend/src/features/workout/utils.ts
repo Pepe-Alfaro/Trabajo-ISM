@@ -77,3 +77,13 @@ export function platesLabel(totalKg: number | null): string | null {
     ? `Por lado: ${list} · faltan ${String(leftover).replace('.', ',')} kg`
     : `Por lado: ${list}`;
 }
+
+export function workingNumber(sets: { isDrop?: boolean }[], index: number): number | null {
+  if (sets[index]?.isDrop) return null;
+  return sets.slice(0, index + 1).filter((set) => !set.isDrop).length;
+}
+
+export function setLabel(sets: { isDrop?: boolean }[], index: number): string {
+  const number = workingNumber(sets, index);
+  return number === null ? 'Drop set' : `Serie ${number}`;
+}

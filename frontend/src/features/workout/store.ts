@@ -62,6 +62,8 @@ type WorkoutStore = ActiveWorkoutState & {
   addExercises: (exercises: ExerciseSummary[]) => Promise<void>;
   removeExercise: (exLocalId: string) => void;
   addSet: (exLocalId: string) => void;
+  addDropSet: (exLocalId: string, afterSetLocalId: string) => void;
+  setDropSet: (exLocalId: string, setLocalId: string, isDrop: boolean) => void;
   removeSet: (exLocalId: string, setLocalId: string) => void;
   updateSet: (
     exLocalId: string,
@@ -146,6 +148,7 @@ function buildFinishPayload(exercises: ExerciseEntry[]): FinishWorkoutPayload {
         weight_kg: set.weightKg !== null && set.weightKg >= 0 ? set.weightKg : 0,
         reps: set.reps !== null && set.reps > 0 ? set.reps : 1,
         completed: set.completed,
+        is_drop: set.isDrop ?? false,
       })),
     })),
   };
@@ -351,8 +354,8 @@ export const useWorkoutStore = create<WorkoutStore>()(
           exercises: state.exercises.map((ex) => {
             if (ex.localId !== exLocalId) return ex;
             const nextIndex = ex.sets.length;
-            const lastSet = ex.sets[ex.sets.length - 1];
-            const prevForIndex = ex.previous[nextIndex];
+            const lastSet = [...ex.sets].reverse().find((s) => !s.isDrop);
+            const prevForIndex = ex.previous[ex.sets.filter((s) => !s.isDrop).length];
             const defaultWeight = ex.exercise.is_bodyweight ? 0 : null;
             const nextSet: SetEntry = {
               localId: createLocalId('set'),
@@ -362,6 +365,43 @@ export const useWorkoutStore = create<WorkoutStore>()(
               completed: false,
             };
             return { ...ex, sets: [...ex.sets, nextSet] };
+          }),
+        }));
+      },
+
+      addDropSet: (exLocalId, afterSetLocalId) => {
+        set((state) => ({
+          exercises: state.exercises.map((ex) => {
+            if (ex.localId !== exLocalId) return ex;
+            const parentIndex = ex.sets.findIndex((s) => s.localId === afterSetLocalId);
+            if (parentIndex === -1) return ex;
+            let insertAt = parentIndex + 1;
+            while (ex.sets[insertAt]?.isDrop) insertAt += 1;
+            const source = ex.sets[insertAt - 1];
+            const dropSet: SetEntry = {
+              localId: createLocalId('set'),
+              setNumber: insertAt + 1,
+              weightKg: source.weightKg,
+              reps: null,
+              completed: false,
+              isDrop: true,
+            };
+            const sets = [...ex.sets.slice(0, insertAt), dropSet, ...ex.sets.slice(insertAt)];
+            return { ...ex, sets: renumberSets(sets) };
+          }),
+        }));
+      },
+
+      setDropSet: (exLocalId, setLocalId, isDrop) => {
+        set((state) => ({
+          exercises: state.exercises.map((ex) => {
+            if (ex.localId !== exLocalId) return ex;
+            const index = ex.sets.findIndex((s) => s.localId === setLocalId);
+            if (index <= 0 && isDrop) return ex;
+            return {
+              ...ex,
+              sets: ex.sets.map((s) => (s.localId === setLocalId ? { ...s, isDrop } : s)),
+            };
           }),
         }));
       },
@@ -403,7 +443,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
                     repsEdited: s.repsEdited || repsChanged,
                   };
                 }
-                if (i < index || s.completed) return s;
+                if (i < index || s.completed || s.isDrop || target.isDrop) return s;
                 return {
                   ...s,
                   weightKg: nextWeight != null && !s.weightEdited ? nextWeight : s.weightKg,
@@ -433,8 +473,10 @@ export const useWorkoutStore = create<WorkoutStore>()(
           }
 
           const restSeconds = exercise.restSeconds;
-          const nextRest =
-            restSeconds > 0
+          const dropFollows = exercise.sets[targetIndex + 1]?.isDrop ?? false;
+          const nextRest = dropFollows
+            ? null
+            : restSeconds > 0
               ? {
                   exerciseLocalId: exLocalId,
                   setLocalId,

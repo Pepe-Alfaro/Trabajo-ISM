@@ -45,6 +45,7 @@ export type FinishSetPayload = {
   weight_kg: number;
   reps: number;
   completed: boolean;
+  is_drop?: boolean;
 };
 
 export type FinishExercisePayload = {
@@ -84,6 +85,7 @@ export type SetEntry = {
   completed: boolean;
   weightEdited?: boolean;
   repsEdited?: boolean;
+  isDrop?: boolean;
 };
 
 export type ExerciseEntry = {

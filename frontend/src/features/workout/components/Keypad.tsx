@@ -57,7 +57,7 @@ function Key({ label, icon, onPress, variant = 'digit', flex = 1, accessibilityL
 
 export function Keypad({
   field,
-  setNumber,
+  setLabel,
   previousLabel,
   platesLabel,
   step,
@@ -69,7 +69,7 @@ export function Keypad({
   onClose,
 }: {
   field: KeypadField;
-  setNumber: number;
+  setLabel: string;
   previousLabel: string | null;
   platesLabel?: string | null;
   step: number;
@@ -107,7 +107,7 @@ export function Keypad({
       </Pressable>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>
-          {isWeight ? 'Peso (kg)' : 'Repeticiones'} · Serie {setNumber}
+          {isWeight ? 'Peso (kg)' : 'Repeticiones'} · {setLabel}
         </Text>
         {previousLabel ? (
           <Text style={[styles.previous, { color: colors.textMuted }]}>Anterior {previousLabel}</Text>

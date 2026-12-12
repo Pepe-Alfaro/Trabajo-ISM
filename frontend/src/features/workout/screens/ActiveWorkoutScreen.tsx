@@ -33,7 +33,13 @@ import { RestTimerBar } from '../components/RestTimerBar';
 import { cancelAllRestNotifications } from '../restNotifications';
 import { completeErrorMessage, useWorkoutStore } from '../store';
 import type { FinishWorkoutResponse } from '../types';
-import { computeElapsedSeconds, formatElapsedTime, platesLabel } from '../utils';
+import {
+  computeElapsedSeconds,
+  formatElapsedTime,
+  platesLabel,
+  setLabel,
+  workingNumber,
+} from '../utils';
 import { WorkoutSummaryScreen } from './WorkoutSummaryScreen';
 
 type ActiveWorkoutNavProp = NativeStackNavigationProp<RootStackParamList, 'ActiveWorkout'>;
@@ -77,6 +83,8 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const removeSet = useWorkoutStore((state) => state.removeSet);
   const updateSet = useWorkoutStore((state) => state.updateSet);
   const toggleSetCompleted = useWorkoutStore((state) => state.toggleSetCompleted);
+  const addDropSet = useWorkoutStore((state) => state.addDropSet);
+  const setDropSet = useWorkoutStore((state) => state.setDropSet);
   const finishWorkout = useWorkoutStore((state) => state.finishWorkout);
   const discardWorkout = useWorkoutStore((state) => state.discardWorkout);
 
@@ -221,7 +229,8 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const handleStep = (delta: number) => {
     if (!editing) return;
     const found = findSet(editing);
-    const previous = found ? found.exercise.previous[found.index] : undefined;
+    const number = found ? workingNumber(found.exercise.sets, found.index) : null;
+    const previous = found && number !== null ? found.exercise.previous[number - 1] : undefined;
     const earlier = found
       ? found.exercise.sets
           .slice(0, found.index)
@@ -261,9 +270,13 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   };
 
   const editingContext = findSet(editing);
-  const keypadPrevious = editingContext
-    ? editingContext.exercise.previous[editingContext.index]
-    : undefined;
+  const keypadNumber = editingContext
+    ? workingNumber(editingContext.exercise.sets, editingContext.index)
+    : null;
+  const keypadPrevious =
+    editingContext && keypadNumber !== null
+      ? editingContext.exercise.previous[keypadNumber - 1]
+      : undefined;
 
   if (completedSummary) {
     return (
@@ -414,6 +427,8 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
               }
               onAddSet={() => addSet(entry.localId)}
               onRemoveSet={(setLocalId) => removeSet(entry.localId, setLocalId)}
+              onAddDropSet={(afterSetLocalId) => addDropSet(entry.localId, afterSetLocalId)}
+              onSetDropSet={(setLocalId, isDrop) => setDropSet(entry.localId, setLocalId, isDrop)}
               onToggleSetComplete={(setLocalId) => {
                 if (editing?.setLocalId === setLocalId) closeKeypad();
                 return toggleSetCompleted(entry.localId, setLocalId);
@@ -451,7 +466,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
       {editing && editingContext ? (
         <Keypad
           field={editing.field}
-          setNumber={editingContext.set.setNumber}
+          setLabel={setLabel(editingContext.exercise.sets, editingContext.index)}
           previousLabel={
             keypadPrevious
               ? `${formatNumber(keypadPrevious.weightKg, 2)} × ${keypadPrevious.reps}`

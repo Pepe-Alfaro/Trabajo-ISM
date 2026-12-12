@@ -2,12 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ActionSheet, ConfirmDialog } from '@/core/components';
+import { ActionSheet, type ActionSheetOption, ConfirmDialog } from '@/core/components';
 import { formatNumber, formatRest, formatSet } from '@/core/format';
 import { font, useTheme } from '@/core/theme';
 
 import type { CompleteResult } from '../store';
 import type { ExerciseEntry, SetEntry } from '../types';
+import { setLabel, workingNumber } from '../utils';
 import type { KeypadField } from './Keypad';
 
 export type EditingCell = {
@@ -23,6 +24,8 @@ export type ExerciseBlockProps = {
   onSelectCell: (setLocalId: string, field: KeypadField) => void;
   onAddSet: () => void;
   onRemoveSet: (setLocalId: string) => void;
+  onAddDropSet: (afterSetLocalId: string) => void;
+  onSetDropSet: (setLocalId: string, isDrop: boolean) => void;
   onToggleSetComplete: (setLocalId: string) => CompleteResult;
   onRemoveExercise: () => void;
   onInvalidComplete: (result: CompleteResult) => void;
@@ -116,6 +119,8 @@ export function ExerciseBlock({
   onSelectCell,
   onAddSet,
   onRemoveSet,
+  onAddDropSet,
+  onSetDropSet,
   onToggleSetComplete,
   onRemoveExercise,
   onInvalidComplete,
@@ -134,6 +139,8 @@ export function ExerciseBlock({
     entry.restSeconds > 0 ? ` · Descanso ${formatRest(entry.restSeconds)}` : ''
   }`;
 
+  const setMenuIndex = setMenu ? entry.sets.findIndex((s) => s.localId === setMenu.localId) : -1;
+
   const requestRemoveExercise = () => {
     if (completed > 0) {
       setConfirmRemoveExercise(true);
@@ -142,8 +149,41 @@ export function ExerciseBlock({
     }
   };
 
+  const setMenuOptions: ActionSheetOption[] = [];
+  if (setMenu) {
+    setMenuOptions.push({
+      label: 'Añadir drop set',
+      icon: 'trending-down',
+      onPress: () => onAddDropSet(setMenu.localId),
+    });
+    if (setMenuIndex > 0) {
+      setMenuOptions.push({
+        label: setMenu.isDrop ? 'Convertir en serie normal' : 'Marcar como drop set',
+        icon: setMenu.isDrop ? 'reorder-two-outline' : 'arrow-down-outline',
+        onPress: () => onSetDropSet(setMenu.localId, !setMenu.isDrop),
+      });
+    }
+    setMenuOptions.push(
+      entry.sets.length <= 1
+        ? {
+            label: 'Quitar ejercicio',
+            icon: 'trash-outline',
+            tone: 'danger',
+            onPress: requestRemoveExercise,
+          }
+        : {
+            label: 'Eliminar serie',
+            icon: 'trash-outline',
+            tone: 'danger',
+            onPress: () => onRemoveSet(setMenu.localId),
+          },
+    );
+  }
+
   const renderSet = (set: SetEntry, index: number) => {
-    const previous = entry.previous[index];
+    const number = workingNumber(entry.sets, index);
+    const label = setLabel(entry.sets, index);
+    const previous = number === null ? undefined : entry.previous[number - 1];
     const isEditingRow = editing?.setLocalId === set.localId;
     const weightValue = set.weightKg === null ? '—' : formatNumber(set.weightKg, 2);
     const repsValue = set.reps === null ? '—' : String(set.reps);
@@ -156,7 +196,7 @@ export function ExerciseBlock({
         key={set.localId}
         onLongPress={() => setSetMenu(set)}
         delayLongPress={350}
-        accessibilityHint="Mantén pulsado para eliminar la serie"
+        accessibilityHint="Mantén pulsado para ver más opciones"
         style={[
           styles.setRow,
           {
@@ -171,10 +211,17 @@ export function ExerciseBlock({
         <Text
           style={[
             styles.setNumber,
-            { color: set.completed ? accent : isEditingRow ? colors.text : colors.textMuted },
+            {
+              color:
+                set.completed || number === null
+                  ? accent
+                  : isEditingRow
+                    ? colors.text
+                    : colors.textMuted,
+            },
           ]}
         >
-          {set.setNumber}
+          {number ?? 'D'}
         </Text>
         <Text style={[styles.previous, { color: colors.textMuted }]} numberOfLines={1}>
           {previous ? formatSet(previous.weightKg, previous.reps) : '—'}
@@ -185,7 +232,7 @@ export function ExerciseBlock({
           state={weightEditing ? 'editing' : baseState}
           edited={set.weightEdited ?? false}
           onPress={() => onSelectCell(set.localId, 'weight')}
-          accessibilityLabel={`Peso de la serie ${set.setNumber}: ${weightValue} kilos`}
+          accessibilityLabel={`Peso, ${label}: ${weightValue} kilos`}
         />
         <Cell
           width={64}
@@ -193,7 +240,7 @@ export function ExerciseBlock({
           state={repsEditing ? 'editing' : baseState}
           edited={set.repsEdited ?? false}
           onPress={() => onSelectCell(set.localId, 'reps')}
-          accessibilityLabel={`Repeticiones de la serie ${set.setNumber}: ${repsValue}`}
+          accessibilityLabel={`Repeticiones, ${label}: ${repsValue}`}
         />
         <Pressable
           onPress={() => {
@@ -202,7 +249,7 @@ export function ExerciseBlock({
           }}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: set.completed }}
-          accessibilityLabel={`Serie ${set.setNumber} completada`}
+          accessibilityLabel={`${label} completada`}
           hitSlop={4}
           style={({ pressed }) => [
             styles.check,
@@ -302,27 +349,9 @@ export function ExerciseBlock({
 
       <ActionSheet
         visible={setMenu !== null}
-        title={setMenu ? `Serie ${setMenu.setNumber}` : undefined}
+        title={setMenuIndex >= 0 ? setLabel(entry.sets, setMenuIndex) : undefined}
         onClose={() => setSetMenu(null)}
-        options={
-          setMenu
-            ? [
-                entry.sets.length <= 1
-                  ? {
-                      label: 'Quitar ejercicio',
-                      icon: 'trash-outline',
-                      tone: 'danger',
-                      onPress: requestRemoveExercise,
-                    }
-                  : {
-                      label: 'Eliminar serie',
-                      icon: 'trash-outline',
-                      tone: 'danger',
-                      onPress: () => onRemoveSet(setMenu.localId),
-                    },
-              ]
-            : []
-        }
+        options={setMenuOptions}
       />
 
       <ConfirmDialog
