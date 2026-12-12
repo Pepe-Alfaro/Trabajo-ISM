@@ -34,26 +34,24 @@ from app.utils.routines import get_routine_for_workout
 def get_previous_sets(
     db: Session, user_id: UUID, exercise_ids: list[int]
 ) -> dict[int, list[PreviousSetOut]]:
-    """Return, for each set number, the most recent completed set of each exercise."""
+    """Return, for each working set number, the most recent completed set of each exercise."""
     result: dict[int, list[PreviousSetOut]] = {ex_id: [] for ex_id in exercise_ids}
     if not exercise_ids:
         return result
 
-    rank = (
-        func.row_number()
-        .over(
-            partition_by=(WorkoutExercise.exercise_id, WorkoutSet.set_number),
-            order_by=(Workout.finished_at.desc(), WorkoutExercise.position.asc()),
-        )
-        .label("rank")
-    )
-    ranked = (
+    working = (
         select(
             WorkoutExercise.exercise_id.label("exercise_id"),
-            WorkoutSet.set_number.label("set_number"),
+            Workout.finished_at.label("finished_at"),
+            WorkoutExercise.position.label("position"),
+            func.row_number()
+            .over(
+                partition_by=WorkoutSet.workout_exercise_id,
+                order_by=WorkoutSet.set_number.asc(),
+            )
+            .label("set_number"),
             WorkoutSet.weight_kg.label("weight_kg"),
             WorkoutSet.reps.label("reps"),
-            rank,
         )
         .join(WorkoutExercise, WorkoutExercise.id == WorkoutSet.workout_exercise_id)
         .join(Workout, Workout.id == WorkoutExercise.workout_id)
@@ -62,9 +60,25 @@ def get_previous_sets(
             Workout.status == WorkoutStatus.finished,
             WorkoutExercise.exercise_id.in_(exercise_ids),
             WorkoutSet.completed.is_(True),
+            WorkoutSet.is_drop.is_(False),
         )
         .subquery()
     )
+    rank = (
+        func.row_number()
+        .over(
+            partition_by=(working.c.exercise_id, working.c.set_number),
+            order_by=(working.c.finished_at.desc(), working.c.position.asc()),
+        )
+        .label("rank")
+    )
+    ranked = select(
+        working.c.exercise_id,
+        working.c.set_number,
+        working.c.weight_kg,
+        working.c.reps,
+        rank,
+    ).subquery()
     rows = db.execute(
         select(ranked.c.exercise_id, ranked.c.set_number, ranked.c.weight_kg, ranked.c.reps)
         .where(ranked.c.rank == 1)
@@ -380,6 +394,7 @@ def finish_workout(
                 weight_kg=weight,
                 reps=s_in.reps,
                 completed=True,
+                is_drop=s_in.is_drop,
             )
             db.add(ws)
             total_completed_sets += 1

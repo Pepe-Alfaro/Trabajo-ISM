@@ -61,6 +61,7 @@ class WorkoutFinishSetIn(BaseModel):
     weight_kg: Decimal | None = Field(default=None, ge=0, le=Decimal("9999.99"))
     reps: int | None = Field(default=None, ge=0, le=32767)
     completed: bool
+    is_drop: bool = False
 
     @model_validator(mode="after")
     def validate_completed_set(self) -> "WorkoutFinishSetIn":

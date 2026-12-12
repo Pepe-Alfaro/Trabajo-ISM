@@ -135,6 +135,7 @@ def get_workout_detail(db: Session, user_id: UUID, workout_id: UUID) -> HistoryW
                     weight_kg=float(ws.weight_kg),
                     reps=ws.reps,
                     completed=ws.completed,
+                    is_drop=ws.is_drop,
                 )
             )
 
