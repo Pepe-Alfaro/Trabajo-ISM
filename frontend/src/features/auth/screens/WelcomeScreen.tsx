@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 24,
     gap: 12,
   },
   illCard: {

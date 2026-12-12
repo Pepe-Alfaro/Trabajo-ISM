@@ -14,6 +14,7 @@ import {
   Screen,
   useToast,
 } from '@/core/components';
+import { useBottomSpace } from '@/core/hooks';
 import {
   estimateOneRepMax,
   formatDayMonth,
@@ -116,6 +117,7 @@ export function WorkoutDetailScreen(): React.JSX.Element {
   const navigation = useNavigation<WorkoutDetailNavProp>();
   const { workoutId } = route.params;
   const { colors } = useTheme();
+  const bottomSpace = useBottomSpace();
   const { showToast } = useToast();
   const startWorkout = useWorkoutStore((state) => state.startWorkout);
   const activeWorkoutId = useWorkoutStore((state) => state.workoutId);
@@ -266,7 +268,7 @@ export function WorkoutDetailScreen(): React.JSX.Element {
       </ScrollView>
 
       {repeatRoutineId ? (
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: bottomSpace }]}>
           <Button
             title={activeWorkoutId ? 'Volver al entreno en curso' : 'Repetir entrenamiento'}
             loading={starting}

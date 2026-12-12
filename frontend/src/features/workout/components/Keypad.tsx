@@ -92,7 +92,7 @@ export function Keypad({
         {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          paddingBottom: Math.max(insets.bottom, 12) + 4,
+          paddingBottom: Math.max(insets.bottom, 12) + 12,
         },
       ]}
     >

@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 24,
     paddingTop: 8,
   },
   switchRow: {

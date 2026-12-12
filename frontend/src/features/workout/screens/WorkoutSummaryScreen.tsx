@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Screen } from '@/core/components';
 import { formatClock, formatDayMonth, formatNumber, formatSet, weekdayName } from '@/core/format';
-import { useCountUp } from '@/core/hooks';
+import { useBottomSpace, useCountUp } from '@/core/hooks';
 import { font, useTheme } from '@/core/theme';
 
 import type { FinishWorkoutResponse } from '../types';
@@ -27,6 +27,7 @@ export function WorkoutSummaryScreen({
   onDone,
 }: WorkoutSummaryScreenProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const bottomSpace = useBottomSpace();
   const today = new Date();
   const accent = isDark ? colors.primary : colors.primaryStrong;
   const duration = useCountUp(summary.duration_seconds);
@@ -121,7 +122,7 @@ export function WorkoutSummaryScreen({
         ) : null}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: bottomSpace }]}>
         <Button title="Listo" onPress={onDone} />
         <Button title="Ver en historial" variant="secondary" onPress={onViewHistory} />
       </View>

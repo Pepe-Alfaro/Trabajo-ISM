@@ -12,6 +12,7 @@ import {
   Screen,
   useToast,
 } from '@/core/components';
+import { useBottomSpace } from '@/core/hooks';
 import { formatNumber } from '@/core/format';
 import { haptics } from '@/core/haptics';
 import type { RootStackParamList } from '@/core/navigation/types';
@@ -61,6 +62,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const navigation = useNavigation<ActiveWorkoutNavProp>();
   const { colors } = useTheme();
   const weightIncrement = useSettings((state) => state.weightIncrement);
+  const bottomSpace = useBottomSpace();
   const { showToast } = useToast();
 
   const workoutId = useWorkoutStore((state) => state.workoutId);
@@ -389,7 +391,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
 
       <ScrollView
         style={styles.flex}
-        contentContainerStyle={[styles.scroll, { paddingBottom: editing ? 380 : 32 }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: editing ? 380 : bottomSpace + 16 }]}
         keyboardShouldPersistTaps="handled"
       >
         {exercises.length === 0 ? (

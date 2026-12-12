@@ -52,7 +52,7 @@ export function ConfirmDialog({
               backgroundColor: colors.surface,
               borderTopLeftRadius: borderRadius.xl + 4,
               borderTopRightRadius: borderRadius.xl + 4,
-              paddingBottom: Math.max(insets.bottom, 16) + 12,
+              paddingBottom: Math.max(insets.bottom, 16) + 20,
             },
           ]}
         >

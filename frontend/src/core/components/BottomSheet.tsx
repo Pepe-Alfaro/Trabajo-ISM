@@ -169,7 +169,7 @@ export function BottomSheet({
             styles.sheet,
             {
               backgroundColor: colors.surface,
-              paddingBottom: Math.max(insets.bottom, 16) + bottomInset,
+              paddingBottom: Math.max(insets.bottom, 16) + bottomInset + 8,
               opacity: fade,
               transform: [{ translateY: offset }],
             },
