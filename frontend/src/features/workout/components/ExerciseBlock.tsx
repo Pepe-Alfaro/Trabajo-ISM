@@ -6,6 +6,7 @@ import { ActionSheet, ConfirmDialog } from '@/core/components';
 import { formatNumber, formatRest, formatSet } from '@/core/format';
 import { font, useTheme } from '@/core/theme';
 
+import type { CompleteResult } from '../store';
 import type { ExerciseEntry, SetEntry } from '../types';
 import type { KeypadField } from './Keypad';
 
@@ -22,9 +23,9 @@ export type ExerciseBlockProps = {
   onSelectCell: (setLocalId: string, field: KeypadField) => void;
   onAddSet: () => void;
   onRemoveSet: (setLocalId: string) => void;
-  onToggleSetComplete: (setLocalId: string) => boolean;
+  onToggleSetComplete: (setLocalId: string) => CompleteResult;
   onRemoveExercise: () => void;
-  onInvalidComplete: () => void;
+  onInvalidComplete: (result: CompleteResult) => void;
   weightStep: number;
   onApplyWeight: (weightKg: number) => void;
 };
@@ -196,8 +197,8 @@ export function ExerciseBlock({
         />
         <Pressable
           onPress={() => {
-            const ok = onToggleSetComplete(set.localId);
-            if (!ok) onInvalidComplete();
+            const result = onToggleSetComplete(set.localId);
+            if (result !== 'ok') onInvalidComplete(result);
           }}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: set.completed }}

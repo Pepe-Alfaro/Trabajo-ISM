@@ -68,7 +68,7 @@ type WorkoutStore = ActiveWorkoutState & {
     setLocalId: string,
     patch: { weightKg?: number | null; reps?: number | null },
   ) => void;
-  toggleSetCompleted: (exLocalId: string, setLocalId: string) => boolean;
+  toggleSetCompleted: (exLocalId: string, setLocalId: string) => CompleteResult;
   setRestNotificationId: (notificationId: string | null) => void;
   adjustRest: (deltaSeconds: number) => void;
   skipRest: () => void;
@@ -161,6 +161,14 @@ function clearActiveSessionPreservePending(state: WorkoutStore): Partial<Workout
     pendingFinish: state.pendingFinish,
     conflictPrompt: null,
   };
+}
+
+export type CompleteResult = 'ok' | 'missing' | 'order';
+
+export function completeErrorMessage(result: CompleteResult): string | null {
+  if (result === 'order') return 'Marca antes la serie anterior';
+  if (result === 'missing') return 'Introduce el peso y las repeticiones';
+  return null;
 }
 
 export const useWorkoutStore = create<WorkoutStore>()(
@@ -410,14 +418,18 @@ export const useWorkoutStore = create<WorkoutStore>()(
       toggleSetCompleted: (exLocalId, setLocalId) => {
         const state = get();
         const exercise = state.exercises.find((ex) => ex.localId === exLocalId);
-        const targetSet = exercise?.sets.find((s) => s.localId === setLocalId);
-        if (!exercise || !targetSet) return false;
+        const targetIndex = exercise?.sets.findIndex((s) => s.localId === setLocalId) ?? -1;
+        const targetSet = exercise?.sets[targetIndex];
+        if (!exercise || !targetSet) return 'missing';
 
         if (!targetSet.completed) {
+          if (exercise.sets.slice(0, targetIndex).some((s) => !s.completed)) {
+            return 'order';
+          }
           const validReps = targetSet.reps !== null && targetSet.reps > 0;
           const validWeight = targetSet.weightKg !== null && targetSet.weightKg >= 0;
           if (!validReps || !validWeight) {
-            return false;
+            return 'missing';
           }
 
           const restSeconds = exercise.restSeconds;
@@ -447,7 +459,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
             lastCompletedExerciseLocalId: exLocalId,
           }));
           haptics.tap();
-          return true;
+          return 'ok';
         }
 
         set((prev) => ({
@@ -463,7 +475,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
           ),
           rest: prev.rest?.setLocalId === setLocalId ? null : prev.rest,
         }));
-        return true;
+        return 'ok';
       },
 
       setRestNotificationId: (notificationId) => {

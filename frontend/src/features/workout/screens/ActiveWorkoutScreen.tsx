@@ -30,7 +30,7 @@ import { FinishWorkoutDialog } from '../components/FinishWorkoutDialog';
 import { Keypad, type KeypadField } from '../components/Keypad';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { cancelAllRestNotifications } from '../restNotifications';
-import { useWorkoutStore } from '../store';
+import { completeErrorMessage, useWorkoutStore } from '../store';
 import type { FinishWorkoutResponse } from '../types';
 import { computeElapsedSeconds, formatElapsedTime, platesLabel } from '../utils';
 import { WorkoutSummaryScreen } from './WorkoutSummaryScreen';
@@ -251,10 +251,10 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     const found = findSet(editing);
     setEditing(null);
     if (found && !found.set.completed) {
-      const ok = toggleSetCompleted(editing.exerciseLocalId, editing.setLocalId);
-      if (!ok) {
-        showToast({ message: 'Introduce el peso y las repeticiones', type: 'error' });
-      }
+      const message = completeErrorMessage(
+        toggleSetCompleted(editing.exerciseLocalId, editing.setLocalId),
+      );
+      if (message) showToast({ message, type: 'error' });
     }
   };
 
@@ -422,9 +422,10 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
                 const first = entry.sets.find((s) => !s.completed);
                 if (first) updateSet(entry.localId, first.localId, { weightKg });
               }}
-              onInvalidComplete={() =>
-                showToast({ message: 'Introduce el peso y las repeticiones', type: 'error' })
-              }
+              onInvalidComplete={(result) => {
+                const message = completeErrorMessage(result);
+                if (message) showToast({ message, type: 'error' });
+              }}
             />
           ))
         )}
