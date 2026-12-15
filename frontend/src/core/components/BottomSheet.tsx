@@ -25,6 +25,7 @@ export type BottomSheetProps = {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  header?: React.ReactNode;
   dismissible?: boolean;
   bottomInset?: number;
   handleGap?: number;
@@ -35,6 +36,7 @@ export function BottomSheet({
   visible,
   onClose,
   children,
+  header,
   dismissible = true,
   bottomInset = 12,
   handleGap = 18,
@@ -108,6 +110,7 @@ export function BottomSheet({
       PanResponder.create({
         onStartShouldSetPanResponder: () => dismissibleRef.current,
         onMoveShouldSetPanResponder: (_, g) => dismissibleRef.current && Math.abs(g.dy) > 4,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderMove: (_, g) => {
           offset.setValue(g.dy > 0 ? g.dy : g.dy * 0.15);
         },
@@ -176,8 +179,11 @@ export function BottomSheet({
             style,
           ]}
         >
-          <View style={[styles.grab, { marginBottom: handleGap - 10 }]} {...pan.panHandlers}>
-            <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
+          <View {...pan.panHandlers}>
+            <View style={[styles.grab, { marginBottom: handleGap - 10 }]}>
+              <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
+            </View>
+            {header}
           </View>
           {children}
         </Animated.View>

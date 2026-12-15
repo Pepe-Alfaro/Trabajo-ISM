@@ -222,7 +222,10 @@ export function RegisterScreen(): React.JSX.Element {
           >
             <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
             <Text style={[styles.sheetTitle, { color: colors.text }]}>Política de privacidad</Text>
-            <ScrollView style={styles.sheetBody}>
+            <ScrollView
+              alwaysBounceVertical={false}
+              style={styles.sheetBody}
+            >
               <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
                 GymTracker almacena únicamente los datos necesarios para tu cuenta, rutinas e
                 historial de entrenamientos.

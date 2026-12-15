@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet, Button, UserAvatar } from '@/core/components';
 import { formatClock, formatNumber } from '@/core/format';
@@ -9,6 +10,7 @@ import { font, useTheme } from '@/core/theme';
 import type { LiveExercise, SharedSession } from '../types';
 
 const DETAIL_REFRESH_MS = 4_000;
+const DISMISS_OVERSCROLL = 60;
 
 function formatAgo(seconds: number): string {
   if (seconds < 10) return 'ahora mismo';
@@ -99,6 +101,7 @@ export function PartnerSheet({
   onLeave: () => void;
 }): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const accent = isDark ? colors.primary : colors.primaryStrong;
 
   useEffect(() => {
@@ -136,37 +139,45 @@ export function PartnerSheet({
       visible={visible}
       onClose={onClose}
       handleGap={16}
-      bottomInset={8}
       style={styles.sheet}
+      header={
+        <View style={styles.header}>
+          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+            <UserAvatar name={username} url={session.partner.avatar_url} size={52} tone="primary" />
+          </View>
+          <View style={styles.headerText}>
+            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+              @{username}
+            </Text>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              {status === 'training'
+                ? `Entrenando · ${formatClock(elapsed)}`
+                : status === 'finished'
+                  ? 'Ha terminado su entreno'
+                  : 'Ha salido de la sesión'}
+            </Text>
+          </View>
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar"
+            hitSlop={8}
+            style={[styles.closeButton, { backgroundColor: colors.surfaceVariant }]}
+          >
+            <Ionicons name="close" size={20} color={colors.text} />
+          </Pressable>
+        </View>
+      }
     >
-      <View style={styles.header}>
-        <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-          <UserAvatar name={username} url={session.partner.avatar_url} size={52} tone="primary" />
-        </View>
-        <View style={styles.headerText}>
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-            @{username}
-          </Text>
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            {status === 'training'
-              ? `Entrenando · ${formatClock(elapsed)}`
-              : status === 'finished'
-                ? 'Ha terminado su entreno'
-                : 'Ha salido de la sesión'}
-          </Text>
-        </View>
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar"
-          hitSlop={8}
-          style={[styles.closeButton, { backgroundColor: colors.surfaceVariant }]}
-        >
-          <Ionicons name="close" size={20} color={colors.text} />
-        </Pressable>
-      </View>
-
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        alwaysBounceVertical={false}
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: Platform.OS === 'ios' ? 6 : insets.bottom + 4 }}
+        showsVerticalScrollIndicator={false}
+        onScrollEndDrag={(e) => {
+          if (e.nativeEvent.contentOffset.y < -DISMISS_OVERSCROLL) onClose();
+        }}
+      >
         {status === 'training' ? (
           <View
             style={[
@@ -235,16 +246,11 @@ export function PartnerSheet({
             Actualizado {formatAgo(updatedAgo)}
           </Text>
         ) : null}
-      </ScrollView>
 
-      {status === 'training' ? (
-        <Button
-          title="Salir de la sesión"
-          variant="dangerGhost"
-          onPress={onLeave}
-          style={styles.leave}
-        />
-      ) : null}
+        {status === 'training' ? (
+          <Button title="Salir de la sesión" variant="dangerGhost" size="md" onPress={onLeave} />
+        ) : null}
+      </ScrollView>
     </BottomSheet>
   );
 }
@@ -252,6 +258,8 @@ export function PartnerSheet({
 const styles = StyleSheet.create({
   sheet: {
     maxHeight: '88%',
+    paddingBottom: 0,
+    overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
@@ -287,10 +295,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: {
+    flexGrow: 0,
     marginTop: 18,
-  },
-  scrollContent: {
-    paddingBottom: 12,
   },
   hero: {
     borderRadius: 20,
@@ -405,8 +411,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textAlign: 'center',
     marginTop: 16,
-  },
-  leave: {
-    marginTop: 8,
   },
 });

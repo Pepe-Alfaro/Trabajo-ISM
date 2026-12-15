@@ -307,6 +307,7 @@ export function ExercisePicker({
             />
           ) : (
             <FlatList
+              alwaysBounceVertical={false}
               data={items}
               keyExtractor={(item) => String(item.id)}
               renderItem={renderExerciseItem}

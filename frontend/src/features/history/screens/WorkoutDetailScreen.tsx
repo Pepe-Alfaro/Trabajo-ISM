@@ -231,7 +231,11 @@ export function WorkoutDetailScreen(): React.JSX.Element {
   return (
     <Screen>
       {nav}
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        alwaysBounceVertical={false}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.date, { color: colors.textSecondary }]}>
           {capitalize(weekdayName(started))} {formatDayMonth(started)} · {formatTime(started)}
         </Text>

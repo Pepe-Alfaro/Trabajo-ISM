@@ -59,7 +59,10 @@ export function WorkoutSummaryScreen({
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        alwaysBounceVertical={false}
+        contentContainerStyle={styles.content}
+      >
         <View style={[styles.checkTile, { backgroundColor: colors.primary }]}>
           <Ionicons name="checkmark" size={30} color={colors.primaryText} />
         </View>

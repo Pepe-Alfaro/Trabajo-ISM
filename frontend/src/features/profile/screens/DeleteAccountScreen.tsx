@@ -59,6 +59,7 @@ export function DeleteAccountScreen(): React.JSX.Element {
     <Screen>
       <NavBar onBack={() => navigation.goBack()} title="Eliminar cuenta" />
       <ScrollView
+        alwaysBounceVertical={false}
         contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.lg }]}
         keyboardShouldPersistTaps="handled"
       >

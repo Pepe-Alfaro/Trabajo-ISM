@@ -93,7 +93,11 @@ export function RoutinePickerSheet({
               </Text>
             </View>
           </View>
-          <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+          <ScrollView
+            alwaysBounceVertical={false}
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+          >
             {option('new', 'add', 'Crear rutina nueva', 'Diseñadla ahora y empezad', { kind: 'new' }, true)}
             {routines === null && failed ? (
               <LoadError

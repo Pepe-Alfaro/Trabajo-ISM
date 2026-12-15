@@ -403,6 +403,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
       <PartnerCard />
 
       <ScrollView
+        alwaysBounceVertical={false}
         style={styles.flex}
         contentContainerStyle={[styles.scroll, { paddingBottom: editing ? 380 : bottomSpace + 16 }]}
         keyboardShouldPersistTaps="handled"
