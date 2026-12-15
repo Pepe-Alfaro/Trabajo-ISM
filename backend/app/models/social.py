@@ -1,144 +1,177 @@
-from datetime import date, datetime
+import math
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.db.models.community_group_member import GroupRole
+from app.db.models.training_request import RequestStatus
+from app.models.workouts import MuscleGroupOut, WorkoutStartOut
 
 
-def _strip_optional_text(value: object) -> object:
-    if isinstance(value, str):
-        stripped = value.strip()
-        return stripped or None
-    return value
+class VisibilityIn(BaseModel):
+    lat: float = Field(ge=-90.0, le=90.0)
+    lon: float = Field(ge=-180.0, le=180.0)
+    muscle_group_id: int | None = Field(default=None, ge=1)
 
-
-def _strip_text(value: object) -> object:
-    if isinstance(value, str):
-        return value.strip()
-    return value
-
-
-class GroupUserOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    username: str
-    display_name: str | None
-
-
-class GroupCreateIn(BaseModel):
-    name: str = Field(min_length=2, max_length=60)
-    description: str | None = Field(default=None, max_length=300)
-    is_public: bool = True
-
-    @field_validator("name", mode="before")
+    @field_validator("lat", "lon")
     @classmethod
-    def clean_name(cls, value: object) -> object:
-        return _strip_text(value)
-
-    @field_validator("description", mode="before")
-    @classmethod
-    def clean_description(cls, value: object) -> object:
-        return _strip_optional_text(value)
-
-
-class GroupUpdateIn(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=60)
-    description: str | None = Field(default=None, max_length=300)
-    is_public: bool | None = None
-
-    @field_validator("name", mode="before")
-    @classmethod
-    def clean_name(cls, value: object) -> object:
-        return _strip_text(value)
-
-    @field_validator("description", mode="before")
-    @classmethod
-    def clean_description(cls, value: object) -> object:
-        return _strip_optional_text(value)
-
-
-class GroupJoinCodeIn(BaseModel):
-    invite_code: str = Field(min_length=4, max_length=12)
-
-    @field_validator("invite_code", mode="before")
-    @classmethod
-    def normalize_code(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip().upper()
+    def check_finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("Coordenada inválida")
         return value
 
 
-class GroupMemberOut(BaseModel):
-    user: GroupUserOut
-    role: GroupRole
-    joined_at: datetime
-
-
-class GroupListItemOut(BaseModel):
-    id: UUID
-    name: str
-    description: str | None
-    is_public: bool
-    member_count: int
-    is_member: bool
-    my_role: GroupRole | None
-    invite_code: str | None
-    created_at: datetime
-
-
-class GroupListResponse(BaseModel):
-    items: list[GroupListItemOut]
-    total: int
-
-
-class GroupDetailOut(BaseModel):
-    id: UUID
-    name: str
-    description: str | None
-    is_public: bool
-    invite_code: str | None
-    created_by: UUID | None
-    created_at: datetime
+class VisibilityActiveOut(BaseModel):
+    visible: Literal[True] = True
+    muscle_group: MuscleGroupOut | None
     updated_at: datetime
-    member_count: int
-    my_role: GroupRole | None
-    members: list[GroupMemberOut]
 
 
-class GroupFeedWorkoutOut(BaseModel):
-    workout_id: UUID
-    user: GroupUserOut
-    routine_name: str | None
-    started_at: datetime
-    finished_at: datetime
-    duration_seconds: int
-    exercise_count: int
+class VisibilityInactiveOut(BaseModel):
+    visible: Literal[False] = False
+
+
+VisibilityOut = VisibilityActiveOut | VisibilityInactiveOut
+
+
+class NearbyUserOut(BaseModel):
+    user_id: UUID
+    username: str
+    display_name: str | None = None
+    avatar_url: str | None = None
+    training: bool = False
+    friend_relation: Literal["none", "friend", "sent", "received"] = "none"
+    distance_label: str
+    muscle_group: MuscleGroupOut | None
+    accepts_requests: bool
+    request_status: Literal["sent", "received"] | None
+
+
+class TrainingRequestCreateIn(BaseModel):
+    receiver_id: UUID
+    message: str | None = Field(default=None, max_length=200)
+
+    @field_validator("message")
+    @classmethod
+    def strip_message(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped if stripped else None
+
+
+class RequestUserOut(BaseModel):
+    user_id: UUID
+    username: str
+    avatar_url: str | None = None
+
+
+class TrainingRequestOut(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: UUID
+    from_user: RequestUserOut = Field(alias="from", serialization_alias="from")
+    to_user: RequestUserOut = Field(alias="to", serialization_alias="to")
+    message: str | None
+    status: RequestStatus
+    created_at: datetime
+    from_muscle_group: str | None = None
+    distance_label: str | None = None
+
+
+class TrainingRequestAcceptOut(BaseModel):
+    request_id: UUID
+    status: Literal["accepted"] = "accepted"
+    shared_session_id: UUID
+    partner: RequestUserOut
+
+
+class TrainingRequestActionOut(BaseModel):
+    status: Literal["rejected", "cancelled"]
+
+
+class LiveSetIn(BaseModel):
+    weight_kg: float | None = Field(default=None, ge=0, le=9999.99)
+    reps: int | None = Field(default=None, ge=0, le=999)
+    completed: bool = False
+
+
+class LiveExerciseIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    sets: list[LiveSetIn] = Field(default_factory=list, max_length=50)
+
+
+class LiveProgressIn(BaseModel):
+    exercises: list[LiveExerciseIn] = Field(default_factory=list, max_length=40)
+    current_exercise: str | None = Field(default=None, max_length=120)
+    completed_sets: int = Field(default=0, ge=0, le=999)
+    total_sets: int = Field(default=0, ge=0, le=999)
+    resting_until: datetime | None = None
+
+    @field_validator("current_exercise")
+    @classmethod
+    def strip_exercise(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped if stripped else None
+
+
+class PartnerProgressOut(BaseModel):
+    workout_started_at: datetime
+    exercises: list[LiveExerciseIn]
+    current_exercise: str | None
     completed_sets: int
-    total_volume_kg: float
+    total_sets: int
+    resting_until: datetime | None
+    updated_at: datetime | None
 
 
-class GroupFeedResponse(BaseModel):
-    items: list[GroupFeedWorkoutOut]
-    total: int
+class SharedSessionOut(BaseModel):
+    id: UUID
+    partner: RequestUserOut
+    started_at: datetime
+    partner_status: Literal["training", "finished", "left"]
+    partner_progress: PartnerProgressOut | None
 
 
-class GroupRankingEntryOut(BaseModel):
-    rank: int
-    user: GroupUserOut
-    role: GroupRole
-    workouts_count: int
-    total_volume_kg: float
-    total_duration_seconds: int
+class SharedSessionStatusOut(BaseModel):
+    session: SharedSessionOut | None
 
 
-class GroupWeeklyRankingOut(BaseModel):
-    group_id: UUID
-    week_start: date
-    week_end: date
-    items: list[GroupRankingEntryOut]
+class WorkoutInviteCreateIn(BaseModel):
+    receiver_id: UUID
 
 
-GroupListScope = Literal["mine", "discover"]
+class WorkoutInviteOut(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: UUID
+    from_user: RequestUserOut = Field(alias="from", serialization_alias="from")
+    to_user: RequestUserOut = Field(alias="to", serialization_alias="to")
+    routine_name: str | None
+    exercise_count: int
+    muscle_groups: list[str]
+    status: RequestStatus
+    created_at: datetime
+
+
+class WorkoutInviteAcceptIn(BaseModel):
+    discard_active: bool = False
+
+
+class WorkoutInviteAcceptOut(BaseModel):
+    workout: WorkoutStartOut
+    shared_session_id: UUID
+    partner: RequestUserOut
+
+
+class PartnerCandidateOut(BaseModel):
+    user_id: UUID
+    username: str
+    display_name: str | None
+    avatar_url: str | None = None
+    is_friend: bool = False
+    sessions_together: int
+    last_trained_at: datetime | None

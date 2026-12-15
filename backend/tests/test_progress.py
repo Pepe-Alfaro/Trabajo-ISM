@@ -75,8 +75,24 @@ def test_progress_empty_and_grouping(auth_client):
     bp = bench_prog.json()
     assert bp["exercise"] == {"id": bench_id, "name": "Press banca"}
     assert bp["points"] == [
-        {"workout_id": str(w1.id), "date": "2026-11-01", "max_weight_kg": 80.0},
-        {"workout_id": str(w2.id), "date": "2026-11-05", "max_weight_kg": 85.0},
+        {
+            "workout_id": str(w1.id),
+            "date": "2026-11-01",
+            "max_weight_kg": 80.0,
+            "best_set_weight_kg": 80.0,
+            "best_set_reps": 8,
+            "estimated_1rm_kg": 101.3,
+            "volume_kg": 640.0,
+        },
+        {
+            "workout_id": str(w2.id),
+            "date": "2026-11-05",
+            "max_weight_kg": 85.0,
+            "best_set_weight_kg": 85.0,
+            "best_set_reps": 5,
+            "estimated_1rm_kg": 99.2,
+            "volume_kg": 920.0,
+        },
     ]
     assert bp["best_kg"] == 85.0
     assert bp["last_kg"] == 85.0
@@ -88,6 +104,8 @@ def test_progress_empty_and_grouping(auth_client):
     assert pull_prog["best_kg"] == 0.0
     assert pull_prog["last_kg"] == 0.0
     assert pull_prog["has_weight_data"] is False
+    assert pull_prog["points"][0]["estimated_1rm_kg"] == 0.0
+    assert pull_prog["points"][0]["best_set_reps"] == 10
 
     # Exercise never completed by this user -> 200 with points: []
     squat_prog = authed.get(f"/api/v1/progress/exercises/{squat_id}")

@@ -11,6 +11,7 @@ from app.db.models.routine_exercise import RoutineExercise
 from app.db.models.workout import Workout, WorkoutStatus
 from app.db.models.workout_exercise import WorkoutExercise
 from app.db.models.workout_set import WorkoutSet
+from app.utils import workouts_service
 
 
 def test_start_workout_requires_auth(client: TestClient) -> None:
@@ -236,3 +237,33 @@ def test_start_workout_conflict_when_active_exists(
     detail = second.json()["detail"]
     assert detail["code"] == "ACTIVE_WORKOUT_EXISTS"
     assert detail["active_workout_id"] == active_id
+
+
+def test_start_workout_conflict_on_concurrent_start(
+    client: TestClient, make_user, auth_headers, monkeypatch
+) -> None:
+    user = make_user("carlos_race")
+    first = client.post(
+        "/api/v1/workouts",
+        json={"routine_id": None},
+        headers=auth_headers(user),
+    )
+    assert first.status_code == 201
+
+    get_active = workouts_service._get_active
+    calls: list[uuid.UUID] = []
+
+    def miss_first_check(db, user_id):
+        calls.append(user_id)
+        return None if len(calls) == 1 else get_active(db, user_id)
+
+    monkeypatch.setattr(workouts_service, "_get_active", miss_first_check)
+    second = client.post(
+        "/api/v1/workouts",
+        json={"routine_id": None},
+        headers=auth_headers(user),
+    )
+    assert second.status_code == 409
+    detail = second.json()["detail"]
+    assert detail["code"] == "ACTIVE_WORKOUT_EXISTS"
+    assert detail["active_workout_id"] == first.json()["id"]

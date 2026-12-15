@@ -1,4 +1,5 @@
 import secrets
+from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -11,16 +12,21 @@ from app.core.errors import AppError
 from app.db.base import (
     CommunityGroup,
     CommunityGroupMember,
+    Exercise,
     GroupRole,
+    MuscleGroup,
     User,
     Workout,
     WorkoutExercise,
     WorkoutSet,
     WorkoutStatus,
 )
-from app.models.social import (
+from app.models.auth import avatar_url_for
+from app.models.exercises import MuscleGroupOut
+from app.models.groups import (
     GroupCreateIn,
     GroupDetailOut,
+    GroupFeedExerciseOut,
     GroupFeedResponse,
     GroupFeedWorkoutOut,
     GroupListItemOut,
@@ -41,6 +47,20 @@ INVITE_CODE_CONSTRAINT = "uq_community_groups_invite_code"
 
 def _generate_invite_code() -> str:
     return "".join(secrets.choice(INVITE_ALPHABET) for _ in range(INVITE_CODE_LENGTH))
+
+
+def _to_group_user(
+    user_id: UUID,
+    username: str,
+    display_name: str | None,
+    avatar_updated_at: datetime | None,
+) -> GroupUserOut:
+    return GroupUserOut(
+        id=user_id,
+        username=username,
+        display_name=display_name,
+        avatar_url=avatar_url_for(user_id, avatar_updated_at),
+    )
 
 
 def _completed_volume_expr():
@@ -127,7 +147,12 @@ def _build_group_detail(
 
     members = [
         GroupMemberOut(
-            user=GroupUserOut.model_validate(member_user),
+            user=_to_group_user(
+                member_user.id,
+                member_user.username,
+                member_user.display_name,
+                member_user.avatar_updated_at,
+            ),
             role=member.role,
             joined_at=member.joined_at,
         )
@@ -175,6 +200,52 @@ def _current_week_bounds(week_offset: int = 0) -> tuple[datetime, datetime]:
     week_start = monday + timedelta(weeks=week_offset)
     week_end = week_start + timedelta(days=7)
     return week_start, week_end
+
+
+def _fetch_feed_exercises(
+    db: Session, workout_ids: list[UUID]
+) -> dict[UUID, list[GroupFeedExerciseOut]]:
+    result: dict[UUID, list[GroupFeedExerciseOut]] = defaultdict(list)
+    if not workout_ids:
+        return result
+
+    completed_sets_expr = func.count(case((WorkoutSet.completed.is_(True), WorkoutSet.id)))
+    max_weight_expr = func.coalesce(
+        func.max(case((WorkoutSet.completed.is_(True), WorkoutSet.weight_kg), else_=None)),
+        0,
+    )
+
+    rows = db.execute(
+        select(
+            WorkoutExercise.workout_id,
+            Exercise.id.label("exercise_id"),
+            Exercise.name.label("exercise_name"),
+            MuscleGroup.id.label("mg_id"),
+            MuscleGroup.name.label("mg_name"),
+            completed_sets_expr.label("completed_sets"),
+            _completed_volume_expr().label("total_volume_kg"),
+            max_weight_expr.label("max_weight_kg"),
+        )
+        .join(Exercise, Exercise.id == WorkoutExercise.exercise_id)
+        .join(MuscleGroup, MuscleGroup.id == Exercise.muscle_group_id)
+        .outerjoin(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
+        .where(WorkoutExercise.workout_id.in_(workout_ids))
+        .group_by(WorkoutExercise.id, Exercise.id, MuscleGroup.id)
+        .order_by(WorkoutExercise.workout_id, WorkoutExercise.position.asc())
+    ).all()
+
+    for row in rows:
+        result[row.workout_id].append(
+            GroupFeedExerciseOut(
+                id=row.exercise_id,
+                name=row.exercise_name,
+                muscle_group=MuscleGroupOut(id=row.mg_id, name=row.mg_name),
+                completed_sets=row.completed_sets,
+                total_volume_kg=round(float(row.total_volume_kg), 2),
+                max_weight_kg=float(row.max_weight_kg),
+            )
+        )
+    return result
 
 
 def create_group(db: Session, user_id: UUID, data: GroupCreateIn) -> GroupDetailOut:
@@ -421,7 +492,6 @@ def get_group_feed(
     total = db.scalar(select(func.count()).select_from(Workout).where(*base_filter)) or 0
 
     completed_sets_expr = func.count(case((WorkoutSet.completed.is_(True), WorkoutSet.id)))
-    volume_expr = _completed_volume_expr()
 
     rows = db.execute(
         select(
@@ -433,9 +503,10 @@ def get_group_feed(
             User.id.label("user_id"),
             User.username,
             User.display_name,
+            User.avatar_updated_at,
             func.count(func.distinct(WorkoutExercise.id)).label("exercise_count"),
             completed_sets_expr.label("completed_sets"),
-            volume_expr.label("total_volume_kg"),
+            _completed_volume_expr().label("total_volume_kg"),
         )
         .join(User, User.id == Workout.user_id)
         .outerjoin(WorkoutExercise, WorkoutExercise.workout_id == Workout.id)
@@ -447,13 +518,13 @@ def get_group_feed(
         .offset(offset)
     ).all()
 
+    exercises_by_workout = _fetch_feed_exercises(db, [row.workout_id for row in rows])
+
     items = [
         GroupFeedWorkoutOut(
             workout_id=row.workout_id,
-            user=GroupUserOut(
-                id=row.user_id,
-                username=row.username,
-                display_name=row.display_name,
+            user=_to_group_user(
+                row.user_id, row.username, row.display_name, row.avatar_updated_at
             ),
             routine_name=row.routine_name,
             started_at=row.started_at,
@@ -461,7 +532,8 @@ def get_group_feed(
             duration_seconds=row.duration_seconds or 0,
             exercise_count=row.exercise_count,
             completed_sets=row.completed_sets,
-            total_volume_kg=float(row.total_volume_kg),
+            total_volume_kg=round(float(row.total_volume_kg), 2),
+            exercises=exercises_by_workout.get(row.workout_id, []),
         )
         for row in rows
     ]
@@ -506,6 +578,7 @@ def get_group_weekly_ranking(
             User.id,
             User.username,
             User.display_name,
+            User.avatar_updated_at,
             CommunityGroupMember.role,
             workouts_count_expr.label("workouts_count"),
             total_volume_expr.label("total_volume_kg"),
@@ -534,14 +607,12 @@ def get_group_weekly_ranking(
     items = [
         GroupRankingEntryOut(
             rank=position,
-            user=GroupUserOut(
-                id=row.id,
-                username=row.username,
-                display_name=row.display_name,
+            user=_to_group_user(
+                row.id, row.username, row.display_name, row.avatar_updated_at
             ),
             role=row.role,
             workouts_count=row.workouts_count,
-            total_volume_kg=float(row.total_volume_kg),
+            total_volume_kg=round(float(row.total_volume_kg), 2),
             total_duration_seconds=int(row.total_duration_seconds),
         )
         for position, row in enumerate(rows, start=1)

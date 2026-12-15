@@ -27,6 +27,10 @@ class ProgressPoint(BaseModel):
     workout_id: UUID
     date: date
     max_weight_kg: float
+    best_set_weight_kg: float
+    best_set_reps: int
+    estimated_1rm_kg: float
+    volume_kg: float
 
 
 class ExerciseProgressResponse(BaseModel):

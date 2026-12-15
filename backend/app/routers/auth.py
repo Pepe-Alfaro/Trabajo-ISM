@@ -4,7 +4,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, or_, select, update
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.deps import CurrentUser, DbSession
@@ -19,16 +18,12 @@ from app.core.security import (
 )
 from app.db.base import RefreshToken, User
 from app.models.auth import RefreshRequest, RegisterRequest, TokenResponse, UserPublic
+from app.utils import social_service
+from app.utils.accounts import TAKEN, flush_user, is_taken
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 DUMMY_PASSWORD_HASH = hash_password("dummy-password-1")
-
-TAKEN = {
-    "email": AppError(409, "EMAIL_TAKEN", "Ese correo ya está registrado", "email"),
-    "username": AppError(409, "USERNAME_TAKEN", "Ese nombre de usuario ya existe", "username"),
-}
-UNIQUE_CONSTRAINTS = {"uq_users_email_lower": "email", "uq_users_username_lower": "username"}
 
 
 def invalid_credentials() -> AppError:
@@ -51,10 +46,6 @@ def issue_tokens(db: Session, user: User) -> TokenResponse:
     )
 
 
-def is_taken(db: Session, column, value: str) -> bool:
-    return db.scalar(select(User.id).where(func.lower(column) == value.lower())) is not None
-
-
 @router.post("/register", status_code=201)
 def register(body: RegisterRequest, db: DbSession) -> TokenResponse:
     if is_taken(db, User.email, body.email):
@@ -68,13 +59,7 @@ def register(body: RegisterRequest, db: DbSession) -> TokenResponse:
         privacy_accepted_at=func.now(),
     )
     db.add(user)
-    try:
-        db.flush()
-    except IntegrityError as exc:
-        field = UNIQUE_CONSTRAINTS.get(getattr(exc.orig.diag, "constraint_name", None))
-        if field is None:
-            raise
-        raise TAKEN[field] from exc
+    flush_user(db)
     return issue_tokens(db, user)
 
 
@@ -128,3 +113,4 @@ def logout(body: RefreshRequest, user: CurrentUser, db: DbSession) -> None:
         )
         .values(revoked_at=func.now())
     )
+    social_service.deactivate_visibility(db, user.id)

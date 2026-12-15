@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "GymTracker",
+    "slug": "gymtracker-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Usamos tu ubicación solo mientras entrenas y eres visible, para mostrarte gente entrenando en tu mismo gimnasio."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Usamos tus fotos para que elijas tu foto de perfil.",
+          "cameraPermission": "Usamos la cámara para que te hagas una foto de perfil."
+        }
+      ]
+    ]
+  }
+}

@@ -35,7 +35,22 @@ uv run uvicorn app.main:app --reload
 - Comprobar que funciona: http://localhost:8000/api/v1/health (503 si la base de datos no está en marcha)
 - Documentación de la API: http://localhost:8000/docs
 
-De momento solo existe `/health`; todavía no hay frontend.
+Todas las rutas cuelgan de `/api/v1`:
+
+| Prefijo | Qué hace |
+|---|---|
+| `/auth` | registro, login, refresco de tokens y logout |
+| `/users/me` | ver y editar el perfil, cambiar la contraseña y borrar la cuenta |
+| `/muscle-groups`, `/exercises` | catálogo de ejercicios |
+| `/routines` | rutinas del usuario |
+| `/workouts` | iniciar, finalizar y descartar entrenamientos |
+| `/history` | entrenamientos finalizados |
+| `/progress` | progreso por ejercicio |
+| `/social` | visibilidad, usuarios cercanos y solicitudes para entrenar juntos |
+
+Salvo `/health`, `/auth/register`, `/auth/login` y `/auth/refresh`, todas necesitan la cabecera `Authorization: Bearer <access_token>`.
+
+Mientras la API está arrancada, cada `CLEANUP_INTERVAL_SECONDS` segundos (60 por defecto) se borran las presencias caducadas y los entrenamientos que llevan más de 12 horas activos.
 
 Para levantar la API en Docker en vez de con `uvicorn` (aplica las migraciones al arrancar):
 
@@ -52,6 +67,8 @@ uv run pytest
 ```
 
 Usan una base de datos aparte, `ism_test`, que se crea de cero en cada ejecución. La fixture `auth_client()` de `tests/conftest.py` crea un usuario y devuelve un cliente ya autenticado.
+
+Los tests de cada módulo van en `tests/test_<módulo>.py`, o en una carpeta `tests/<módulo>/` si son muchos.
 
 ## Catálogo de ejercicios
 

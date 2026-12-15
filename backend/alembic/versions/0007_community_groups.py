@@ -3,8 +3,8 @@ from typing import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0002"
-down_revision: str | Sequence[str] | None = "0001"
+revision: str = "0007"
+down_revision: str | Sequence[str] | None = "0006"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -86,4 +86,4 @@ def downgrade() -> None:
     op.drop_table("community_group_members")
     op.drop_index("ix_community_groups_is_public", table_name="community_groups")
     op.drop_table("community_groups")
-    op.execute("DROP TYPE group_role")
+    sa.Enum(name="group_role").drop(op.get_bind())

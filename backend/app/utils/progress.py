@@ -75,10 +75,18 @@ def list_progress_exercises(
     return list(grouped.values())
 
 
+def estimate_one_rep_max(weight_kg: float, reps: int) -> float:
+    if reps <= 0 or weight_kg <= 0:
+        return 0.0
+    if reps == 1:
+        return weight_kg
+    return weight_kg * (1 + reps / 30)
+
+
 def get_exercise_progress(
     db: Session, user_id: UUID, exercise_id: int
 ) -> ExerciseProgressResponse:
-    """Return chronological max-weight progression for an exercise across finished workouts."""
+    """Return the per-session progression of an exercise across finished workouts."""
     exercise = db.get(Exercise, exercise_id)
     if exercise is None:
         raise AppError(404, "EXERCISE_NOT_FOUND", "Ejercicio no encontrado")
@@ -88,7 +96,8 @@ def get_exercise_progress(
         select(
             Workout.id.label("workout_id"),
             done_at_expr.label("done_at"),
-            func.max(WorkoutSet.weight_kg).label("max_weight_kg"),
+            WorkoutSet.weight_kg,
+            WorkoutSet.reps,
         )
         .select_from(WorkoutSet)
         .join(WorkoutExercise, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
@@ -99,18 +108,36 @@ def get_exercise_progress(
             WorkoutExercise.exercise_id == exercise_id,
             WorkoutSet.completed.is_(True),
         )
-        .group_by(Workout.id, Workout.finished_at, Workout.started_at)
-        .order_by(done_at_expr.asc(), Workout.started_at.asc())
+        .order_by(done_at_expr.asc(), Workout.started_at.asc(), WorkoutSet.set_number.asc())
     )
     rows = db.execute(stmt).all()
 
+    sessions: dict[UUID, dict] = {}
+    for row in rows:
+        weight = float(row.weight_kg or 0)
+        reps = int(row.reps or 0)
+        session = sessions.setdefault(
+            row.workout_id,
+            {"done_at": row.done_at, "max": 0.0, "volume": 0.0, "best": None},
+        )
+        session["max"] = max(session["max"], weight)
+        session["volume"] += weight * reps
+        one_rm = estimate_one_rep_max(weight, reps)
+        best = session["best"]
+        if best is None or (one_rm, weight, reps) > (best[2], best[0], best[1]):
+            session["best"] = (weight, reps, one_rm)
+
     points = [
         ProgressPoint(
-            workout_id=row.workout_id,
-            date=row.done_at.astimezone(UTC).date(),
-            max_weight_kg=float(row.max_weight_kg),
+            workout_id=workout_id,
+            date=session["done_at"].astimezone(UTC).date(),
+            max_weight_kg=session["max"],
+            best_set_weight_kg=session["best"][0],
+            best_set_reps=session["best"][1],
+            estimated_1rm_kg=round(session["best"][2], 1),
+            volume_kg=round(session["volume"], 2),
         )
-        for row in rows
+        for workout_id, session in sessions.items()
     ]
 
     if points:
