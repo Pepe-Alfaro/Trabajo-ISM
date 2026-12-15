@@ -505,10 +505,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         incompleteSetsCount={incompleteSetsCount}
         loading={submittingFinish}
         onConfirm={handleConfirmFinish}
-        onDiscard={() => {
-          setFinishDialogVisible(false);
-          setDiscardDialogVisible(true);
-        }}
+        onDiscard={() => setDiscardDialogVisible(true)}
         onCancel={() => setFinishDialogVisible(false)}
       />
 

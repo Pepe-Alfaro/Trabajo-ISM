@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { font, useTheme } from '@/core/theme';
@@ -26,11 +26,19 @@ export function ActionSheet({
   onClose: () => void;
 }): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const selectedRef = useRef<(() => void) | null>(null);
+
+  const runSelected = () => {
+    const action = selectedRef.current;
+    selectedRef.current = null;
+    action?.();
+  };
 
   return (
     <BottomSheet
       visible={visible}
       onClose={onClose}
+      onExited={runSelected}
       handleGap={14}
       bottomInset={8}
       style={styles.sheet}
@@ -54,8 +62,8 @@ export function ActionSheet({
             key={option.label}
             accessibilityRole="button"
             onPress={() => {
+              selectedRef.current = option.onPress;
               onClose();
-              option.onPress();
             }}
             style={({ pressed }) => [
               styles.option,

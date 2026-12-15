@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet, Button } from '@/core/components';
@@ -27,6 +27,14 @@ export function FinishWorkoutDialog({
   onCancel,
 }: FinishWorkoutDialogProps): React.JSX.Element {
   const { colors } = useTheme();
+  const discardRef = useRef(false);
+
+  const handleExited = () => {
+    if (!discardRef.current) return;
+    discardRef.current = false;
+    onDiscard();
+  };
+
   const hasCompletedSets = completedSetsCount > 0;
 
   const message = !hasCompletedSets
@@ -36,7 +44,7 @@ export function FinishWorkoutDialog({
       : `Llevas ${formatClock(durationSeconds)} y has completado todas las series.`;
 
   return (
-    <BottomSheet visible={visible} onClose={onCancel} dismissible={!loading}>
+    <BottomSheet visible={visible} onClose={onCancel} onExited={handleExited} dismissible={!loading}>
       <Text style={[styles.title, { color: colors.text }]}>¿Terminar entrenamiento?</Text>
       <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
 
@@ -72,7 +80,10 @@ export function FinishWorkoutDialog({
         <Button
           title="Descartar entrenamiento"
           variant="dangerGhost"
-          onPress={onDiscard}
+          onPress={() => {
+            discardRef.current = true;
+            onCancel();
+          }}
           disabled={loading}
           style={styles.discard}
         />

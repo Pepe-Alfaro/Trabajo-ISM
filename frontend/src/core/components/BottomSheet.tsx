@@ -5,6 +5,7 @@ import {
   Easing,
   Modal,
   PanResponder,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -24,6 +25,7 @@ const FLICK_VELOCITY = 0.5;
 export type BottomSheetProps = {
   visible: boolean;
   onClose: () => void;
+  onExited?: () => void;
   children: React.ReactNode;
   header?: React.ReactNode;
   dismissible?: boolean;
@@ -35,6 +37,7 @@ export type BottomSheetProps = {
 export function BottomSheet({
   visible,
   onClose,
+  onExited,
   children,
   header,
   dismissible = true,
@@ -53,12 +56,20 @@ export function BottomSheet({
   const closingRef = useRef(false);
   const enteredRef = useRef(false);
   const onCloseRef = useRef(onClose);
+  const onExitedRef = useRef(onExited);
+  const wasMountedRef = useRef(false);
   const dismissibleRef = useRef(dismissible);
 
   useEffect(() => {
     onCloseRef.current = onClose;
+    onExitedRef.current = onExited;
     dismissibleRef.current = dismissible;
-  }, [onClose, dismissible]);
+  }, [onClose, onExited, dismissible]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios' && wasMountedRef.current && !mounted) onExitedRef.current?.();
+    wasMountedRef.current = mounted;
+  }, [mounted]);
 
   useEffect(() => {
     if (visible) {
@@ -154,6 +165,7 @@ export function BottomSheet({
       animationType="none"
       statusBarTranslucent
       onRequestClose={close}
+      onDismiss={() => onExitedRef.current?.()}
     >
       <View style={styles.root}>
         <Animated.View
