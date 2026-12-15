@@ -25,7 +25,7 @@ import type {
   SharedPartner,
   WorkoutStartResponse,
 } from './types';
-import { createLocalId, isLikelyNetworkError } from './utils';
+import { createLocalId, isLikelyNetworkError, isStaleWorkout } from './utils';
 
 const STORAGE_KEY = 'gymtracker-active-workout';
 const DEFAULT_REST_SECONDS = 90;
@@ -78,7 +78,8 @@ type WorkoutStore = ActiveWorkoutState & {
   retryPendingFinish: () => Promise<FinishWorkoutResponse | null>;
   discardWorkout: () => Promise<void>;
   setSharedPartner: (partner: SharedPartner | null) => void;
-  recoverOnAppStart: () => Promise<void>;
+  dropStaleWorkout: () => Promise<boolean>;
+  recoverOnAppStart: () => Promise<boolean>;
   discardRemoteActiveWorkout: () => Promise<void>;
   dismissRemoteActiveConflict: () => void;
 };
@@ -632,21 +633,35 @@ export const useWorkoutStore = create<WorkoutStore>()(
         set({ sharedPartner: partner });
       },
 
+      dropStaleWorkout: async () => {
+        const { workoutId, startedAt } = get();
+        if (!workoutId || !isStaleWorkout(startedAt)) return false;
+        await cancelAllRestNotifications();
+        await get().discardWorkout();
+        return true;
+      },
+
       recoverOnAppStart: async () => {
         if (get().pendingFinish) {
           await get().retryPendingFinish();
         }
-        if (get().workoutId) {
-          return;
-        }
+        let dropped = await get().dropStaleWorkout();
+        const localId = get().workoutId;
         try {
           const remote = await getActiveWorkoutRequest();
+          if (get().workoutId !== localId || (remote?.id ?? null) === localId) return dropped;
+          if (localId) {
+            await cancelAllRestNotifications();
+            set((state) => clearActiveSessionPreservePending(state));
+            dropped = true;
+          }
           if (remote) {
             set({ remoteActiveConflictId: remote.id });
           }
         } catch {
-          // Ignore network errors during background recovery check
+          return dropped;
         }
+        return dropped;
       },
 
       discardRemoteActiveWorkout: async () => {

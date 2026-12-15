@@ -1,5 +1,7 @@
 import { isApiError } from '@/core/api';
 
+const MAX_WORKOUT_SECONDS = 12 * 60 * 60;
+
 let idCounter = 0;
 
 export function createLocalId(prefix: string): string {
@@ -12,6 +14,10 @@ export function computeElapsedSeconds(startedAt: string | null): number {
   const startedMs = new Date(startedAt).getTime();
   if (!Number.isFinite(startedMs)) return 0;
   return Math.max(0, Math.floor((Date.now() - startedMs) / 1000));
+}
+
+export function isStaleWorkout(startedAt: string | null): boolean {
+  return computeElapsedSeconds(startedAt) >= MAX_WORKOUT_SECONDS;
 }
 
 export function formatElapsedTime(totalSeconds: number): string {
