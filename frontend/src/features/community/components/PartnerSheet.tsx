@@ -1,6 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef } from 'react';
+import {
+  Animated,
+  Easing,
+  Modal,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, UserAvatar } from '@/core/components';
@@ -10,6 +22,9 @@ import { font, useTheme } from '@/core/theme';
 import type { LiveExercise, SharedSession } from '../types';
 
 const DETAIL_REFRESH_MS = 4_000;
+const DISMISS_DISTANCE = 110;
+const DISMISS_VELOCITY = 0.6;
+const DISMISS_OVERSCROLL = 60;
 
 function formatAgo(seconds: number): string {
   if (seconds < 10) return 'ahora mismo';
@@ -101,7 +116,55 @@ export function PartnerSheet({
 }): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const accent = isDark ? colors.primary : colors.primaryStrong;
+  const translateY = useRef(new Animated.Value(height)).current;
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (visible) translateY.setValue(height);
+  }, [visible, height, translateY]);
+
+  const { dismiss, settle, panHandlers } = useMemo(() => {
+    const settle = () => {
+      Animated.spring(translateY, {
+        toValue: 0,
+        damping: 32,
+        stiffness: 320,
+        mass: 1,
+        useNativeDriver: false,
+      }).start();
+    };
+    const dismiss = () => {
+      Animated.timing(translateY, {
+        toValue: height,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }).start(({ finished }) => {
+        if (finished) onCloseRef.current();
+      });
+    };
+    const responder = PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dy) > 4,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => translateY.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        const flicked = g.dy > 0 && g.vy > DISMISS_VELOCITY;
+        const draggedFar = g.dy > DISMISS_DISTANCE && g.vy > -DISMISS_VELOCITY;
+        if (flicked || draggedFar) dismiss();
+        else settle();
+      },
+      onPanResponderTerminate: settle,
+    });
+    return { dismiss, settle, panHandlers: responder.panHandlers };
+  }, [height, translateY]);
 
   useEffect(() => {
     if (!visible) return;
@@ -137,47 +200,55 @@ export function PartnerSheet({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="fade"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onShow={settle}
+      onRequestClose={dismiss}
     >
       <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
-        <Pressable style={styles.dismissArea} onPress={onClose} accessibilityLabel="Cerrar" />
-        <View
-          style={[
-            styles.sheet,
-            { backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, 16) + 8 },
-          ]}
+        <Pressable style={styles.dismissArea} onPress={dismiss} accessibilityLabel="Cerrar" />
+        <Animated.View
+          style={[styles.sheet, { backgroundColor: colors.surface, transform: [{ translateY }] }]}
         >
-          <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
-          <View style={styles.header}>
-            <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-              <UserAvatar name={username} url={session.partner.avatar_url} size={52} tone="primary" />
+          <View {...panHandlers} style={styles.dragArea}>
+            <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
+            <View style={styles.header}>
+              <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+                <UserAvatar name={username} url={session.partner.avatar_url} size={52} tone="primary" />
+              </View>
+              <View style={styles.headerText}>
+                <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+                  @{username}
+                </Text>
+                <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                  {status === 'training'
+                    ? `Entrenando · ${formatClock(elapsed)}`
+                    : status === 'finished'
+                      ? 'Ha terminado su entreno'
+                      : 'Ha salido de la sesión'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={dismiss}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+                hitSlop={8}
+                style={[styles.closeButton, { backgroundColor: colors.surfaceVariant }]}
+              >
+                <Ionicons name="close" size={20} color={colors.text} />
+              </Pressable>
             </View>
-            <View style={styles.headerText}>
-              <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-                @{username}
-              </Text>
-              <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                {status === 'training'
-                  ? `Entrenando · ${formatClock(elapsed)}`
-                  : status === 'finished'
-                    ? 'Ha terminado su entreno'
-                    : 'Ha salido de la sesión'}
-              </Text>
-            </View>
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Cerrar"
-              hitSlop={8}
-              style={[styles.closeButton, { backgroundColor: colors.surfaceVariant }]}
-            >
-              <Ionicons name="close" size={20} color={colors.text} />
-            </Pressable>
           </View>
 
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+          <ScrollView
+            alwaysBounceVertical={false}
+            style={styles.scroll}
+            contentContainerStyle={{ paddingBottom: Platform.OS === 'ios' ? 6 : insets.bottom + 4 }}
+            showsVerticalScrollIndicator={false}
+            onScrollEndDrag={(e) => {
+              if (e.nativeEvent.contentOffset.y < -DISMISS_OVERSCROLL) dismiss();
+            }}
+          >
             {status === 'training' ? (
               <View
                 style={[
@@ -246,17 +317,17 @@ export function PartnerSheet({
                 Actualizado {formatAgo(updatedAgo)}
               </Text>
             ) : null}
-          </ScrollView>
 
-          {status === 'training' ? (
-            <Button
-              title="Salir de la sesión"
-              variant="dangerGhost"
-              onPress={onLeave}
-              style={styles.leave}
-            />
-          ) : null}
-        </View>
+            {status === 'training' ? (
+              <Button
+                title="Salir de la sesión"
+                variant="dangerGhost"
+                size="md"
+                onPress={onLeave}
+              />
+            ) : null}
+          </ScrollView>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -275,7 +346,11 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
+    overflow: 'hidden',
+  },
+  dragArea: {
     paddingTop: 10,
+    paddingBottom: 18,
   },
   handle: {
     width: 36,
@@ -318,10 +393,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: {
-    marginTop: 18,
-  },
-  scrollContent: {
-    paddingBottom: 12,
+    flexGrow: 0,
   },
   hero: {
     borderRadius: 20,
@@ -436,8 +508,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textAlign: 'center',
     marginTop: 16,
-  },
-  leave: {
-    marginTop: 8,
   },
 });
