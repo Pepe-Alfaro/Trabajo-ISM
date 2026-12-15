@@ -80,7 +80,11 @@ export function InviteFriendSheet({
       <Text style={[styles.section, { color: colors.textMuted }]}>
         {searching ? 'Resultados' : 'Tus amigos'}
       </Text>
-      <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        alwaysBounceVertical={false}
+        style={styles.list}
+        keyboardShouldPersistTaps="handled"
+      >
         {loading && results.length === 0 ? (
           <ActivityIndicator color={colors.primary} style={styles.loader} />
         ) : results.length === 0 ? (

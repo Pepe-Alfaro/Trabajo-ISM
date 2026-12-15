@@ -65,6 +65,7 @@ export function ChangePasswordScreen(): React.JSX.Element {
     <Screen>
       <NavBar onBack={() => navigation.goBack()} title="Cambiar contraseña" />
       <ScrollView
+        alwaysBounceVertical={false}
         contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
         keyboardShouldPersistTaps="handled"
       >

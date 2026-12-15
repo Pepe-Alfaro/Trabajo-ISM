@@ -131,7 +131,11 @@ export function ExerciseProgressScreen(): React.JSX.Element {
     const deltaPositive = summary.delta >= 0;
 
     return (
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        alwaysBounceVertical={false}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
           {name}
         </Text>

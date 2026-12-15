@@ -37,6 +37,7 @@ export function Screen({
       >
         {scroll ? (
           <ScrollView
+            alwaysBounceVertical={false}
             style={styles.flex}
             contentContainerStyle={[styles.scrollContent, contentContainerStyle]}
             keyboardShouldPersistTaps="handled"

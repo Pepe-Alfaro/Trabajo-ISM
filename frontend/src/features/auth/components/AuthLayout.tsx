@@ -40,6 +40,7 @@ export function AuthLayout({
       >
         <NavBar onBack={onBack} />
         <ScrollView
+          alwaysBounceVertical={false}
           style={styles.flex}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"

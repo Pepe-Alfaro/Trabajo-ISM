@@ -189,6 +189,7 @@ export function RoutineDetailScreen(): React.JSX.Element {
     <Screen>
       {header}
       <FlatList
+        alwaysBounceVertical={false}
         data={exercises}
         keyExtractor={(item) => item.id}
         renderItem={renderExercise}

@@ -119,7 +119,11 @@ export function AddFriendsScreen(): React.JSX.Element {
   return (
     <Screen>
       <NavBar onBack={() => navigation.goBack()} title="Añadir amigos" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        alwaysBounceVertical={false}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         <SearchField
           value={query}
           onChangeText={setQuery}
