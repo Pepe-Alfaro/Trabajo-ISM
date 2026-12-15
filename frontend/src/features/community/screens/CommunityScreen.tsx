@@ -21,6 +21,7 @@ import {
   LargeTitle,
   Overline,
   Screen,
+  TextAction,
   useToast,
 } from '@/core/components';
 import { formatRelativeDays, pluralize } from '@/core/format';
@@ -37,12 +38,14 @@ import {
   sendFriendRequest,
 } from '../api';
 import { useCommunity } from '../CommunityContext';
+import { CreateGroupSheet } from '../components/CreateGroupModal';
 import { InviteFriendSheet } from '../components/InviteSheets';
 import { PersonRow, PillButton } from '../components/PersonRow';
 import { RoutinePickerSheet, type RoutineChoice } from '../components/RoutinePickerSheet';
 import { PendingInviteCard } from '../components/TrainTogether';
+import { listGroups } from '../groupsApi';
 import { getCurrentLocationCoords } from '../location';
-import type { Friend, NearbyUser, PartnerCandidate } from '../types';
+import type { Friend, GroupListItem, NearbyUser, PartnerCandidate } from '../types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -88,6 +91,8 @@ export function CommunityScreen(): React.JSX.Element {
 
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [nearby, setNearby] = useState<NearbyUser[] | null>(null);
+  const [myGroups, setMyGroups] = useState<GroupListItem[] | null>(null);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [pickFriendOpen, setPickFriendOpen] = useState(false);
   const [trainFriend, setTrainFriend] = useState<PartnerCandidate | null>(null);
@@ -117,9 +122,23 @@ export function CommunityScreen(): React.JSX.Element {
     }
   }, [isVisible]);
 
+  const loadGroups = useCallback(async () => {
+    try {
+      const res = await listGroups('mine', undefined, 20, 0);
+      setMyGroups(res.items);
+    } catch {
+      setMyGroups((prev) => prev ?? []);
+    }
+  }, []);
+
   const loadAll = useCallback(async () => {
-    await Promise.all([loadFriends(), loadNearby(), community.reloadFriendRequests()]);
-  }, [community, loadFriends, loadNearby]);
+    await Promise.all([
+      loadFriends(),
+      loadNearby(),
+      loadGroups(),
+      community.reloadFriendRequests(),
+    ]);
+  }, [community, loadFriends, loadGroups, loadNearby]);
 
   const loadAllRef = useRef(loadAll);
   loadAllRef.current = loadAll;
@@ -393,6 +412,82 @@ export function CommunityScreen(): React.JSX.Element {
           </>
         ) : null}
 
+        <View style={styles.sectionHeader}>
+          <Overline>
+            Grupos{myGroups && myGroups.length > 0 ? ` · ${myGroups.length}` : ''}
+          </Overline>
+          <View style={styles.sectionActions}>
+            <TextAction
+              label="Explorar"
+              tone="muted"
+              onPress={() => navigation.navigate('GroupsExplore')}
+            />
+            <TextAction
+              label="Crear"
+              tone="primary"
+              onPress={() => setCreateGroupOpen(true)}
+            />
+          </View>
+        </View>
+        <View style={[styles.group, { backgroundColor: colors.surface }]}>
+          {myGroups === null ? (
+            <ActivityIndicator color={colors.textMuted} style={styles.loader} />
+          ) : myGroups.length === 0 ? (
+            <View style={styles.emptyFriends}>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                Entrena con tu grupo
+              </Text>
+              <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
+                Crea un grupo o únete con un código para ver qué entrenamientos termina cada uno y
+                seguir el ranking semanal.
+              </Text>
+              <View style={styles.actions}>
+                <PillButton label="Crear grupo" onPress={() => setCreateGroupOpen(true)} />
+                <PillButton
+                  label="Explorar / Unirse"
+                  tone="neutral"
+                  onPress={() => navigation.navigate('GroupsExplore')}
+                />
+              </View>
+            </View>
+          ) : (
+            myGroups.map((grp, index) => (
+              <Pressable
+                key={grp.id}
+                onPress={() => navigation.navigate('GroupDetail', { groupId: grp.id })}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.groupRow,
+                  {
+                    borderTopColor: colors.border,
+                    borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+                    backgroundColor: pressed ? colors.surfaceVariant : 'transparent',
+                  },
+                ]}
+              >
+                <View style={[styles.groupBadgeIcon, { backgroundColor: colors.primarySoft }]}>
+                  <Ionicons
+                    name={grp.is_public ? 'people' : 'lock-closed'}
+                    size={19}
+                    color={colors.primaryStrong}
+                  />
+                </View>
+                <View style={styles.groupRowText}>
+                  <Text style={[styles.groupRowTitle, { color: colors.text }]} numberOfLines={1}>
+                    {grp.name}
+                  </Text>
+                  <Text style={[styles.groupRowMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+                    {pluralize(grp.member_count, 'miembro', 'miembros')}
+                    {grp.is_public ? ' · Público' : ' · Privado'}
+                    {grp.my_role === 'admin' ? ' · Admin' : ''}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+              </Pressable>
+            ))
+          )}
+        </View>
+
         <Overline style={styles.section}>
           Cerca de ti{nearby && nearby.length > 0 ? ` · ${nearby.length}` : ''}
         </Overline>
@@ -499,6 +594,15 @@ export function CommunityScreen(): React.JSX.Element {
         </View>
       </ScrollView>
 
+      <CreateGroupSheet
+        visible={createGroupOpen}
+        onClose={() => setCreateGroupOpen(false)}
+        onCreated={(created) => {
+          setCreateGroupOpen(false);
+          void loadGroups();
+          navigation.navigate('GroupDetail', { groupId: created.id });
+        }}
+      />
       <InviteFriendSheet
         visible={pickFriendOpen}
         routineName={null}
@@ -699,10 +803,49 @@ const styles = StyleSheet.create({
     marginTop: 24,
     marginBottom: 8,
   },
+  sectionHeader: {
+    marginHorizontal: 20,
+    marginTop: 24,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
   group: {
     marginHorizontal: 16,
     borderRadius: 20,
     overflow: 'hidden',
+  },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  groupBadgeIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  groupRowText: {
+    flex: 1,
+    gap: 2,
+  },
+  groupRowTitle: {
+    ...font('600'),
+    fontSize: 16,
+  },
+  groupRowMeta: {
+    ...font('400'),
+    fontSize: 13,
   },
   actions: {
     flexDirection: 'row',
