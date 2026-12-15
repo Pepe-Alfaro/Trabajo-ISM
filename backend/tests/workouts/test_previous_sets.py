@@ -162,6 +162,59 @@ def test_previous_sets_returns_latest_finished_and_ignores_active_or_other_users
     }
 
 
+def test_previous_sets_fill_gaps_from_older_workouts_and_skip_drop_sets(
+    client: TestClient, db_session: Session, make_user, auth_headers
+) -> None:
+    user = make_user("carlos_prev_drop")
+    pulldown = Exercise(name="Jalón al pecho", muscle_group_id=2, equipment="polea", is_bodyweight=False)
+    db_session.add(pulldown)
+    db_session.flush()
+    now = datetime.now(UTC)
+
+    def finished(days_ago: int, sets: list[tuple[int, str, int, bool]]) -> None:
+        workout = Workout(
+            id=uuid.uuid4(),
+            user_id=user.id,
+            status=WorkoutStatus.finished,
+            started_at=now - timedelta(days=days_ago, hours=1),
+            finished_at=now - timedelta(days=days_ago),
+            duration_seconds=3600,
+        )
+        db_session.add(workout)
+        db_session.flush()
+        we = WorkoutExercise(id=uuid.uuid4(), workout_id=workout.id, exercise_id=pulldown.id, position=0)
+        db_session.add(we)
+        db_session.flush()
+        for number, weight, reps, is_drop in sets:
+            db_session.add(
+                WorkoutSet(
+                    id=uuid.uuid4(),
+                    workout_exercise_id=we.id,
+                    set_number=number,
+                    weight_kg=Decimal(weight),
+                    reps=reps,
+                    completed=True,
+                    is_drop=is_drop,
+                )
+            )
+        db_session.flush()
+
+    finished(7, [(1, "40", 10, False), (2, "40", 10, False), (3, "40", 9, False)])
+    finished(1, [(1, "40", 10, False), (2, "45", 4, False), (3, "35", 6, True)])
+
+    res = client.get(
+        f"/api/v1/workouts/previous?exercise_ids={pulldown.id}", headers=auth_headers(user)
+    )
+    assert res.status_code == 200
+    assert res.json() == {
+        str(pulldown.id): [
+            {"set_number": 1, "weight_kg": 40.0, "reps": 10},
+            {"set_number": 2, "weight_kg": 45.0, "reps": 4},
+            {"set_number": 3, "weight_kg": 40.0, "reps": 9},
+        ]
+    }
+
+
 def test_previous_sets_empty_query_returns_empty_dict(
     client: TestClient, make_user, auth_headers
 ) -> None:

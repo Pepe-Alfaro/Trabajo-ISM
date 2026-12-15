@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { isApiError } from '@/core/api';
 import { useToast } from '@/core/components';
+import { haptics } from '@/core/haptics';
 import { loadSharedWorkout, useWorkoutStore } from '@/features/workout/store';
 
 import { acceptInvite, cancelInvite, listInvites, rejectInvite, sendInvite } from '../api';
@@ -135,6 +136,7 @@ export function useWorkoutInvites({
           username: res.partner.username,
         });
         onSessionStartedRef.current(res.shared_session_id);
+        haptics.success();
         showToast({ message: `Entrenando con @${res.partner.username}`, type: 'success' });
         setReceived((prev) => prev.filter((item) => item.id !== incomingInvite.id));
       } catch (err) {

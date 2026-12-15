@@ -8,6 +8,7 @@ import { listRoutines } from '@/features/routines/api';
 import type { RoutineSummary } from '@/features/routines/types';
 
 import type { PartnerCandidate } from '../types';
+import { LoadError } from './LoadError';
 import { Avatar, Sheet } from './SocialPopups';
 
 export type RoutineChoice = { kind: 'routine'; id: string } | { kind: 'free' } | { kind: 'new' };
@@ -23,21 +24,24 @@ export function RoutinePickerSheet({
 }): React.JSX.Element {
   const { colors } = useTheme();
   const [routines, setRoutines] = useState<RoutineSummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!friend) return;
     let cancelled = false;
+    setFailed(false);
     listRoutines()
       .then((items) => {
         if (!cancelled) setRoutines(items);
       })
       .catch(() => {
-        if (!cancelled) setRoutines([]);
+        if (!cancelled) setFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [friend]);
+  }, [friend, attempt]);
 
   const option = (
     key: string,
@@ -95,7 +99,12 @@ export function RoutinePickerSheet({
             contentContainerStyle={styles.listContent}
           >
             {option('new', 'add', 'Crear rutina nueva', 'Diseñadla ahora y empezad', { kind: 'new' }, true)}
-            {routines === null ? (
+            {routines === null && failed ? (
+              <LoadError
+                message="No se han podido cargar tus rutinas."
+                onRetry={() => setAttempt((n) => n + 1)}
+              />
+            ) : routines === null ? (
               <ActivityIndicator color={colors.primary} style={styles.loader} />
             ) : (
               routines.map((routine) =>

@@ -1,5 +1,7 @@
 import { isApiError } from '@/core/api';
 
+const MAX_WORKOUT_SECONDS = 12 * 60 * 60;
+
 let idCounter = 0;
 
 export function createLocalId(prefix: string): string {
@@ -12,6 +14,10 @@ export function computeElapsedSeconds(startedAt: string | null): number {
   const startedMs = new Date(startedAt).getTime();
   if (!Number.isFinite(startedMs)) return 0;
   return Math.max(0, Math.floor((Date.now() - startedMs) / 1000));
+}
+
+export function isStaleWorkout(startedAt: string | null): boolean {
+  return computeElapsedSeconds(startedAt) >= MAX_WORKOUT_SECONDS;
 }
 
 export function formatElapsedTime(totalSeconds: number): string {
@@ -54,4 +60,36 @@ export function isLikelyNetworkError(error: unknown): boolean {
     return true;
   }
   return false;
+}
+
+const BAR_KG = 20;
+const PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
+
+export function platesLabel(totalKg: number | null): string | null {
+  if (totalKg === null || totalKg <= 0) return null;
+  if (totalKg < BAR_KG) return `Menos que la barra (${BAR_KG} kg)`;
+  if (totalKg === BAR_KG) return 'Solo la barra';
+  let side = Math.round(((totalKg - BAR_KG) / 2) * 100) / 100;
+  const plates: number[] = [];
+  for (const plate of PLATES_KG) {
+    while (side >= plate) {
+      plates.push(plate);
+      side = Math.round((side - plate) * 100) / 100;
+    }
+  }
+  const list = plates.map((plate) => String(plate).replace('.', ',')).join(' + ');
+  const leftover = Math.round(side * 2 * 100) / 100;
+  return leftover > 0
+    ? `Por lado: ${list} · faltan ${String(leftover).replace('.', ',')} kg`
+    : `Por lado: ${list}`;
+}
+
+export function workingNumber(sets: { isDrop?: boolean }[], index: number): number | null {
+  if (sets[index]?.isDrop) return null;
+  return sets.slice(0, index + 1).filter((set) => !set.isDrop).length;
+}
+
+export function setLabel(sets: { isDrop?: boolean }[], index: number): string {
+  const number = workingNumber(sets, index);
+  return number === null ? 'Drop set' : `Serie ${number}`;
 }

@@ -1,9 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/core/components';
+import { BottomSheet, Button } from '@/core/components';
 import { font, useTheme } from '@/core/theme';
 
 import { formatRestSeconds } from '../utils';
@@ -42,7 +41,6 @@ export function ExerciseConfigSheet({
   onMoveDown,
 }: ExerciseConfigSheetProps): React.JSX.Element {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
 
   const [sets, setSets] = useState(initialValues.sets);
   const [reps, setReps] = useState(initialValues.reps);
@@ -57,83 +55,66 @@ export function ExerciseConfigSheet({
   }, [visible, initialValues]);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-      onRequestClose={onCancel}
-    >
-      <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onCancel}>
-        <Pressable
-          onPress={(e) => e.stopPropagation()}
-          style={[
-            styles.sheet,
-            { backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, 16) + 12 },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
-            {exerciseName}
-          </Text>
+    <BottomSheet visible={visible} onClose={onCancel}>
+      <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
+        {exerciseName}
+      </Text>
 
-          <View style={styles.controls}>
-            <StepperRow
-              label="Series"
-              displayValue={String(sets)}
-              canDecrement={sets > MIN_SETS}
-              canIncrement={sets < MAX_SETS}
-              onDecrement={() => setSets((v) => Math.max(MIN_SETS, v - 1))}
-              onIncrement={() => setSets((v) => Math.min(MAX_SETS, v + 1))}
-            />
-            <StepperRow
-              label="Repeticiones"
-              displayValue={String(reps)}
-              canDecrement={reps > MIN_REPS}
-              canIncrement={reps < MAX_REPS}
-              onDecrement={() => setReps((v) => Math.max(MIN_REPS, v - 1))}
-              onIncrement={() => setReps((v) => Math.min(MAX_REPS, v + 1))}
-            />
-            <StepperRow
-              label="Descanso"
-              displayValue={formatRestSeconds(restSeconds)}
-              canDecrement={restSeconds > MIN_REST}
-              canIncrement={restSeconds < MAX_REST}
-              onDecrement={() => setRestSeconds((v) => Math.max(MIN_REST, v - REST_STEP))}
-              onIncrement={() => setRestSeconds((v) => Math.min(MAX_REST, v + REST_STEP))}
-            />
-          </View>
+      <View style={styles.controls}>
+        <StepperRow
+          label="Series"
+          displayValue={String(sets)}
+          canDecrement={sets > MIN_SETS}
+          canIncrement={sets < MAX_SETS}
+          onDecrement={() => setSets((v) => Math.max(MIN_SETS, v - 1))}
+          onIncrement={() => setSets((v) => Math.min(MAX_SETS, v + 1))}
+        />
+        <StepperRow
+          label="Repeticiones"
+          displayValue={String(reps)}
+          canDecrement={reps > MIN_REPS}
+          canIncrement={reps < MAX_REPS}
+          onDecrement={() => setReps((v) => Math.max(MIN_REPS, v - 1))}
+          onIncrement={() => setReps((v) => Math.min(MAX_REPS, v + 1))}
+        />
+        <StepperRow
+          label="Descanso"
+          displayValue={formatRestSeconds(restSeconds)}
+          canDecrement={restSeconds > MIN_REST}
+          canIncrement={restSeconds < MAX_REST}
+          onDecrement={() => setRestSeconds((v) => Math.max(MIN_REST, v - REST_STEP))}
+          onIncrement={() => setRestSeconds((v) => Math.min(MAX_REST, v + REST_STEP))}
+        />
+      </View>
 
-          {onMoveUp || onMoveDown ? (
-            <View style={styles.moveRow}>
-              <Button
-                title="Subir"
-                variant="secondary"
-                size="md"
-                disabled={!onMoveUp}
-                onPress={() => onMoveUp?.()}
-                icon={<Ionicons name="arrow-up" size={18} color={colors.text} />}
-                style={styles.flex}
-              />
-              <Button
-                title="Bajar"
-                variant="secondary"
-                size="md"
-                disabled={!onMoveDown}
-                onPress={() => onMoveDown?.()}
-                icon={<Ionicons name="arrow-down" size={18} color={colors.text} />}
-                style={styles.flex}
-              />
-            </View>
-          ) : null}
-
+      {onMoveUp || onMoveDown ? (
+        <View style={styles.moveRow}>
           <Button
-            title="Aplicar"
-            onPress={() => onConfirm({ sets, reps, rest_seconds: restSeconds })}
+            title="Subir"
+            variant="secondary"
+            size="md"
+            disabled={!onMoveUp}
+            onPress={() => onMoveUp?.()}
+            icon={<Ionicons name="arrow-up" size={18} color={colors.text} />}
+            style={styles.flex}
           />
-        </Pressable>
-      </Pressable>
-    </Modal>
+          <Button
+            title="Bajar"
+            variant="secondary"
+            size="md"
+            disabled={!onMoveDown}
+            onPress={() => onMoveDown?.()}
+            icon={<Ionicons name="arrow-down" size={18} color={colors.text} />}
+            style={styles.flex}
+          />
+        </View>
+      ) : null}
+
+      <Button
+        title="Aplicar"
+        onPress={() => onConfirm({ sets, reps, rest_seconds: restSeconds })}
+      />
+    </BottomSheet>
   );
 }
 
@@ -190,23 +171,6 @@ function StepperRow({
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
-  },
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 18,
   },
   title: {
     ...font('700'),

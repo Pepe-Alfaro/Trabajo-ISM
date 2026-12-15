@@ -38,7 +38,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps): React.JSX.Elem
           {
             backgroundColor: colors.tabBar,
             borderTopColor: colors.tabBarBorder,
-            paddingBottom: Math.max(insets.bottom, 10),
+            paddingBottom: Math.max(insets.bottom, 10) + 6,
           },
         ]}
         accessibilityRole="tablist"

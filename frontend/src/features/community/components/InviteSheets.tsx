@@ -8,6 +8,7 @@ import { font, useTheme } from '@/core/theme';
 
 import { listPartnerCandidates } from '../api';
 import type { PartnerCandidate, WorkoutInvite } from '../types';
+import { LoadError } from './LoadError';
 import { Avatar, Sheet } from './SocialPopups';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -31,6 +32,8 @@ export function InviteFriendSheet({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PartnerCandidate[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!visible) {
@@ -43,10 +46,14 @@ export function InviteFriendSheet({
       () => {
         listPartnerCandidates(query)
           .then((items) => {
-            if (!cancelled) setResults(items);
+            if (cancelled) return;
+            setResults(items);
+            setFailed(false);
           })
           .catch(() => {
-            if (!cancelled) setResults([]);
+            if (cancelled) return;
+            setResults([]);
+            setFailed(true);
           })
           .finally(() => {
             if (!cancelled) setLoading(false);
@@ -58,7 +65,7 @@ export function InviteFriendSheet({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [visible, query]);
+  }, [visible, query, attempt]);
 
   const searching = query.trim().length > 0;
 
@@ -87,6 +94,8 @@ export function InviteFriendSheet({
       >
         {loading && results.length === 0 ? (
           <ActivityIndicator color={colors.primary} style={styles.loader} />
+        ) : failed ? (
+          <LoadError onRetry={() => setAttempt((n) => n + 1)} />
         ) : results.length === 0 ? (
           <Text style={[styles.empty, { color: colors.textSecondary }]}>
             {searching
@@ -155,7 +164,7 @@ export function IncomingInviteSheet({
   }, [invite?.id]);
 
   return (
-    <Sheet visible={invite !== null} onClose={busy ? () => undefined : onLater}>
+    <Sheet visible={invite !== null} onClose={onLater} dismissible={busy === null}>
       {invite ? (
         <>
           <View style={styles.header}>

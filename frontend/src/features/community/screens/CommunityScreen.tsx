@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Easing,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -24,6 +25,7 @@ import {
   useToast,
 } from '@/core/components';
 import { formatRelativeDays, pluralize } from '@/core/format';
+import { useReducedMotion } from '@/core/hooks';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { font, useTheme } from '@/core/theme';
 import { useWorkoutStore } from '@/features/workout/store';
@@ -38,6 +40,7 @@ import {
 } from '../api';
 import { useCommunity } from '../CommunityContext';
 import { InviteFriendSheet } from '../components/InviteSheets';
+import { LoadError } from '../components/LoadError';
 import { PersonRow, PillButton } from '../components/PersonRow';
 import { RoutinePickerSheet, type RoutineChoice } from '../components/RoutinePickerSheet';
 import { PendingInviteCard } from '../components/TrainTogether';
@@ -88,6 +91,8 @@ export function CommunityScreen(): React.JSX.Element {
 
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [nearby, setNearby] = useState<NearbyUser[] | null>(null);
+  const [friendsError, setFriendsError] = useState(false);
+  const [nearbyError, setNearbyError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [pickFriendOpen, setPickFriendOpen] = useState(false);
   const [trainFriend, setTrainFriend] = useState<PartnerCandidate | null>(null);
@@ -98,22 +103,25 @@ export function CommunityScreen(): React.JSX.Element {
   const loadFriends = useCallback(async () => {
     try {
       setFriends(await listFriends());
+      setFriendsError(false);
     } catch {
-      setFriends((prev) => prev ?? []);
+      setFriendsError(true);
     }
   }, []);
 
   const loadNearby = useCallback(async () => {
     if (!isVisible) {
       setNearby(null);
+      setNearbyError(false);
       return;
     }
     try {
       const coords = await getCurrentLocationCoords({ allowCached: true });
       setNearby(await getNearbyUsers(coords.lat, coords.lon));
+      setNearbyError(false);
     } catch (err) {
       if (isApiError(err) && err.code === 'MUST_BE_VISIBLE') setNearby(null);
-      else setNearby((prev) => prev ?? []);
+      else setNearbyError(true);
     }
   }, [isVisible]);
 
@@ -402,6 +410,8 @@ export function CommunityScreen(): React.JSX.Element {
               icon="radio-outline"
               text="Hazte visible para ver quién está entrenando en tu gimnasio."
             />
+          ) : nearby === null && nearbyError ? (
+            <LoadError onRetry={() => void loadNearby()} />
           ) : nearby === null ? (
             <ActivityIndicator color={colors.textMuted} style={styles.loader} />
           ) : nearby.length === 0 ? (
@@ -449,7 +459,12 @@ export function CommunityScreen(): React.JSX.Element {
                           />
                         </Pressable>
                       ) : relation === 'sent' ? (
-                        <Ionicons name="time-outline" size={18} color={colors.textMuted} />
+                        <Ionicons
+                          name="time-outline"
+                          size={18}
+                          color={colors.textMuted}
+                          accessibilityLabel="Solicitud enviada"
+                        />
                       ) : null}
                       {person.accepts_requests ? (
                         <PillButton
@@ -469,7 +484,9 @@ export function CommunityScreen(): React.JSX.Element {
           Amigos{friends && friends.length > 0 ? ` · ${friends.length}` : ''}
         </Overline>
         <View style={[styles.group, { backgroundColor: colors.surface }]}>
-          {friends === null ? (
+          {friends === null && friendsError ? (
+            <LoadError onRetry={() => void loadFriends()} />
+          ) : friends === null ? (
             <ActivityIndicator color={colors.textMuted} style={styles.loader} />
           ) : friends.length === 0 ? (
             <View style={styles.emptyFriends}>
@@ -560,21 +577,23 @@ function Hint({
 function VisibilityPulse({ active }: { active: boolean }): React.JSX.Element {
   const { colors } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
-    if (!active) {
+    if (!active || reducedMotion) {
       scale.setValue(1);
       return;
     }
+    const easing = Easing.inOut(Easing.sin);
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(scale, { toValue: 1.35, duration: 900, useNativeDriver: true }),
-        Animated.timing(scale, { toValue: 1, duration: 900, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1.35, duration: 900, easing, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1, duration: 900, easing, useNativeDriver: true }),
       ]),
     );
     loop.start();
     return () => loop.stop();
-  }, [active, scale]);
+  }, [active, reducedMotion, scale]);
 
   return (
     <View style={styles.pulseWrap}>

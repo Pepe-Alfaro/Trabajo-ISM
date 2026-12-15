@@ -27,6 +27,8 @@ export {
   TextAction,
 } from './ui';
 export { ActionSheet } from './ActionSheet';
+export { BottomSheet } from './BottomSheet';
+export type { BottomSheetProps } from './BottomSheet';
 export type { ActionSheetOption } from './ActionSheet';
 export { resolveAvatarUrl, UserAvatar } from './UserAvatar';
 export type { UserAvatarProps } from './UserAvatar';

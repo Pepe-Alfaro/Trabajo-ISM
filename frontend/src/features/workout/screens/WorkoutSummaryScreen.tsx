@@ -3,7 +3,8 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Screen } from '@/core/components';
-import { formatClock, formatNumber, weekdayName, formatDayMonth } from '@/core/format';
+import { formatClock, formatDayMonth, formatNumber, formatSet, weekdayName } from '@/core/format';
+import { useBottomSpace, useCountUp } from '@/core/hooks';
 import { font, useTheme } from '@/core/theme';
 
 import type { FinishWorkoutResponse } from '../types';
@@ -26,26 +27,31 @@ export function WorkoutSummaryScreen({
   onDone,
 }: WorkoutSummaryScreenProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const bottomSpace = useBottomSpace();
   const today = new Date();
   const accent = isDark ? colors.primary : colors.primaryStrong;
+  const duration = useCountUp(summary.duration_seconds);
+  const volume = useCountUp(summary.total_volume_kg);
+  const sets = useCountUp(summary.completed_sets);
+  const exercises = useCountUp(summary.exercise_count);
 
   const tiles = [
-    { label: 'Duración', value: formatClock(summary.duration_seconds), unit: null, highlight: false },
+    { label: 'Duración', value: formatClock(Math.round(duration)), unit: null, highlight: false },
     {
       label: 'Volumen',
-      value: formatNumber(summary.total_volume_kg, 0),
+      value: formatNumber(volume, 0),
       unit: 'kg',
       highlight: false,
     },
     {
       label: 'Series',
-      value: String(summary.completed_sets),
+      value: String(Math.round(sets)),
       unit: totalSets && totalSets > summary.completed_sets ? `/ ${totalSets}` : null,
       highlight: false,
     },
     {
       label: 'Ejercicios',
-      value: String(summary.exercise_count),
+      value: String(Math.round(exercises)),
       unit: null,
       highlight: true,
     },
@@ -94,6 +100,21 @@ export function WorkoutSummaryScreen({
           ))}
         </View>
 
+        {summary.records && summary.records.length > 0 ? (
+          <View style={[styles.records, { backgroundColor: colors.primarySoft }]}>
+            {summary.records.map((record) => (
+              <Text
+                key={record.exercise_id}
+                style={[styles.recordText, { color: colors.text }]}
+                numberOfLines={2}
+              >
+                <Text style={[styles.recordLabel, { color: accent }]}>Nuevo PR</Text> en{' '}
+                {record.exercise_name}: {formatSet(record.weight_kg, record.reps)}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+
         {summary.is_shared ? (
           <View style={[styles.shared, { backgroundColor: colors.surface }]}>
             <Ionicons name="people-outline" size={20} color={accent} />
@@ -104,7 +125,7 @@ export function WorkoutSummaryScreen({
         ) : null}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: bottomSpace }]}>
         <Button title="Listo" onPress={onDone} />
         <Button title="Ver en historial" variant="secondary" onPress={onViewHistory} />
       </View>
@@ -162,6 +183,20 @@ const styles = StyleSheet.create({
   tileUnit: {
     ...font('500'),
     fontSize: 15,
+  },
+  records: {
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 12,
+    gap: 8,
+  },
+  recordText: {
+    ...font('500'),
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  recordLabel: {
+    ...font('700'),
   },
   shared: {
     flexDirection: 'row',

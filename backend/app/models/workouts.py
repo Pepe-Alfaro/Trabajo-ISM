@@ -17,6 +17,7 @@ class ExerciseSummaryOut(BaseModel):
     name: str
     muscle_group: MuscleGroupOut
     is_bodyweight: bool
+    equipment: str | None = None
 
 
 class PreviousSetOut(BaseModel):
@@ -60,6 +61,7 @@ class WorkoutFinishSetIn(BaseModel):
     weight_kg: Decimal | None = Field(default=None, ge=0, le=Decimal("9999.99"))
     reps: int | None = Field(default=None, ge=0, le=32767)
     completed: bool
+    is_drop: bool = False
 
     @model_validator(mode="after")
     def validate_completed_set(self) -> "WorkoutFinishSetIn":
@@ -100,6 +102,13 @@ class WorkoutFinishIn(BaseModel):
         return value.astimezone(UTC)
 
 
+class PersonalRecordOut(BaseModel):
+    exercise_id: int
+    exercise_name: str
+    weight_kg: float
+    reps: int
+
+
 class WorkoutFinishOut(BaseModel):
     id: UUID
     duration_seconds: int
@@ -107,3 +116,4 @@ class WorkoutFinishOut(BaseModel):
     completed_sets: int
     total_volume_kg: float
     is_shared: bool
+    records: list[PersonalRecordOut] = []

@@ -32,6 +32,7 @@ class HistorySetOut(BaseModel):
     weight_kg: float
     reps: int
     completed: bool
+    is_drop: bool = False
 
 
 class HistoryExerciseBrief(BaseModel):

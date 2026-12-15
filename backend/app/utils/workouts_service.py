@@ -16,6 +16,7 @@ from app.models.workouts import (
     ActiveWorkoutOut,
     ExerciseSummaryOut,
     MuscleGroupOut,
+    PersonalRecordOut,
     PreviousSetOut,
     WorkoutFinishExerciseIn,
     WorkoutFinishIn,
@@ -33,47 +34,63 @@ from app.utils.routines import get_routine_for_workout
 def get_previous_sets(
     db: Session, user_id: UUID, exercise_ids: list[int]
 ) -> dict[int, list[PreviousSetOut]]:
-    """Return completed sets from the most recent finished workout per exercise."""
+    """Return, for each working set number, the most recent completed set of each exercise."""
     result: dict[int, list[PreviousSetOut]] = {ex_id: [] for ex_id in exercise_ids}
     if not exercise_ids:
         return result
 
-    rows = db.execute(
-        select(WorkoutExercise.exercise_id, WorkoutExercise.id)
+    working = (
+        select(
+            WorkoutExercise.exercise_id.label("exercise_id"),
+            Workout.finished_at.label("finished_at"),
+            WorkoutExercise.position.label("position"),
+            func.row_number()
+            .over(
+                partition_by=WorkoutSet.workout_exercise_id,
+                order_by=WorkoutSet.set_number.asc(),
+            )
+            .label("set_number"),
+            WorkoutSet.weight_kg.label("weight_kg"),
+            WorkoutSet.reps.label("reps"),
+        )
+        .join(WorkoutExercise, WorkoutExercise.id == WorkoutSet.workout_exercise_id)
         .join(Workout, Workout.id == WorkoutExercise.workout_id)
         .where(
             Workout.user_id == user_id,
             Workout.status == WorkoutStatus.finished,
             WorkoutExercise.exercise_id.in_(exercise_ids),
-        )
-        .order_by(Workout.finished_at.desc(), WorkoutExercise.position.asc())
-    ).all()
-
-    latest_we_by_exercise: dict[int, UUID] = {}
-    for ex_id, we_id in rows:
-        if ex_id not in latest_we_by_exercise:
-            latest_we_by_exercise[ex_id] = we_id
-
-    if not latest_we_by_exercise:
-        return result
-
-    we_to_exercise = {we_id: ex_id for ex_id, we_id in latest_we_by_exercise.items()}
-    sets = db.scalars(
-        select(WorkoutSet)
-        .where(
-            WorkoutSet.workout_exercise_id.in_(list(latest_we_by_exercise.values())),
             WorkoutSet.completed.is_(True),
+            WorkoutSet.is_drop.is_(False),
         )
-        .order_by(WorkoutSet.set_number.asc())
+        .subquery()
+    )
+    rank = (
+        func.row_number()
+        .over(
+            partition_by=(working.c.exercise_id, working.c.set_number),
+            order_by=(working.c.finished_at.desc(), working.c.position.asc()),
+        )
+        .label("rank")
+    )
+    ranked = select(
+        working.c.exercise_id,
+        working.c.set_number,
+        working.c.weight_kg,
+        working.c.reps,
+        rank,
+    ).subquery()
+    rows = db.execute(
+        select(ranked.c.exercise_id, ranked.c.set_number, ranked.c.weight_kg, ranked.c.reps)
+        .where(ranked.c.rank == 1)
+        .order_by(ranked.c.exercise_id, ranked.c.set_number)
     ).all()
 
-    for s in sets:
-        ex_id = we_to_exercise[s.workout_exercise_id]
-        result[ex_id].append(
+    for row in rows:
+        result[row.exercise_id].append(
             PreviousSetOut(
-                set_number=s.set_number,
-                weight_kg=float(s.weight_kg),
-                reps=s.reps,
+                set_number=row.set_number,
+                weight_kg=float(row.weight_kg),
+                reps=row.reps,
             )
         )
 
@@ -113,6 +130,7 @@ def build_start_out(
                         id=item.muscle_group.id, name=item.muscle_group.name
                     ),
                     is_bodyweight=item.is_bodyweight,
+                    equipment=item.equipment,
                 ),
                 position=item.position,
                 target_sets=item.sets,
@@ -229,6 +247,58 @@ def _build_finish_summary_from_db(db: Session, workout: Workout) -> WorkoutFinis
     )
 
 
+def _previous_best(db: Session, user_id: UUID, exercise_id: int, workout_id: UUID) -> tuple[Decimal, int] | None:
+    row = db.execute(
+        select(WorkoutSet.weight_kg, WorkoutSet.reps)
+        .join(WorkoutExercise, WorkoutExercise.id == WorkoutSet.workout_exercise_id)
+        .join(Workout, Workout.id == WorkoutExercise.workout_id)
+        .where(
+            Workout.user_id == user_id,
+            Workout.id != workout_id,
+            Workout.status == WorkoutStatus.finished,
+            WorkoutExercise.exercise_id == exercise_id,
+            WorkoutSet.completed.is_(True),
+        )
+        .order_by(WorkoutSet.weight_kg.desc(), WorkoutSet.reps.desc())
+        .limit(1)
+    ).first()
+    return (row.weight_kg, row.reps) if row is not None else None
+
+
+def _personal_records(
+    db: Session,
+    user_id: UUID,
+    workout_id: UUID,
+    kept_exercises: list[tuple[WorkoutFinishExerciseIn, list[WorkoutFinishSetIn]]],
+    names: dict[int, str],
+) -> list[PersonalRecordOut]:
+    best_by_exercise: dict[int, tuple[Decimal, int]] = {}
+    for ex_in, completed_sets in kept_exercises:
+        for s_in in completed_sets:
+            assert s_in.weight_kg is not None and s_in.reps is not None
+            candidate = (s_in.weight_kg.quantize(Decimal("0.01")), s_in.reps)
+            current = best_by_exercise.get(ex_in.exercise_id)
+            if current is None or candidate > current:
+                best_by_exercise[ex_in.exercise_id] = candidate
+
+    records: list[PersonalRecordOut] = []
+    for exercise_id, best in best_by_exercise.items():
+        if best[0] <= 0:
+            continue
+        previous = _previous_best(db, user_id, exercise_id, workout_id)
+        if previous is None or best <= (previous[0], previous[1]):
+            continue
+        records.append(
+            PersonalRecordOut(
+                exercise_id=exercise_id,
+                exercise_name=names.get(exercise_id, ""),
+                weight_kg=float(best[0]),
+                reps=best[1],
+            )
+        )
+    return records
+
+
 def finish_workout(
     db: Session, user_id: UUID, workout_id: UUID, data: WorkoutFinishIn
 ) -> WorkoutFinishOut:
@@ -289,6 +359,14 @@ def finish_workout(
             field="exercises",
         )
 
+    records = _personal_records(
+        db,
+        user_id,
+        workout.id,
+        kept_exercises,
+        {ex_id: ex.name for ex_id, ex in existing_exercises.items()},
+    )
+
     duration_seconds = int((data.finished_at - started_at).total_seconds())
     workout.status = WorkoutStatus.finished
     workout.finished_at = data.finished_at
@@ -316,6 +394,7 @@ def finish_workout(
                 weight_kg=weight,
                 reps=s_in.reps,
                 completed=True,
+                is_drop=s_in.is_drop,
             )
             db.add(ws)
             total_completed_sets += 1
@@ -331,6 +410,7 @@ def finish_workout(
         completed_sets=total_completed_sets,
         total_volume_kg=round(float(total_volume), 2),
         is_shared=workout.shared_session_id is not None,
+        records=records,
     )
 
 

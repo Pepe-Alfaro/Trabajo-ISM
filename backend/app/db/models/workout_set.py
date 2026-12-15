@@ -1,7 +1,15 @@
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, SmallInteger, UniqueConstraint, func
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Numeric,
+    SmallInteger,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base_class import Base
@@ -24,3 +32,4 @@ class WorkoutSet(Base):
     weight_kg: Mapped[Decimal] = mapped_column(Numeric(6, 2))
     reps: Mapped[int] = mapped_column(SmallInteger)
     completed: Mapped[bool]
+    is_drop: Mapped[bool] = mapped_column(server_default=text("false"))

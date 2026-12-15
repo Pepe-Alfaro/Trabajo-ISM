@@ -161,7 +161,7 @@ def test_history_detail_and_deleted_partner(auth_client):
     data = detail.json()
     assert data["shared_with"] == {"user_id": str(aitor.user.id), "username": "aitor_g"}
     assert len(data["exercises"]) == 1
-    assert data["exercises"][0]["sets"] == [{"set_number": 1, "weight_kg": 80.0, "reps": 8, "completed": True}]
+    assert data["exercises"][0]["sets"] == [{"set_number": 1, "weight_kg": 80.0, "reps": 8, "completed": True, "is_drop": False}]
 
     # Partner deleted account -> "Usuario eliminado"
     deleted_detail = elias.get(f"/api/v1/history/{w_deleted_id}")

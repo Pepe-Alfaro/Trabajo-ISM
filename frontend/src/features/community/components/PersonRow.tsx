@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { UserAvatar } from '@/core/components';
@@ -26,15 +26,13 @@ export function PersonRow({
   first?: boolean;
 }): React.JSX.Element {
   const { colors } = useTheme();
+  const [pressed, setPressed] = useState(false);
   const dotColor =
     status === 'training' ? colors.success : status === 'visible' ? colors.primary : null;
 
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.row,
         {
           borderTopColor: colors.border,
@@ -43,22 +41,32 @@ export function PersonRow({
         },
       ]}
     >
-      <View>
-        <UserAvatar name={name || username} url={avatarUrl} size={44} />
-        {dotColor ? (
-          <View style={[styles.dot, { backgroundColor: dotColor, borderColor: colors.surface }]} />
-        ) : null}
-      </View>
-      <View style={styles.text}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-          {name || `@${username}`}
-        </Text>
-        <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>
-          {meta}
-        </Text>
-      </View>
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}
+        accessibilityRole={onPress ? 'button' : 'text'}
+        accessibilityLabel={`${name || `@${username}`}, ${meta}`}
+        style={styles.main}
+      >
+        <View>
+          <UserAvatar name={name || username} url={avatarUrl} size={44} />
+          {dotColor ? (
+            <View style={[styles.dot, { backgroundColor: dotColor, borderColor: colors.surface }]} />
+          ) : null}
+        </View>
+        <View style={styles.text}>
+          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+            {name || `@${username}`}
+          </Text>
+          <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>
+            {meta}
+          </Text>
+        </View>
+      </Pressable>
       {right}
-    </Pressable>
+    </View>
   );
 }
 
@@ -104,6 +112,12 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
+  },
+  main: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   dot: {
     position: 'absolute',

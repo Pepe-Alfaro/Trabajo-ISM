@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.db import SessionLocal
 from app.db.models.exercise import Exercise
 from app.db.models.shared_session import SharedSession
 from app.db.models.workout import Workout, WorkoutStatus
@@ -126,6 +127,7 @@ def test_finish_workout_saves_completed_sets_discards_empty_and_is_idempotent(
         "completed_sets": 2,
         "total_volume_kg": 800.0,
         "is_shared": False,
+        "records": [],
     }
     assert res.json() == expected_summary
     assert deactivated_calls == [user.id]
@@ -311,3 +313,40 @@ def test_finish_workout_validation_errors(
         headers=headers,
     )
     assert bad_set_res.status_code == 422
+
+
+def test_finish_reports_new_personal_records(auth_client) -> None:
+    client = auth_client(username="pr_lifter")
+    with SessionLocal.begin() as db:
+        press = Exercise(name="Prensa récord", muscle_group_id=6, equipment="máquina", is_bodyweight=False)
+        db.add(press)
+        db.flush()
+        press_id = press.id
+
+    def finish(sets: list[tuple[float, int]]) -> dict:
+        workout_id = client.post("/api/v1/workouts", json={"routine_id": None}).json()["id"]
+        res = client.post(
+            f"/api/v1/workouts/{workout_id}/finish",
+            json={
+                "finished_at": datetime.now(UTC).isoformat(),
+                "exercises": [
+                    {
+                        "exercise_id": press_id,
+                        "position": 0,
+                        "sets": [
+                            {"set_number": i + 1, "weight_kg": w, "reps": r, "completed": True}
+                            for i, (w, r) in enumerate(sets)
+                        ],
+                    }
+                ],
+            },
+        )
+        assert res.status_code == 200, res.json()
+        return res.json()
+
+    assert finish([(80, 10), (85, 8)])["records"] == []
+    assert finish([(85, 8), (90, 8)])["records"] == [
+        {"exercise_id": press_id, "exercise_name": "Prensa récord", "weight_kg": 90.0, "reps": 8}
+    ]
+    assert finish([(90, 6)])["records"] == []
+    assert finish([(90, 10)])["records"][0]["reps"] == 10

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useBottomSpace } from '@/core/hooks';
 import { font, useTheme } from '@/core/theme';
 
 import {
@@ -13,6 +14,7 @@ import { formatRestClock } from '../utils';
 
 export function RestTimerBar(): React.JSX.Element | null {
   const { colors } = useTheme();
+  const bottomSpace = useBottomSpace();
   const rest = useWorkoutStore((state) => state.rest);
   const adjustRest = useWorkoutStore((state) => state.adjustRest);
   const skipRest = useWorkoutStore((state) => state.skipRest);
@@ -103,7 +105,14 @@ export function RestTimerBar(): React.JSX.Element | null {
 
   return (
     <View
-      style={[styles.container, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}
+      style={[
+        styles.container,
+        {
+          backgroundColor: colors.surfaceVariant,
+          borderColor: colors.border,
+          marginBottom: bottomSpace,
+        },
+      ]}
       accessibilityLiveRegion="polite"
     >
       <View style={styles.row}>
@@ -153,7 +162,6 @@ export function RestTimerBar(): React.JSX.Element | null {
 const styles = StyleSheet.create({
   container: {
     marginHorizontal: 12,
-    marginBottom: 8,
     borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',

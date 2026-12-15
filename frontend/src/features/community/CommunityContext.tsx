@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState, Linking } from 'react-native';
 
 import { isApiError } from '@/core/api';
+import { haptics } from '@/core/haptics';
 import { ConfirmDialog, useToast } from '@/core/components';
 import { startWorkout, useCurrentMuscleGroupId, useWorkoutStore } from '@/features/workout/store';
 
@@ -108,7 +109,10 @@ export function CommunityProvider({
     if (knownSessionRef.current === session.id) return;
     knownSessionRef.current = session.id;
     if (acceptedByMeRef.current.has(session.id)) return;
-    if (session.partner_status === 'training') setJoinedPartner(session.partner.username);
+    if (session.partner_status === 'training') {
+      haptics.success();
+      setJoinedPartner(session.partner.username);
+    }
   }, [session]);
 
   const turnOff = useCallback(async () => {

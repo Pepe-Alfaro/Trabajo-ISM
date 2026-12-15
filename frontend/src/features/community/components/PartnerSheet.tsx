@@ -1,29 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useRef } from 'react';
-import {
-  Animated,
-  Easing,
-  Modal,
-  PanResponder,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import React, { useEffect } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, UserAvatar } from '@/core/components';
+import { BottomSheet, Button, UserAvatar } from '@/core/components';
 import { formatClock, formatNumber } from '@/core/format';
 import { font, useTheme } from '@/core/theme';
 
 import type { LiveExercise, SharedSession } from '../types';
 
 const DETAIL_REFRESH_MS = 4_000;
-const DISMISS_DISTANCE = 110;
-const DISMISS_VELOCITY = 0.6;
 const DISMISS_OVERSCROLL = 60;
 
 function formatAgo(seconds: number): string {
@@ -116,55 +102,7 @@ export function PartnerSheet({
 }): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
   const accent = isDark ? colors.primary : colors.primaryStrong;
-  const translateY = useRef(new Animated.Value(height)).current;
-  const onCloseRef = useRef(onClose);
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    if (visible) translateY.setValue(height);
-  }, [visible, height, translateY]);
-
-  const { dismiss, settle, panHandlers } = useMemo(() => {
-    const settle = () => {
-      Animated.spring(translateY, {
-        toValue: 0,
-        damping: 32,
-        stiffness: 320,
-        mass: 1,
-        useNativeDriver: false,
-      }).start();
-    };
-    const dismiss = () => {
-      Animated.timing(translateY, {
-        toValue: height,
-        duration: 220,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
-      }).start(({ finished }) => {
-        if (finished) onCloseRef.current();
-      });
-    };
-    const responder = PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
-      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dy) > 4,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, g) => translateY.setValue(Math.max(0, g.dy)),
-      onPanResponderRelease: (_, g) => {
-        const flicked = g.dy > 0 && g.vy > DISMISS_VELOCITY;
-        const draggedFar = g.dy > DISMISS_DISTANCE && g.vy > -DISMISS_VELOCITY;
-        if (flicked || draggedFar) dismiss();
-        else settle();
-      },
-      onPanResponderTerminate: settle,
-    });
-    return { dismiss, settle, panHandlers: responder.panHandlers };
-  }, [height, translateY]);
 
   useEffect(() => {
     if (!visible) return;
@@ -197,167 +135,131 @@ export function PartnerSheet({
   const status = session.partner_status;
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-      onShow={settle}
-      onRequestClose={dismiss}
+      onClose={onClose}
+      handleGap={16}
+      style={styles.sheet}
+      header={
+        <View style={styles.header}>
+          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+            <UserAvatar name={username} url={session.partner.avatar_url} size={52} tone="primary" />
+          </View>
+          <View style={styles.headerText}>
+            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+              @{username}
+            </Text>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              {status === 'training'
+                ? `Entrenando · ${formatClock(elapsed)}`
+                : status === 'finished'
+                  ? 'Ha terminado su entreno'
+                  : 'Ha salido de la sesión'}
+            </Text>
+          </View>
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar"
+            hitSlop={8}
+            style={[styles.closeButton, { backgroundColor: colors.surfaceVariant }]}
+          >
+            <Ionicons name="close" size={20} color={colors.text} />
+          </Pressable>
+        </View>
+      }
     >
-      <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
-        <Pressable style={styles.dismissArea} onPress={dismiss} accessibilityLabel="Cerrar" />
-        <Animated.View
-          style={[styles.sheet, { backgroundColor: colors.surface, transform: [{ translateY }] }]}
-        >
-          <View {...panHandlers} style={styles.dragArea}>
-            <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
-            <View style={styles.header}>
-              <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-                <UserAvatar name={username} url={session.partner.avatar_url} size={52} tone="primary" />
-              </View>
-              <View style={styles.headerText}>
-                <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-                  @{username}
-                </Text>
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                  {status === 'training'
-                    ? `Entrenando · ${formatClock(elapsed)}`
-                    : status === 'finished'
-                      ? 'Ha terminado su entreno'
-                      : 'Ha salido de la sesión'}
-                </Text>
-              </View>
-              <Pressable
-                onPress={dismiss}
-                accessibilityRole="button"
-                accessibilityLabel="Cerrar"
-                hitSlop={8}
-                style={[styles.closeButton, { backgroundColor: colors.surfaceVariant }]}
-              >
-                <Ionicons name="close" size={20} color={colors.text} />
-              </Pressable>
+      <ScrollView
+        alwaysBounceVertical={false}
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: Platform.OS === 'ios' ? 6 : insets.bottom + 4 }}
+        showsVerticalScrollIndicator={false}
+        onScrollEndDrag={(e) => {
+          if (e.nativeEvent.contentOffset.y < -DISMISS_OVERSCROLL) onClose();
+        }}
+      >
+        {status === 'training' ? (
+          <View
+            style={[
+              styles.hero,
+              { backgroundColor: resting ? colors.surfaceVariant : colors.primarySoft },
+            ]}
+          >
+            <Text style={[styles.heroLabel, { color: resting ? colors.textSecondary : accent }]}>
+              {resting ? 'Descansando' : progress?.current_exercise ? 'Haciendo ahora' : 'Estado'}
+            </Text>
+            <Text style={[styles.heroValue, { color: colors.text }]} numberOfLines={2}>
+              {resting && restingUntil !== null
+                ? formatClock(Math.ceil((restingUntil - now) / 1000))
+                : (progress?.current_exercise ??
+                  (progress?.updated_at ? 'Todas las series hechas' : 'Aún no ha empezado'))}
+            </Text>
+            {resting && progress?.current_exercise ? (
+              <Text style={[styles.heroDetail, { color: colors.textSecondary }]}>
+                Siguiente: {progress.current_exercise}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
+        {progress ? (
+          <View style={styles.stats}>
+            <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
+              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Series</Text>
+              <Text style={[styles.statValue, { color: colors.text }]}>
+                {progress.completed_sets}
+                <Text style={{ color: colors.textMuted }}>/{progress.total_sets}</Text>
+              </Text>
+            </View>
+            <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
+              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Volumen</Text>
+              <Text style={[styles.statValue, { color: colors.text }]}>
+                {formatNumber(volume, 0)}
+                <Text style={[styles.statUnit, { color: colors.textMuted }]}> kg</Text>
+              </Text>
+            </View>
+            <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
+              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Ejercicios</Text>
+              <Text style={[styles.statValue, { color: colors.text }]}>{exercises.length}</Text>
             </View>
           </View>
+        ) : null}
 
-          <ScrollView
-            alwaysBounceVertical={false}
-            style={styles.scroll}
-            contentContainerStyle={{ paddingBottom: Platform.OS === 'ios' ? 6 : insets.bottom + 4 }}
-            showsVerticalScrollIndicator={false}
-            onScrollEndDrag={(e) => {
-              if (e.nativeEvent.contentOffset.y < -DISMISS_OVERSCROLL) dismiss();
-            }}
-          >
-            {status === 'training' ? (
-              <View
-                style={[
-                  styles.hero,
-                  { backgroundColor: resting ? colors.surfaceVariant : colors.primarySoft },
-                ]}
-              >
-                <Text style={[styles.heroLabel, { color: resting ? colors.textSecondary : accent }]}>
-                  {resting ? 'Descansando' : progress?.current_exercise ? 'Haciendo ahora' : 'Estado'}
-                </Text>
-                <Text style={[styles.heroValue, { color: colors.text }]} numberOfLines={2}>
-                  {resting && restingUntil !== null
-                    ? formatClock(Math.ceil((restingUntil - now) / 1000))
-                    : (progress?.current_exercise ??
-                      (progress?.updated_at ? 'Todas las series hechas' : 'Aún no ha empezado'))}
-                </Text>
-                {resting && progress?.current_exercise ? (
-                  <Text style={[styles.heroDetail, { color: colors.textSecondary }]}>
-                    Siguiente: {progress.current_exercise}
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
-
-            {progress ? (
-              <View style={styles.stats}>
-                <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
-                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Series</Text>
-                  <Text style={[styles.statValue, { color: colors.text }]}>
-                    {progress.completed_sets}
-                    <Text style={{ color: colors.textMuted }}>/{progress.total_sets}</Text>
-                  </Text>
-                </View>
-                <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
-                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Volumen</Text>
-                  <Text style={[styles.statValue, { color: colors.text }]}>
-                    {formatNumber(volume, 0)}
-                    <Text style={[styles.statUnit, { color: colors.textMuted }]}> kg</Text>
-                  </Text>
-                </View>
-                <View style={[styles.stat, { backgroundColor: colors.surfaceVariant }]}>
-                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Ejercicios</Text>
-                  <Text style={[styles.statValue, { color: colors.text }]}>{exercises.length}</Text>
-                </View>
-              </View>
-            ) : null}
-
-            {exercises.length > 0 ? (
-              <View style={styles.exercises}>
-                {exercises.map((exercise, index) => (
-                  <ExerciseBlock
-                    key={`${exercise.name}-${index}`}
-                    exercise={exercise}
-                    current={status === 'training' && index === currentIndex}
-                  />
-                ))}
-              </View>
-            ) : status === 'training' ? (
-              <Text style={[styles.empty, { color: colors.textSecondary }]}>
-                Cuando @{username} empiece a registrar series las verás aquí.
-              </Text>
-            ) : null}
-
-            {updatedAgo !== null && status === 'training' ? (
-              <Text style={[styles.updated, { color: colors.textFaint }]}>
-                Actualizado {formatAgo(updatedAgo)}
-              </Text>
-            ) : null}
-
-            {status === 'training' ? (
-              <Button
-                title="Salir de la sesión"
-                variant="dangerGhost"
-                size="md"
-                onPress={onLeave}
+        {exercises.length > 0 ? (
+          <View style={styles.exercises}>
+            {exercises.map((exercise, index) => (
+              <ExerciseBlock
+                key={`${exercise.name}-${index}`}
+                exercise={exercise}
+                current={status === 'training' && index === currentIndex}
               />
-            ) : null}
-          </ScrollView>
-        </Animated.View>
-      </View>
-    </Modal>
+            ))}
+          </View>
+        ) : status === 'training' ? (
+          <Text style={[styles.empty, { color: colors.textSecondary }]}>
+            Cuando @{username} empiece a registrar series las verás aquí.
+          </Text>
+        ) : null}
+
+        {updatedAgo !== null && status === 'training' ? (
+          <Text style={[styles.updated, { color: colors.textFaint }]}>
+            Actualizado {formatAgo(updatedAgo)}
+          </Text>
+        ) : null}
+
+        {status === 'training' ? (
+          <Button title="Salir de la sesión" variant="dangerGhost" size="md" onPress={onLeave} />
+        ) : null}
+      </ScrollView>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  dismissArea: {
-    flex: 1,
-  },
   sheet: {
     maxHeight: '88%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
+    paddingBottom: 0,
     overflow: 'hidden',
-  },
-  dragArea: {
-    paddingTop: 10,
-    paddingBottom: 18,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 16,
   },
   header: {
     flexDirection: 'row',
@@ -394,6 +296,7 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flexGrow: 0,
+    marginTop: 18,
   },
   hero: {
     borderRadius: 20,

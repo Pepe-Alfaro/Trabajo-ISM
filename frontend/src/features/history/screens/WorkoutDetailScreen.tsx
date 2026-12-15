@@ -21,10 +21,12 @@ import {
   formatTime,
   weekdayName,
 } from '@/core/format';
+import { useBottomSpace } from '@/core/hooks';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { font, useTheme } from '@/core/theme';
 import { listRoutines } from '@/features/routines';
 import { useWorkoutStore } from '@/features/workout/store';
+import { workingNumber } from '@/features/workout/utils';
 
 import { getWorkoutDetail } from '../api';
 import type { WorkoutDetail, WorkoutDetailExercise } from '../types';
@@ -89,7 +91,15 @@ function ExerciseCard({
             key={`${set.set_number}-${index}`}
             style={[styles.setRow, { borderTopColor: colors.border }]}
           >
-            <Text style={[styles.setNumber, { color: colors.textMuted }]}>{set.set_number}</Text>
+            <Text
+              style={[styles.setNumber, { color: set.is_drop ? colors.textSecondary : colors.textMuted }]}
+              accessibilityLabel={set.is_drop ? 'Drop set' : undefined}
+            >
+              {workingNumber(
+                exercise.sets.map((s) => ({ isDrop: s.is_drop })),
+                index,
+              ) ?? 'D'}
+            </Text>
             <Text
               style={[
                 styles.setValue,
@@ -116,6 +126,7 @@ export function WorkoutDetailScreen(): React.JSX.Element {
   const navigation = useNavigation<WorkoutDetailNavProp>();
   const { workoutId } = route.params;
   const { colors } = useTheme();
+  const bottomSpace = useBottomSpace();
   const { showToast } = useToast();
   const startWorkout = useWorkoutStore((state) => state.startWorkout);
   const activeWorkoutId = useWorkoutStore((state) => state.workoutId);
@@ -270,7 +281,7 @@ export function WorkoutDetailScreen(): React.JSX.Element {
       </ScrollView>
 
       {repeatRoutineId ? (
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: bottomSpace }]}>
           <Button
             title={activeWorkoutId ? 'Volver al entreno en curso' : 'Repetir entrenamiento'}
             loading={starting}

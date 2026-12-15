@@ -31,6 +31,7 @@ export type WorkoutDetailSet = {
   weight_kg: number;
   reps: number;
   completed: boolean;
+  is_drop?: boolean;
 };
 
 export type WorkoutDetailExerciseInfo = {

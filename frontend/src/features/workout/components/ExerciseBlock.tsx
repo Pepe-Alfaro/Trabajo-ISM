@@ -2,11 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ActionSheet, ConfirmDialog } from '@/core/components';
+import { ActionSheet, type ActionSheetOption, ConfirmDialog } from '@/core/components';
 import { formatNumber, formatRest, formatSet } from '@/core/format';
 import { font, useTheme } from '@/core/theme';
 
+import type { CompleteResult } from '../store';
 import type { ExerciseEntry, SetEntry } from '../types';
+import { setLabel, workingNumber } from '../utils';
 import type { KeypadField } from './Keypad';
 
 export type EditingCell = {
@@ -22,10 +24,23 @@ export type ExerciseBlockProps = {
   onSelectCell: (setLocalId: string, field: KeypadField) => void;
   onAddSet: () => void;
   onRemoveSet: (setLocalId: string) => void;
-  onToggleSetComplete: (setLocalId: string) => boolean;
+  onAddDropSet: (afterSetLocalId: string) => void;
+  onSetDropSet: (setLocalId: string, isDrop: boolean) => void;
+  onToggleSetComplete: (setLocalId: string) => CompleteResult;
   onRemoveExercise: () => void;
-  onInvalidComplete: () => void;
+  onInvalidComplete: (result: CompleteResult) => void;
+  weightStep: number;
+  onApplyWeight: (weightKg: number) => void;
 };
+
+function suggestedWeight(entry: ExerciseEntry, step: number): number | null {
+  const target = entry.targetReps;
+  if (!target || entry.exercise.is_bodyweight || entry.previous.length === 0) return null;
+  if (entry.sets.some((s) => s.completed || s.weightEdited)) return null;
+  if (!entry.previous.every((p) => p.reps >= target)) return null;
+  const top = Math.max(...entry.previous.map((p) => p.weightKg));
+  return top > 0 ? Math.round((top + step) * 100) / 100 : null;
+}
 
 function Cell({
   value,
@@ -104,9 +119,13 @@ export function ExerciseBlock({
   onSelectCell,
   onAddSet,
   onRemoveSet,
+  onAddDropSet,
+  onSetDropSet,
   onToggleSetComplete,
   onRemoveExercise,
   onInvalidComplete,
+  weightStep,
+  onApplyWeight,
 }: ExerciseBlockProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const accent = isDark ? colors.primary : colors.primaryStrong;
@@ -115,9 +134,12 @@ export function ExerciseBlock({
   const [confirmRemoveExercise, setConfirmRemoveExercise] = useState(false);
 
   const completed = entry.sets.filter((s) => s.completed).length;
+  const suggestion = suggestedWeight(entry, weightStep);
   const meta = `${entry.sets.length} ${entry.sets.length === 1 ? 'serie' : 'series'}${
     entry.restSeconds > 0 ? ` · Descanso ${formatRest(entry.restSeconds)}` : ''
   }`;
+
+  const setMenuIndex = setMenu ? entry.sets.findIndex((s) => s.localId === setMenu.localId) : -1;
 
   const requestRemoveExercise = () => {
     if (completed > 0) {
@@ -127,8 +149,41 @@ export function ExerciseBlock({
     }
   };
 
+  const setMenuOptions: ActionSheetOption[] = [];
+  if (setMenu) {
+    setMenuOptions.push({
+      label: 'Añadir drop set',
+      icon: 'trending-down',
+      onPress: () => onAddDropSet(setMenu.localId),
+    });
+    if (setMenuIndex > 0) {
+      setMenuOptions.push({
+        label: setMenu.isDrop ? 'Convertir en serie normal' : 'Marcar como drop set',
+        icon: setMenu.isDrop ? 'reorder-two-outline' : 'arrow-down-outline',
+        onPress: () => onSetDropSet(setMenu.localId, !setMenu.isDrop),
+      });
+    }
+    setMenuOptions.push(
+      entry.sets.length <= 1
+        ? {
+            label: 'Quitar ejercicio',
+            icon: 'trash-outline',
+            tone: 'danger',
+            onPress: requestRemoveExercise,
+          }
+        : {
+            label: 'Eliminar serie',
+            icon: 'trash-outline',
+            tone: 'danger',
+            onPress: () => onRemoveSet(setMenu.localId),
+          },
+    );
+  }
+
   const renderSet = (set: SetEntry, index: number) => {
-    const previous = entry.previous[index];
+    const number = workingNumber(entry.sets, index);
+    const label = setLabel(entry.sets, index);
+    const previous = number === null ? undefined : entry.previous[number - 1];
     const isEditingRow = editing?.setLocalId === set.localId;
     const weightValue = set.weightKg === null ? '—' : formatNumber(set.weightKg, 2);
     const repsValue = set.reps === null ? '—' : String(set.reps);
@@ -141,7 +196,7 @@ export function ExerciseBlock({
         key={set.localId}
         onLongPress={() => setSetMenu(set)}
         delayLongPress={350}
-        accessibilityHint="Mantén pulsado para eliminar la serie"
+        accessibilityHint="Mantén pulsado para ver más opciones"
         style={[
           styles.setRow,
           {
@@ -156,10 +211,17 @@ export function ExerciseBlock({
         <Text
           style={[
             styles.setNumber,
-            { color: set.completed ? accent : isEditingRow ? colors.text : colors.textMuted },
+            {
+              color:
+                set.completed || number === null
+                  ? accent
+                  : isEditingRow
+                    ? colors.text
+                    : colors.textMuted,
+            },
           ]}
         >
-          {set.setNumber}
+          {number ?? 'D'}
         </Text>
         <Text style={[styles.previous, { color: colors.textMuted }]} numberOfLines={1}>
           {previous ? formatSet(previous.weightKg, previous.reps) : '—'}
@@ -170,7 +232,7 @@ export function ExerciseBlock({
           state={weightEditing ? 'editing' : baseState}
           edited={set.weightEdited ?? false}
           onPress={() => onSelectCell(set.localId, 'weight')}
-          accessibilityLabel={`Peso de la serie ${set.setNumber}: ${weightValue} kilos`}
+          accessibilityLabel={`Peso, ${label}: ${weightValue} kilos`}
         />
         <Cell
           width={64}
@@ -178,16 +240,16 @@ export function ExerciseBlock({
           state={repsEditing ? 'editing' : baseState}
           edited={set.repsEdited ?? false}
           onPress={() => onSelectCell(set.localId, 'reps')}
-          accessibilityLabel={`Repeticiones de la serie ${set.setNumber}: ${repsValue}`}
+          accessibilityLabel={`Repeticiones, ${label}: ${repsValue}`}
         />
         <Pressable
           onPress={() => {
-            const ok = onToggleSetComplete(set.localId);
-            if (!ok) onInvalidComplete();
+            const result = onToggleSetComplete(set.localId);
+            if (result !== 'ok') onInvalidComplete(result);
           }}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: set.completed }}
-          accessibilityLabel={`Serie ${set.setNumber} completada`}
+          accessibilityLabel={`${label} completada`}
           hitSlop={4}
           style={({ pressed }) => [
             styles.check,
@@ -222,6 +284,26 @@ export function ExerciseBlock({
           <Ionicons name="ellipsis-horizontal" size={22} color={colors.textMuted} />
         </Pressable>
       </View>
+
+      {suggestion !== null ? (
+        <Pressable
+          onPress={() => onApplyWeight(suggestion)}
+          accessibilityRole="button"
+          accessibilityLabel={`Completaste todas las repeticiones la última vez. Probar con ${formatNumber(suggestion, 2)} kilos`}
+          style={({ pressed }) => [
+            styles.suggestion,
+            { backgroundColor: colors.primarySoft, transform: [{ scale: pressed ? 0.98 : 1 }] },
+          ]}
+        >
+          <Ionicons name="trending-up" size={16} color={accent} />
+          <Text style={[styles.suggestionText, { color: colors.text }]} numberOfLines={1}>
+            Completaste todas las reps ·{' '}
+            <Text style={[styles.suggestionAction, { color: accent }]}>
+              Probar {formatNumber(suggestion, 2)} kg
+            </Text>
+          </Text>
+        </Pressable>
+      ) : null}
 
       <View style={styles.columns}>
         <Text
@@ -267,27 +349,9 @@ export function ExerciseBlock({
 
       <ActionSheet
         visible={setMenu !== null}
-        title={setMenu ? `Serie ${setMenu.setNumber}` : undefined}
+        title={setMenuIndex >= 0 ? setLabel(entry.sets, setMenuIndex) : undefined}
         onClose={() => setSetMenu(null)}
-        options={
-          setMenu
-            ? [
-                entry.sets.length <= 1
-                  ? {
-                      label: 'Quitar ejercicio',
-                      icon: 'trash-outline',
-                      tone: 'danger',
-                      onPress: requestRemoveExercise,
-                    }
-                  : {
-                      label: 'Eliminar serie',
-                      icon: 'trash-outline',
-                      tone: 'danger',
-                      onPress: () => onRemoveSet(setMenu.localId),
-                    },
-              ]
-            : []
-        }
+        options={setMenuOptions}
       />
 
       <ConfirmDialog
@@ -329,6 +393,24 @@ const styles = StyleSheet.create({
   meta: {
     ...font('400'),
     fontSize: 13,
+  },
+  suggestion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 8,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  suggestionText: {
+    ...font('500'),
+    flex: 1,
+    fontSize: 13,
+  },
+  suggestionAction: {
+    ...font('700'),
   },
   more: {
     width: 48,

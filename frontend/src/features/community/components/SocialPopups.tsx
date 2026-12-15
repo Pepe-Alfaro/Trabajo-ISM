@@ -1,37 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Button, UserAvatar } from '@/core/components';
+import { BottomSheet, Button, UserAvatar } from '@/core/components';
 import { font, useTheme } from '@/core/theme';
 
 export function Sheet({
   visible,
   onClose,
   children,
+  dismissible = true,
 }: {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  dismissible?: boolean;
 }): React.JSX.Element {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onClose}>
-        <Pressable
-          onPress={(e) => e.stopPropagation()}
-          style={[
-            styles.sheet,
-            { backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, 16) + 12 },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
-          {children}
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <BottomSheet visible={visible} onClose={onClose} handleGap={20} dismissible={dismissible}>
+      {children}
+    </BottomSheet>
   );
 }
 
@@ -82,74 +70,17 @@ export function PartnerJoinedSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 20,
-  },
-  avatar: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    ...font('700'),
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  headerText: {
-    flex: 1,
-  },
-  overline: {
-    ...font('600'),
-    fontSize: 12,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
   title: {
     ...font('700'),
     fontSize: 24,
     letterSpacing: -0.3,
     marginTop: 2,
   },
-  meta: {
-    ...font('500'),
-    fontSize: 14,
-    marginTop: 2,
-  },
-  message: {
-    borderRadius: 14,
-    padding: 14,
-    marginTop: 18,
-  },
-  messageText: {
-    ...font('500'),
-    fontSize: 15,
-    lineHeight: 21,
-  },
   body: {
     ...font('400'),
     fontSize: 15,
     lineHeight: 22,
     marginTop: 16,
-  },
-  actions: {
-    gap: 12,
-    marginTop: 24,
   },
   centered: {
     alignItems: 'center',

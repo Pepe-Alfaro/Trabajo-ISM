@@ -12,7 +12,9 @@ import {
   Screen,
   useToast,
 } from '@/core/components';
+import { useBottomSpace } from '@/core/hooks';
 import { formatNumber } from '@/core/format';
+import { haptics } from '@/core/haptics';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { useSettings } from '@/core/settings';
 import { font, useTheme } from '@/core/theme';
@@ -29,9 +31,15 @@ import { FinishWorkoutDialog } from '../components/FinishWorkoutDialog';
 import { Keypad, type KeypadField } from '../components/Keypad';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { cancelAllRestNotifications } from '../restNotifications';
-import { useWorkoutStore } from '../store';
+import { completeErrorMessage, useWorkoutStore } from '../store';
 import type { FinishWorkoutResponse } from '../types';
-import { computeElapsedSeconds, formatElapsedTime } from '../utils';
+import {
+  computeElapsedSeconds,
+  formatElapsedTime,
+  platesLabel,
+  setLabel,
+  workingNumber,
+} from '../utils';
 import { WorkoutSummaryScreen } from './WorkoutSummaryScreen';
 
 type ActiveWorkoutNavProp = NativeStackNavigationProp<RootStackParamList, 'ActiveWorkout'>;
@@ -60,6 +68,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const navigation = useNavigation<ActiveWorkoutNavProp>();
   const { colors } = useTheme();
   const weightIncrement = useSettings((state) => state.weightIncrement);
+  const bottomSpace = useBottomSpace();
   const { showToast } = useToast();
 
   const workoutId = useWorkoutStore((state) => state.workoutId);
@@ -74,6 +83,8 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const removeSet = useWorkoutStore((state) => state.removeSet);
   const updateSet = useWorkoutStore((state) => state.updateSet);
   const toggleSetCompleted = useWorkoutStore((state) => state.toggleSetCompleted);
+  const addDropSet = useWorkoutStore((state) => state.addDropSet);
+  const setDropSet = useWorkoutStore((state) => state.setDropSet);
   const finishWorkout = useWorkoutStore((state) => state.finishWorkout);
   const discardWorkout = useWorkoutStore((state) => state.discardWorkout);
 
@@ -218,7 +229,8 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
   const handleStep = (delta: number) => {
     if (!editing) return;
     const found = findSet(editing);
-    const previous = found ? found.exercise.previous[found.index] : undefined;
+    const number = found ? workingNumber(found.exercise.sets, found.index) : null;
+    const previous = found && number !== null ? found.exercise.previous[number - 1] : undefined;
     const earlier = found
       ? found.exercise.sets
           .slice(0, found.index)
@@ -231,6 +243,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         : (earlier?.reps ?? previous?.reps ?? 0);
     const current = draftToValue(draft, editing.field) ?? fallback;
     const next = Math.max(0, Math.round((current + delta) * 100) / 100);
+    haptics.selection();
     freshRef.current = true;
     setDraft(valueToDraft(next, editing.field));
   };
@@ -249,17 +262,21 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     const found = findSet(editing);
     setEditing(null);
     if (found && !found.set.completed) {
-      const ok = toggleSetCompleted(editing.exerciseLocalId, editing.setLocalId);
-      if (!ok) {
-        showToast({ message: 'Introduce el peso y las repeticiones', type: 'error' });
-      }
+      const message = completeErrorMessage(
+        toggleSetCompleted(editing.exerciseLocalId, editing.setLocalId),
+      );
+      if (message) showToast({ message, type: 'error' });
     }
   };
 
   const editingContext = findSet(editing);
-  const keypadPrevious = editingContext
-    ? editingContext.exercise.previous[editingContext.index]
-    : undefined;
+  const keypadNumber = editingContext
+    ? workingNumber(editingContext.exercise.sets, editingContext.index)
+    : null;
+  const keypadPrevious =
+    editingContext && keypadNumber !== null
+      ? editingContext.exercise.previous[keypadNumber - 1]
+      : undefined;
 
   if (completedSummary) {
     return (
@@ -303,6 +320,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
     try {
       const result = await finishWorkout();
       if (result.ok) {
+        haptics.success();
         await cancelAllRestNotifications();
         setFinishDialogVisible(false);
         setCompletedSummary({
@@ -387,7 +405,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
       <ScrollView
         alwaysBounceVertical={false}
         style={styles.flex}
-        contentContainerStyle={[styles.scroll, { paddingBottom: editing ? 380 : 32 }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: editing ? 380 : bottomSpace + 16 }]}
         keyboardShouldPersistTaps="handled"
       >
         {exercises.length === 0 ? (
@@ -410,14 +428,22 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
               }
               onAddSet={() => addSet(entry.localId)}
               onRemoveSet={(setLocalId) => removeSet(entry.localId, setLocalId)}
+              onAddDropSet={(afterSetLocalId) => addDropSet(entry.localId, afterSetLocalId)}
+              onSetDropSet={(setLocalId, isDrop) => setDropSet(entry.localId, setLocalId, isDrop)}
               onToggleSetComplete={(setLocalId) => {
                 if (editing?.setLocalId === setLocalId) closeKeypad();
                 return toggleSetCompleted(entry.localId, setLocalId);
               }}
               onRemoveExercise={() => removeExercise(entry.localId)}
-              onInvalidComplete={() =>
-                showToast({ message: 'Introduce el peso y las repeticiones', type: 'error' })
-              }
+              weightStep={weightIncrement}
+              onApplyWeight={(weightKg) => {
+                const first = entry.sets.find((s) => !s.completed);
+                if (first) updateSet(entry.localId, first.localId, { weightKg });
+              }}
+              onInvalidComplete={(result) => {
+                const message = completeErrorMessage(result);
+                if (message) showToast({ message, type: 'error' });
+              }}
             />
           ))
         )}
@@ -441,10 +467,15 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
       {editing && editingContext ? (
         <Keypad
           field={editing.field}
-          setNumber={editingContext.set.setNumber}
+          setLabel={setLabel(editingContext.exercise.sets, editingContext.index)}
           previousLabel={
             keypadPrevious
               ? `${formatNumber(keypadPrevious.weightKg, 2)} × ${keypadPrevious.reps}`
+              : null
+          }
+          platesLabel={
+            editingContext.exercise.exercise.equipment === 'barra'
+              ? platesLabel(draftToValue(draft, 'weight'))
               : null
           }
           step={editing.field === 'weight' ? weightIncrement : 1}
@@ -474,10 +505,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         incompleteSetsCount={incompleteSetsCount}
         loading={submittingFinish}
         onConfirm={handleConfirmFinish}
-        onDiscard={() => {
-          setFinishDialogVisible(false);
-          setDiscardDialogVisible(true);
-        }}
+        onDiscard={() => setDiscardDialogVisible(true)}
         onCancel={() => setFinishDialogVisible(false)}
       />
 

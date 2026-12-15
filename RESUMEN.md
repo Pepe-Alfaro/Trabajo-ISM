@@ -1,0 +1,82 @@
+# Resumen del trabajo
+
+Estado a 15 de diciembre de 2026.
+
+## Funcionalidades nuevas
+
+Ya están en `main`.
+
+### Entrenar juntos
+
+- Invitaciones para entrenar con la misma rutina, desde una rutina, el editor o un entreno en curso. Caducan a los 30 minutos.
+- Avisos emergentes para las solicitudes e invitaciones recibidas y aceptadas.
+- Progreso del compañero en vivo: ejercicio actual, series, descanso y conexión.
+- Hoja con el detalle del entreno del compañero y opción de salir de la sesión sin perder el entreno propio.
+
+### Amigos y comunidad
+
+- Solicitudes de amistad y búsqueda de usuarios.
+- Comunidad reorganizada en torno a amigos, visibilidad y gente cercana.
+- Ubicación GPS real con `expo-location`.
+- Se puede ser visible sin tener un entreno activo.
+
+### Perfil
+
+- Foto de perfil, guardada en la base de datos.
+- Color de acento a elegir.
+
+### Entreno e historial
+
+- Los valores de una serie pasan a las siguientes sin tocar, atenuados.
+- Al terminar un entreno se cancelan todos los avisos de descanso.
+- El historial usa solo el calendario, sin vista de lista.
+
+### Backend
+
+- Migraciones de la `0002` a la `0006`: sesiones compartidas en vivo, invitaciones, fotos, visibilidad sin entreno y amistades.
+- Las inserciones simultáneas devuelven un conflicto en lugar de un error 500.
+- La subida de fotos se ejecuta en el threadpool.
+
+## Ajustes de interfaz
+
+También en `main`.
+
+- **Hoja del compañero:** se cierra arrastrando desde la cabecera o tirando desde el principio de la lista. El botón de salir ya no está en un pie fijo que tapaba los ejercicios, y el margen inferior es menor.
+- **Scroll:** las pantallas cuyo contenido cabe entero ya no rebotan. Se mantiene el rebote en las largas y en las que se actualizan tirando hacia abajo.
+
+## Despliegue
+
+En la rama `deploy`.
+
+- `docker-compose.prod.yml` levanta PostgreSQL, la API y la app. La API aplica las migraciones y carga los ejercicios al arrancar.
+- `frontend/Dockerfile` exporta la app para iOS y Android en JavaScript plano.
+- `frontend/deploy/manifest.mjs` genera los manifiestos de Expo Updates y `frontend/deploy/server.mjs` los sirve junto a los bundles y recursos.
+- `.env.prod.example` recoge las variables necesarias. El `.env` real no se sube.
+
+Los pasos están en el [README](README.md#despliegue).
+
+### Por qué no se usa `expo start`
+
+En iPhone, Expo Go exige que el móvil y la CLI tengan la misma cuenta si el proyecto viene de un servidor de desarrollo, así que no sirve para compartir la app con la clase. EAS Update tampoco: solo abre proyectos propios o de la misma organización.
+
+Por eso la app se sirve exportada, como una actualización publicada. Además, gasta unos 30 MB de RAM frente a los 700-800 MB del servidor de desarrollo.
+
+Referencias: [inicio de sesión en Expo Go](https://docs.expo.dev/troubleshooting/expo-go-sign-in-required/) y [cambios de carga de proyectos](https://expo.dev/changelog/expo-go-loading-changes-may-2026).
+
+## Comprobado
+
+- Los 145 tests del backend pasan.
+- Los tipos y el lint del frontend no dan errores.
+- La API de producción funciona en local detrás de Caddy con HTTPS.
+- El servidor de la app entrega los bundles y todos los recursos de iOS y Android con el hash correcto.
+- La versión exportada abre en Expo Go desde la red local.
+
+## Pendiente
+
+- [ ] Confirmar que abre en el iPhone de otra persona con su propia cuenta de Expo.
+- [ ] Desplegar en el servidor y configurar el proxy.
+- [ ] Repetir la prueba con `exps://lift.jmuniz.es` y datos móviles.
+- [ ] Generar el QR y probarlo con la cámara del iPhone.
+- [ ] Preparar cuentas con historial y progreso para la demo.
+- [ ] Grabar un vídeo de reserva.
+- [ ] Avisar de que hay que tener Expo Go actualizado (SDK 58).
