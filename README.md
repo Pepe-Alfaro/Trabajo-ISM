@@ -7,6 +7,19 @@ Jorge Muñiz Madassery
 José Alfaro Gómez    
 Aitor Platas Rodriguez
 
+## Probarla en local
+
+Solo hace falta Docker Desktop, con tu distro activada en Settings > Resources > WSL integration. Desde WSL:
+
+```bash
+git clone https://github.com/Pepe-Alfaro/Trabajo-ISM.git && cd Trabajo-ISM
+bash start.sh
+```
+
+Levanta la base de datos, la API y la app, y muestra un QR para abrirla en Expo Go con el móvil en la misma wifi. Crea una cuenta desde la propia app. Si cambias código o de wifi, vuelve a ejecutarlo.
+
+`bash start.sh stop` la para, `logs` enseña los logs y `reset` borra los datos.
+
 ## Despliegue
 
 Con Docker y Caddy en el servidor, y el dominio apuntando a su IP:
