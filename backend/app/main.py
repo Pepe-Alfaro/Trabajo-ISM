@@ -7,6 +7,8 @@ from app.core.config import settings
 from app.core.deps import DbSession
 from app.core.errors import AppError, register_error_handlers
 from app.routers import auth, exercises, history, progress, routines
+from app.routers.social import social_router
+from app.routers.workouts import workouts_router
 
 app = FastAPI(title="ISM API")
 
@@ -35,4 +37,6 @@ api.include_router(exercises.router)
 api.include_router(routines.router)
 api.include_router(history.router)
 api.include_router(progress.router)
+api.include_router(workouts_router)
+api.include_router(social_router)
 app.include_router(api)
