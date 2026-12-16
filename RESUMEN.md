@@ -78,7 +78,7 @@ Referencias: [inicio de sesión en Expo Go](https://docs.expo.dev/troubleshootin
 
 ## Comprobado
 
-- Los 217 tests del backend y los 229 del frontend pasan.
+- Los 217 tests del backend y los 233 del frontend pasan.
 - Los tipos y el lint del frontend no dan errores.
 - La API de producción funciona en local detrás de Caddy con HTTPS.
 - El servidor de la app entrega los bundles y todos los recursos de iOS y Android con el hash correcto.
