@@ -1,111 +1,59 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, Field
 
 from app.db.models.community_group_member import GroupRole
-from app.models.exercises import MuscleGroupOut
+from app.models.exercises import MuscleGroupOut, collapse_spaces
+from app.models.friends import UserCardOut
 
-
-def _strip_optional_text(value: object) -> object:
-    if isinstance(value, str):
-        stripped = value.strip()
-        return stripped or None
-    return value
-
-
-def _strip_text(value: object) -> object:
-    if isinstance(value, str):
-        return value.strip()
-    return value
-
-
-class GroupUserOut(BaseModel):
-    id: UUID
-    username: str
-    display_name: str | None = None
-    avatar_url: str | None = None
+GroupName = Annotated[str, BeforeValidator(collapse_spaces), Field(min_length=2, max_length=60)]
+FriendIds = Annotated[list[UUID], Field(max_length=100)]
 
 
 class GroupCreateIn(BaseModel):
-    name: str = Field(min_length=2, max_length=60)
-    description: str | None = Field(default=None, max_length=300)
-    is_public: bool = True
-
-    @field_validator("name", mode="before")
-    @classmethod
-    def clean_name(cls, value: object) -> object:
-        return _strip_text(value)
-
-    @field_validator("description", mode="before")
-    @classmethod
-    def clean_description(cls, value: object) -> object:
-        return _strip_optional_text(value)
+    name: GroupName
+    friend_ids: FriendIds = []
 
 
 class GroupUpdateIn(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=60)
-    description: str | None = Field(default=None, max_length=300)
-    is_public: bool | None = None
-
-    @field_validator("name", mode="before")
-    @classmethod
-    def clean_name(cls, value: object) -> object:
-        return _strip_text(value)
-
-    @field_validator("description", mode="before")
-    @classmethod
-    def clean_description(cls, value: object) -> object:
-        return _strip_optional_text(value)
+    name: GroupName
 
 
-class GroupJoinCodeIn(BaseModel):
-    invite_code: str = Field(min_length=4, max_length=12)
-
-    @field_validator("invite_code", mode="before")
-    @classmethod
-    def normalize_code(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip().upper()
-        return value
+class GroupInviteIn(BaseModel):
+    friend_ids: Annotated[FriendIds, Field(min_length=1)]
 
 
 class GroupMemberOut(BaseModel):
-    user: GroupUserOut
+    user: UserCardOut
     role: GroupRole
     joined_at: datetime
 
 
-class GroupListItemOut(BaseModel):
+class GroupSummaryOut(BaseModel):
     id: UUID
     name: str
-    description: str | None
-    is_public: bool
     member_count: int
-    is_member: bool
-    my_role: GroupRole | None
-    invite_code: str | None
+    my_role: GroupRole
+
+
+class GroupDetailOut(GroupSummaryOut):
     created_at: datetime
-
-
-class GroupListResponse(BaseModel):
-    items: list[GroupListItemOut]
-    total: int
-
-
-class GroupDetailOut(BaseModel):
-    id: UUID
-    name: str
-    description: str | None
-    is_public: bool
-    invite_code: str | None
-    created_by: UUID | None
-    created_at: datetime
-    updated_at: datetime
-    member_count: int
-    my_role: GroupRole | None
     members: list[GroupMemberOut]
+
+
+class GroupInviteOut(BaseModel):
+    id: UUID
+    group_id: UUID
+    group_name: str
+    member_count: int
+    sender: UserCardOut
+    created_at: datetime
+
+
+class GroupCandidateOut(UserCardOut):
+    invited: bool
 
 
 class GroupFeedExerciseOut(BaseModel):
@@ -119,12 +67,10 @@ class GroupFeedExerciseOut(BaseModel):
 
 class GroupFeedWorkoutOut(BaseModel):
     workout_id: UUID
-    user: GroupUserOut
+    user: UserCardOut
     routine_name: str | None
-    started_at: datetime
     finished_at: datetime
     duration_seconds: int
-    exercise_count: int
     completed_sets: int
     total_volume_kg: float
     exercises: list[GroupFeedExerciseOut]
@@ -137,18 +83,14 @@ class GroupFeedResponse(BaseModel):
 
 class GroupRankingEntryOut(BaseModel):
     rank: int
-    user: GroupUserOut
-    role: GroupRole
+    user: UserCardOut
     workouts_count: int
     total_volume_kg: float
     total_duration_seconds: int
 
 
 class GroupWeeklyRankingOut(BaseModel):
-    group_id: UUID
     week_start: date
     week_end: date
+    has_previous: bool
     items: list[GroupRankingEntryOut]
-
-
-GroupListScope = Literal["mine", "discover"]

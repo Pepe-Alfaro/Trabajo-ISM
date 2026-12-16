@@ -1,5 +1,6 @@
 from app.db.base_class import Base
 from app.db.models.community_group import CommunityGroup
+from app.db.models.community_group_invite import CommunityGroupInvite
 from app.db.models.community_group_member import CommunityGroupMember, GroupRole
 from app.db.models.exercise import Exercise
 from app.db.models.friendship import Friendship, FriendshipStatus
@@ -22,6 +23,7 @@ __all__ = [
     "FriendshipStatus",
     "Base",
     "CommunityGroup",
+    "CommunityGroupInvite",
     "CommunityGroupMember",
     "Exercise",
     "GroupRole",

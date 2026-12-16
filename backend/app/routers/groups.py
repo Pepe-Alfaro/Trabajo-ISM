@@ -5,12 +5,13 @@ from fastapi import APIRouter, Query, status
 
 from app.core.deps import CurrentUser, DbSession
 from app.models.groups import (
+    GroupCandidateOut,
     GroupCreateIn,
     GroupDetailOut,
     GroupFeedResponse,
-    GroupJoinCodeIn,
-    GroupListResponse,
-    GroupListScope,
+    GroupInviteIn,
+    GroupInviteOut,
+    GroupSummaryOut,
     GroupUpdateIn,
     GroupWeeklyRankingOut,
 )
@@ -20,17 +21,8 @@ groups_router = APIRouter(prefix="/groups")
 
 
 @groups_router.get("")
-def list_groups(
-    db: DbSession,
-    user: CurrentUser,
-    scope: Annotated[GroupListScope, Query()] = "mine",
-    q: Annotated[str | None, Query(max_length=60)] = None,
-    limit: Annotated[int, Query(ge=1, le=100)] = 20,
-    offset: Annotated[int, Query(ge=0)] = 0,
-) -> GroupListResponse:
-    return groups_service.list_groups(
-        db, user.id, scope=scope, query=q, limit=limit, offset=offset
-    )
+def list_groups(db: DbSession, user: CurrentUser) -> list[GroupSummaryOut]:
+    return groups_service.list_groups(db, user.id)
 
 
 @groups_router.post("", status_code=status.HTTP_201_CREATED)
@@ -38,16 +30,19 @@ def create_group(body: GroupCreateIn, db: DbSession, user: CurrentUser) -> Group
     return groups_service.create_group(db, user.id, body)
 
 
-@groups_router.post("/join")
-def join_group_by_code(
-    body: GroupJoinCodeIn, db: DbSession, user: CurrentUser
-) -> GroupDetailOut:
-    return groups_service.join_group_by_code(db, user.id, body.invite_code)
+@groups_router.get("/invites")
+def list_invites(db: DbSession, user: CurrentUser) -> list[GroupInviteOut]:
+    return groups_service.list_invites(db, user.id)
 
 
-@groups_router.post("/{group_id}/join")
-def join_public_group(group_id: UUID, db: DbSession, user: CurrentUser) -> GroupDetailOut:
-    return groups_service.join_public_group(db, user.id, group_id)
+@groups_router.post("/invites/{invite_id}/accept")
+def accept_invite(invite_id: UUID, db: DbSession, user: CurrentUser) -> GroupDetailOut:
+    return groups_service.accept_invite(db, user.id, invite_id)
+
+
+@groups_router.post("/invites/{invite_id}/reject", status_code=status.HTTP_204_NO_CONTENT)
+def reject_invite(invite_id: UUID, db: DbSession, user: CurrentUser) -> None:
+    groups_service.reject_invite(db, user.id, invite_id)
 
 
 @groups_router.get("/{group_id}")
@@ -62,11 +57,23 @@ def update_group(
     return groups_service.update_group(db, user.id, group_id, body)
 
 
-@groups_router.post("/{group_id}/invite-code/regenerate")
-def regenerate_invite_code(
+@groups_router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_group(group_id: UUID, db: DbSession, user: CurrentUser) -> None:
+    groups_service.delete_group(db, user.id, group_id)
+
+
+@groups_router.get("/{group_id}/candidates")
+def list_candidates(
     group_id: UUID, db: DbSession, user: CurrentUser
-) -> GroupDetailOut:
-    return groups_service.regenerate_invite_code(db, user.id, group_id)
+) -> list[GroupCandidateOut]:
+    return groups_service.list_candidates(db, user.id, group_id)
+
+
+@groups_router.post("/{group_id}/invites", status_code=status.HTTP_204_NO_CONTENT)
+def invite_friends(
+    group_id: UUID, body: GroupInviteIn, db: DbSession, user: CurrentUser
+) -> None:
+    groups_service.invite_friends(db, user.id, group_id, body.friend_ids)
 
 
 @groups_router.delete("/{group_id}/members/me", status_code=status.HTTP_204_NO_CONTENT)
@@ -81,11 +88,6 @@ def remove_member(
     group_id: UUID, member_user_id: UUID, db: DbSession, user: CurrentUser
 ) -> None:
     groups_service.remove_member(db, user.id, group_id, member_user_id)
-
-
-@groups_router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_group(group_id: UUID, db: DbSession, user: CurrentUser) -> None:
-    groups_service.delete_group(db, user.id, group_id)
 
 
 @groups_router.get("/{group_id}/feed")
@@ -104,7 +106,7 @@ def get_group_weekly_ranking(
     group_id: UUID,
     db: DbSession,
     user: CurrentUser,
-    week_offset: Annotated[int, Query(ge=-52, le=0)] = 0,
+    week_offset: Annotated[int, Query(ge=-520, le=0)] = 0,
 ) -> GroupWeeklyRankingOut:
     return groups_service.get_group_weekly_ranking(
         db, user.id, group_id, week_offset=week_offset

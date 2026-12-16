@@ -1,411 +1,288 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
+
+import pytest
 
 from app.core.db import SessionLocal
 from app.db.base import (
+    CommunityGroup,
+    CommunityGroupInvite,
+    CommunityGroupMember,
     Exercise,
+    Friendship,
+    FriendshipStatus,
     Workout,
     WorkoutExercise,
     WorkoutSet,
     WorkoutStatus,
 )
+from app.utils.groups_service import LOCAL_TIMEZONE
+
+URL = "/api/v1/social/groups"
 
 
-def _current_monday_utc() -> datetime:
-    now = datetime.now(UTC)
-    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    return today_start - timedelta(days=today_start.weekday())
+@pytest.fixture
+def people(auth_client):
+    alice, bob, carol = (auth_client(username=name) for name in ("alice", "bob", "carol"))
+    befriend(alice, bob)
+    befriend(bob, carol)
+    return alice, bob, carol
 
 
-def test_create_list_and_join_public_and_private_groups(auth_client):
-    alice = auth_client(username="alice", display_name="Alice")
-    bob = auth_client(username="bob", display_name="Bob")
-
-    # Create a public group and a private group
-    res_pub = alice.post(
-        "/api/v1/social/groups",
-        json={"name": "  Fuerza Córdoba  ", "description": "  Grupo de mañanas ", "is_public": True},
-    )
-    assert res_pub.status_code == 201
-    pub_group = res_pub.json()
-    assert pub_group["name"] == "Fuerza Córdoba"
-    assert pub_group["description"] == "Grupo de mañanas"
-    assert pub_group["is_public"] is True
-    assert pub_group["my_role"] == "admin"
-    assert pub_group["member_count"] == 1
-    assert len(pub_group["invite_code"]) == 8
-
-    res_priv = alice.post(
-        "/api/v1/social/groups",
-        json={"name": "Privado Power", "is_public": False},
-    )
-    assert res_priv.status_code == 201
-    priv_group = res_priv.json()
-    assert priv_group["is_public"] is False
-
-    # Discover public groups (accent-insensitive search, invite_code hidden for non-members)
-    discover = bob.get("/api/v1/social/groups", params={"scope": "discover", "q": "cordoba"})
-    assert discover.status_code == 200
-    disc_data = discover.json()
-    assert disc_data["total"] == 1
-    assert disc_data["items"][0]["id"] == pub_group["id"]
-    assert disc_data["items"][0]["is_member"] is False
-    assert disc_data["items"][0]["invite_code"] is None
-
-    # Bob cannot join private group directly by ID
-    forbidden_join = bob.post(f"/api/v1/social/groups/{priv_group['id']}/join")
-    assert forbidden_join.status_code == 403
-
-    # Bob cannot view private group details
-    assert bob.get(f"/api/v1/social/groups/{priv_group['id']}").status_code == 403
-
-    # Bob joins public group directly
-    joined_pub = bob.post(f"/api/v1/social/groups/{pub_group['id']}/join")
-    assert joined_pub.status_code == 200
-    assert joined_pub.json()["my_role"] == "member"
-    assert joined_pub.json()["member_count"] == 2
-
-    # Joining twice returns 409
-    assert bob.post(f"/api/v1/social/groups/{pub_group['id']}/join").status_code == 409
-
-    # Bob joins private group with lowercase/padded invite code
-    code = priv_group["invite_code"]
-    joined_priv = bob.post(
-        "/api/v1/social/groups/join",
-        json={"invite_code": f"  {code.lower()}  "},
-    )
-    assert joined_priv.status_code == 200
-    assert joined_priv.json()["id"] == priv_group["id"]
-    assert joined_priv.json()["member_count"] == 2
-
-    # Invalid invite code returns 404
-    assert bob.post("/api/v1/social/groups/join", json={"invite_code": "BADCODE9"}).status_code == 404
-
-    # Bob's "mine" list contains both groups with invite codes visible
-    mine = bob.get("/api/v1/social/groups", params={"scope": "mine"}).json()
-    assert mine["total"] == 2
-    assert all(item["is_member"] and item["invite_code"] is not None for item in mine["items"])
-
-
-def test_group_admin_actions_and_leave_promotion(auth_client):
-    alice = auth_client(username="alice_admin")
-    bob = auth_client(username="bob_member")
-    carol = auth_client(username="carol_member")
-
-    group = alice.post(
-        "/api/v1/social/groups",
-        json={"name": "Club Calistenia", "is_public": True},
-    ).json()
-    group_id = group["id"]
-    old_code = group["invite_code"]
-
-    bob.post(f"/api/v1/social/groups/{group_id}/join")
-    carol.post(f"/api/v1/social/groups/{group_id}/join")
-
-    # Member cannot update group or regenerate invite code or kick members
-    assert bob.patch(f"/api/v1/social/groups/{group_id}", json={"name": "Hack"}).status_code == 403
-    assert bob.post(f"/api/v1/social/groups/{group_id}/invite-code/regenerate").status_code == 403
-    assert (
-        bob.delete(f"/api/v1/social/groups/{group_id}/members/{carol.user.id}").status_code == 403
-    )
-
-    # Admin updates group and regenerates invite code
-    updated = alice.patch(
-        f"/api/v1/social/groups/{group_id}",
-        json={"name": "Club Calistenia Pro", "description": None, "is_public": False},
-    )
-    assert updated.status_code == 200
-    assert updated.json()["name"] == "Club Calistenia Pro"
-    assert updated.json()["description"] is None
-    assert updated.json()["is_public"] is False
-
-    regen = alice.post(f"/api/v1/social/groups/{group_id}/invite-code/regenerate")
-    assert regen.status_code == 200
-    assert regen.json()["invite_code"] != old_code
-
-    # Admin removes Carol
-    assert alice.delete(f"/api/v1/social/groups/{group_id}/members/{carol.user.id}").status_code == 204
-    assert alice.delete(f"/api/v1/social/groups/{group_id}/members/{alice.user.id}").status_code == 400
-
-    # Alice leaves -> Bob (oldest remaining member) is promoted to admin
-    assert alice.delete(f"/api/v1/social/groups/{group_id}/members/me").status_code == 204
-    detail = bob.get(f"/api/v1/social/groups/{group_id}").json()
-    assert detail["my_role"] == "admin"
-    assert detail["member_count"] == 1
-
-    # Bob leaves -> empty group is deleted
-    assert bob.delete(f"/api/v1/social/groups/{group_id}/members/me").status_code == 204
-    assert bob.get(f"/api/v1/social/groups/{group_id}").status_code == 404
-
-
-def test_group_feed_shows_finished_member_workouts_and_exercises(auth_client):
-    alice = auth_client(username="alice_feed", display_name="Alice")
-    bob = auth_client(username="bob_feed", display_name="Bob")
-    outsider = auth_client(username="outsider_feed", display_name="Outsider")
-
-    group = alice.post("/api/v1/social/groups", json={"name": "Push Pull Legs"}).json()
-    group_id = group["id"]
-    bob.post(f"/api/v1/social/groups/{group_id}/join")
-
-    now = datetime.now(UTC)
+def befriend(a, b):
     with SessionLocal.begin() as db:
-        bench = Exercise(name="Press banca", muscle_group_id=1, equipment="barra", is_bodyweight=False)
-        row = Exercise(name="Remo con barra", muscle_group_id=2, equipment="barra", is_bodyweight=False)
-        db.add_all([bench, row])
-        db.flush()
+        db.add(
+            Friendship(
+                requester_id=a.user.id, addressee_id=b.user.id, status=FriendshipStatus.accepted
+            )
+        )
 
-        # Alice finished workout (older)
-        w_alice = Workout(
-            user_id=alice.user.id,
-            routine_name="Empuje",
-            status=WorkoutStatus.finished,
-            started_at=now - timedelta(hours=5),
-            finished_at=now - timedelta(hours=4),
+
+def create(client, *friends, name="Los del lunes"):
+    body = {"name": name, "friend_ids": [str(friend.user.id) for friend in friends]}
+    return client.post(URL, json=body)
+
+
+def accept(client):
+    invite = client.get(f"{URL}/invites").json()[0]
+    return client.post(f"{URL}/invites/{invite['id']}/accept")
+
+
+def joined_group(admin, *members):
+    group_id = create(admin, *members).json()["id"]
+    for member in members:
+        assert accept(member).status_code == 200
+    return group_id
+
+
+def invite(client, group_id, *friends):
+    ids = [str(friend.user.id) for friend in friends]
+    return client.post(f"{URL}/{group_id}/invites", json={"friend_ids": ids})
+
+
+def set_joined(group_id, client, when):
+    with SessionLocal.begin() as db:
+        db.get(CommunityGroupMember, (group_id, client.user.id)).joined_at = when
+
+
+def add_workout(client, finished_at, weight=50, status=WorkoutStatus.finished):
+    with SessionLocal.begin() as db:
+        exercise = Exercise(
+            name="Remo raro", muscle_group_id=2, is_custom=True, equipment="polea"
+        )
+        workout = Workout(
+            user_id=client.user.id,
+            routine_name="Espalda",
+            status=status,
+            started_at=finished_at - timedelta(hours=1),
+            finished_at=finished_at if status == WorkoutStatus.finished else None,
             duration_seconds=3600,
         )
-        # Bob finished workout (newer)
-        w_bob = Workout(
-            user_id=bob.user.id,
-            routine_name="Tirón",
-            status=WorkoutStatus.finished,
-            started_at=now - timedelta(hours=2),
-            finished_at=now - timedelta(hours=1),
-            duration_seconds=2700,
-        )
-        # Bob active workout (must NOT appear)
-        w_bob_active = Workout(
-            user_id=bob.user.id,
-            routine_name="Activo",
-            status=WorkoutStatus.active,
-            started_at=now - timedelta(minutes=15),
-        )
-        # Outsider finished workout (must NOT appear)
-        w_outsider = Workout(
-            user_id=outsider.user.id,
-            routine_name="Ajeno",
-            status=WorkoutStatus.finished,
-            started_at=now - timedelta(hours=2),
-            finished_at=now - timedelta(minutes=30),
-            duration_seconds=1800,
-        )
-        db.add_all([w_alice, w_bob, w_bob_active, w_outsider])
+        db.add_all([exercise, workout])
         db.flush()
-
-        we_alice = WorkoutExercise(workout_id=w_alice.id, exercise_id=bench.id, position=0)
-        we_bob = WorkoutExercise(workout_id=w_bob.id, exercise_id=row.id, position=0)
-        db.add_all([we_alice, we_bob])
+        item = WorkoutExercise(workout_id=workout.id, exercise_id=exercise.id, position=0)
+        db.add(item)
         db.flush()
+        for number, completed in enumerate((True, True, False), start=1):
+            db.add(
+                WorkoutSet(
+                    workout_exercise_id=item.id,
+                    set_number=number,
+                    weight_kg=Decimal(weight),
+                    reps=10,
+                    completed=completed,
+                )
+            )
+        return str(workout.id)
 
-        db.add_all(
-            [
-                WorkoutSet(workout_exercise_id=we_alice.id, set_number=1, weight_kg=Decimal("80.00"), reps=8, completed=True),
-                WorkoutSet(workout_exercise_id=we_alice.id, set_number=2, weight_kg=Decimal("80.00"), reps=8, completed=False),
-                WorkoutSet(workout_exercise_id=we_bob.id, set_number=1, weight_kg=Decimal("70.00"), reps=10, completed=True),
-                WorkoutSet(workout_exercise_id=we_bob.id, set_number=2, weight_kg=Decimal("75.00"), reps=8, completed=True),
-            ]
-        )
 
-    # Outsider cannot read the group feed
-    assert outsider.get(f"/api/v1/social/groups/{group_id}/feed").status_code == 403
+def test_create_and_accept_invite(people):
+    alice, bob, carol = people
+    created = create(alice, bob, name="  Los   del lunes ")
+    assert created.status_code == 201
+    group = created.json()
+    assert (group["name"], group["my_role"], group["member_count"]) == ("Los del lunes", "admin", 1)
 
-    # Feed returns Bob's workout first, then Alice's, including exercise details
-    feed_res = alice.get(f"/api/v1/social/groups/{group_id}/feed", params={"limit": 10, "offset": 0})
-    assert feed_res.status_code == 200
-    feed = feed_res.json()
+    invites = bob.get(f"{URL}/invites").json()
+    assert [(i["group_name"], i["sender"]["username"], i["member_count"]) for i in invites] == [
+        ("Los del lunes", "alice", 1)
+    ]
+    assert bob.get(URL).json() == []
+    assert bob.get(f"{URL}/{group['id']}").status_code == 404
+
+    foreign = carol.post(f"{URL}/invites/{invites[0]['id']}/accept")
+    assert foreign.status_code == 404
+
+    joined = accept(bob)
+    assert joined.json()["my_role"] == "member"
+    assert [m["user"]["username"] for m in joined.json()["members"]] == ["alice", "bob"]
+    assert bob.get(f"{URL}/invites").json() == []
+    assert bob.post(f"{URL}/invites/{invites[0]['id']}/accept").status_code == 404
+    assert bob.get(URL).json() == [
+        {"id": group["id"], "name": "Los del lunes", "member_count": 2, "my_role": "member"}
+    ]
+
+
+def test_reject_invite(people):
+    alice, bob, _ = people
+    group_id = create(alice, bob).json()["id"]
+    invite_id = bob.get(f"{URL}/invites").json()[0]["id"]
+    assert bob.post(f"{URL}/invites/{invite_id}/reject").status_code == 204
+    assert bob.get(f"{URL}/invites").json() == []
+    assert bob.get(f"{URL}/{group_id}").status_code == 404
+    assert invite(alice, group_id, bob).status_code == 204
+    assert len(bob.get(f"{URL}/invites").json()) == 1
+
+
+def test_only_friends_can_be_invited(people):
+    alice, bob, carol = people
+    assert create(alice, carol).status_code == 403
+    assert alice.get(URL).json() == []
+    group_id = joined_group(alice, bob)
+    assert invite(alice, group_id, carol).status_code == 403
+    assert invite(carol, group_id, bob).status_code == 404
+    assert invite(bob, group_id, carol).status_code == 204
+    assert accept(carol).json()["member_count"] == 3
+
+
+def test_candidates_and_repeated_invites(people, auth_client):
+    alice, bob, carol = people
+    dave = auth_client(username="dave")
+    befriend(alice, dave)
+    group_id = joined_group(alice, bob)
+    assert invite(alice, group_id, dave, bob).status_code == 204
+    assert invite(alice, group_id, dave).status_code == 204
+    assert len(dave.get(f"{URL}/invites").json()) == 1
+    assert bob.get(f"{URL}/invites").json() == []
+    candidates = alice.get(f"{URL}/{group_id}/candidates").json()
+    assert [(c["username"], c["invited"]) for c in candidates] == [("dave", True)]
+    assert carol.get(f"{URL}/{group_id}/candidates").status_code == 404
+
+
+@pytest.mark.parametrize("name", ["", " a ", "a" * 61, None])
+def test_rejects_invalid_names(auth_client, name):
+    assert auth_client().post(URL, json={"name": name}).status_code == 422
+
+
+def test_admin_permissions(people):
+    alice, bob, carol = people
+    group_id = joined_group(alice, bob)
+    assert bob.patch(f"{URL}/{group_id}", json={"name": "Otro"}).status_code == 403
+    assert bob.delete(f"{URL}/{group_id}").status_code == 403
+    assert bob.delete(f"{URL}/{group_id}/members/{alice.user.id}").status_code == 403
+    assert alice.patch(f"{URL}/{group_id}", json={"name": "Otro"}).json()["name"] == "Otro"
+    assert alice.delete(f"{URL}/{group_id}/members/{alice.user.id}").status_code == 400
+    assert alice.delete(f"{URL}/{group_id}/members/{carol.user.id}").status_code == 404
+    assert alice.delete(f"{URL}/{group_id}").status_code == 204
+    assert bob.get(URL).json() == []
+
+
+def test_removed_member_loses_access_and_their_invites(people):
+    alice, bob, carol = people
+    group_id = joined_group(alice, bob)
+    invite(bob, group_id, carol)
+    assert alice.delete(f"{URL}/{group_id}/members/{bob.user.id}").status_code == 204
+    for path in ("", "/feed", "/ranking"):
+        assert bob.get(f"{URL}/{group_id}{path}").status_code == 404
+    assert carol.get(f"{URL}/invites").json() == []
+
+
+def test_leaving_promotes_the_oldest_member(people):
+    alice, bob, carol = people
+    group_id = joined_group(alice, bob)
+    invite(bob, group_id, carol)
+    accept(carol)
+    assert alice.delete(f"{URL}/{group_id}/members/me").status_code == 204
+    assert bob.get(f"{URL}/{group_id}").json()["my_role"] == "admin"
+    assert carol.get(f"{URL}/{group_id}").json()["my_role"] == "member"
+    bob.delete(f"{URL}/{group_id}/members/me")
+    carol.delete(f"{URL}/{group_id}/members/me")
+    with SessionLocal() as db:
+        assert db.query(CommunityGroup).count() == 0
+
+
+def test_deleting_the_account_hands_over_or_removes_the_group(people):
+    alice, bob, _ = people
+    group_id = joined_group(alice, bob)
+    create(alice, bob, name="Solo Alice")
+    body = {"password": "Sentadilla123"}
+    assert alice.request("DELETE", "/api/v1/users/me", json=body).status_code == 204
+    assert bob.get(f"{URL}/{group_id}").json()["my_role"] == "admin"
+    with SessionLocal() as db:
+        assert db.query(CommunityGroup).count() == 1
+        assert db.query(CommunityGroupInvite).count() == 0
+
+
+def test_feed_only_shows_workouts_since_joining(people):
+    alice, bob, carol = people
+    group_id = joined_group(alice, bob)
+    now = datetime.now(UTC)
+    set_joined(group_id, alice, now - timedelta(days=10))
+    set_joined(group_id, bob, now - timedelta(days=2))
+    add_workout(bob, now - timedelta(days=3))
+    add_workout(carol, now - timedelta(hours=3))
+    add_workout(bob, now, status=WorkoutStatus.active)
+    older = add_workout(alice, now - timedelta(days=5))
+    newer = add_workout(bob, now - timedelta(days=1), weight=70)
+
+    feed = alice.get(f"{URL}/{group_id}/feed").json()
     assert feed["total"] == 2
-    assert len(feed["items"]) == 2
-
-    first, second = feed["items"]
-    assert first["user"]["username"] == "bob_feed"
-    assert first["routine_name"] == "Tirón"
-    assert first["duration_seconds"] == 2700
-    assert first["exercise_count"] == 1
-    assert first["completed_sets"] == 2
-    assert first["total_volume_kg"] == 1300.0
-    assert len(first["exercises"]) == 1
-    assert first["exercises"][0]["name"] == "Remo con barra"
-    assert first["exercises"][0]["muscle_group"]["name"] == "Espalda"
-    assert first["exercises"][0]["completed_sets"] == 2
-    assert first["exercises"][0]["total_volume_kg"] == 1300.0
-    assert first["exercises"][0]["max_weight_kg"] == 75.0
-
-    assert second["user"]["username"] == "alice_feed"
-    assert second["routine_name"] == "Empuje"
-    assert second["completed_sets"] == 1
-    assert second["total_volume_kg"] == 640.0
-    assert second["exercises"][0]["name"] == "Press banca"
-    assert second["exercises"][0]["completed_sets"] == 1
-    assert second["exercises"][0]["max_weight_kg"] == 80.0
-
-
-def test_finish_workout_endpoint_updates_group_feed_and_weekly_ranking(auth_client):
-    alice = auth_client(username="alice_e2e")
-    bob = auth_client(username="bob_e2e")
-
-    group = alice.post("/api/v1/social/groups", json={"name": "E2E Club", "is_public": False}).json()
-    group_id = group["id"]
-    bob.post("/api/v1/social/groups/join", json={"invite_code": group["invite_code"]})
-
-    with SessionLocal.begin() as db:
-        bench = Exercise(name="Press inclinado", muscle_group_id=1, equipment="mancuernas", is_bodyweight=False)
-        db.add(bench)
-        db.flush()
-        bench_id = bench.id
-
-    # Bob starts a workout -> active workouts must NOT show in feed or ranking
-    start_res = bob.post("/api/v1/workouts", json={"routine_id": None})
-    assert start_res.status_code == 201
-    workout_id = start_res.json()["id"]
-
-    assert alice.get(f"/api/v1/social/groups/{group_id}/feed").json()["total"] == 0
-
-    # Bob finishes the workout via the real finish endpoint
-    finish_res = bob.post(
-        f"/api/v1/workouts/{workout_id}/finish",
-        json={
-            "finished_at": datetime.now(UTC).isoformat(),
-            "exercises": [
-                {
-                    "exercise_id": bench_id,
-                    "position": 0,
-                    "rest_seconds": 90,
-                    "sets": [
-                        {"set_number": 1, "weight_kg": 30.0, "reps": 10, "completed": True},
-                        {"set_number": 2, "weight_kg": 32.5, "reps": 8, "completed": True},
-                    ],
-                }
-            ],
-        },
+    assert [item["workout_id"] for item in feed["items"]] == [newer, older]
+    first = feed["items"][0]
+    assert first["user"]["username"] == "bob"
+    assert (first["completed_sets"], first["total_volume_kg"]) == (2, 1400)
+    exercise = first["exercises"][0]
+    assert (exercise["name"], exercise["completed_sets"], exercise["max_weight_kg"]) == (
+        "Remo raro",
+        2,
+        70,
     )
-    assert finish_res.status_code == 200
-
-    # Now Alice sees Bob's finished workout & exercises in the group feed
-    feed = alice.get(f"/api/v1/social/groups/{group_id}/feed").json()
-    assert feed["total"] == 1
-    item = feed["items"][0]
-    assert item["workout_id"] == workout_id
-    assert item["user"]["username"] == "bob_e2e"
-    assert item["completed_sets"] == 2
-    assert item["total_volume_kg"] == 560.0
-    assert item["exercises"][0]["name"] == "Press inclinado"
-
-    # And Bob leads the weekly ranking
-    ranking = alice.get(f"/api/v1/social/groups/{group_id}/ranking").json()
-    assert ranking["items"][0]["user"]["username"] == "bob_e2e"
-    assert ranking["items"][0]["workouts_count"] == 1
-    assert ranking["items"][0]["total_volume_kg"] == 560.0
-    assert ranking["items"][1]["user"]["username"] == "alice_e2e"
-    assert ranking["items"][1]["workouts_count"] == 0
+    page = alice.get(f"{URL}/{group_id}/feed", params={"limit": 1, "offset": 1}).json()
+    assert [item["workout_id"] for item in page["items"]] == [older]
 
 
-def test_group_weekly_ranking_counts_and_volume_tiebreaker(auth_client):
-    alice = auth_client(username="alice_rank")
-    bob = auth_client(username="bob_rank")
-    carol = auth_client(username="carol_rank")
-
-    group = alice.post("/api/v1/social/groups", json={"name": "Ranking Semanal"}).json()
-    group_id = group["id"]
-    bob.post(f"/api/v1/social/groups/{group_id}/join")
-    carol.post(f"/api/v1/social/groups/{group_id}/join")
-
-    monday = _current_monday_utc()
-    this_week_t1 = monday + timedelta(hours=10)
-    this_week_t2 = monday + timedelta(hours=14)
-    prev_week_t = monday - timedelta(days=2)
-
+def test_ranking_counts_workouts_and_shares_position(people):
+    alice, bob, carol = people
+    group_id = joined_group(alice, bob)
+    invite(bob, group_id, carol)
+    accept(carol)
+    today = datetime.now(LOCAL_TIMEZONE).date()
+    monday = datetime.combine(today - timedelta(days=today.weekday()), time(), LOCAL_TIMEZONE)
+    for member in (alice, bob, carol):
+        set_joined(group_id, member, monday - timedelta(days=20))
     with SessionLocal.begin() as db:
-        squat = Exercise(name="Sentadilla", muscle_group_id=6, equipment="barra", is_bodyweight=False)
-        db.add(squat)
-        db.flush()
+        db.get(CommunityGroup, group_id).created_at = monday - timedelta(days=20)
 
-        # Alice: 1 workout this week with 2 completed sets (volume = 1200kg)
-        w_alice = Workout(
-            user_id=alice.user.id,
-            routine_name="Pierna",
-            status=WorkoutStatus.finished,
-            started_at=this_week_t1 - timedelta(hours=1),
-            finished_at=this_week_t1,
-            duration_seconds=3600,
-        )
-        # Bob: 1 workout this week with 2 completed sets (volume = 1800kg -> beats Alice on tiebreak)
-        w_bob_1 = Workout(
-            user_id=bob.user.id,
-            routine_name="Pierna Pesada",
-            status=WorkoutStatus.finished,
-            started_at=this_week_t2 - timedelta(hours=1),
-            finished_at=this_week_t2,
-            duration_seconds=2400,
-        )
-        # Bob: 1 workout last week (must NOT count for week_offset=0, MUST count for week_offset=-1)
-        w_bob_prev = Workout(
-            user_id=bob.user.id,
-            routine_name="Semana Pasada",
-            status=WorkoutStatus.finished,
-            started_at=prev_week_t - timedelta(hours=1),
-            finished_at=prev_week_t,
-            duration_seconds=1800,
-        )
-        # Carol: only an active workout (0 finished workouts this week)
-        w_carol_active = Workout(
-            user_id=carol.user.id,
-            routine_name="En curso",
-            status=WorkoutStatus.active,
-            started_at=this_week_t1,
-        )
-        db.add_all([w_alice, w_bob_1, w_bob_prev, w_carol_active])
-        db.flush()
+    add_workout(alice, monday + timedelta(minutes=30), weight=20)
+    add_workout(bob, monday + timedelta(minutes=40), weight=200)
+    add_workout(carol, monday - timedelta(minutes=30))
 
-        we_alice = WorkoutExercise(workout_id=w_alice.id, exercise_id=squat.id, position=0)
-        we_bob_1 = WorkoutExercise(workout_id=w_bob_1.id, exercise_id=squat.id, position=0)
-        we_bob_prev = WorkoutExercise(workout_id=w_bob_prev.id, exercise_id=squat.id, position=0)
-        db.add_all([we_alice, we_bob_1, we_bob_prev])
-        db.flush()
-
-        db.add_all(
-            [
-                WorkoutSet(workout_exercise_id=we_alice.id, set_number=1, weight_kg=Decimal("60.00"), reps=10, completed=True),
-                WorkoutSet(workout_exercise_id=we_alice.id, set_number=2, weight_kg=Decimal("60.00"), reps=10, completed=True),
-                WorkoutSet(workout_exercise_id=we_bob_1.id, set_number=1, weight_kg=Decimal("90.00"), reps=10, completed=True),
-                WorkoutSet(workout_exercise_id=we_bob_1.id, set_number=2, weight_kg=Decimal("90.00"), reps=10, completed=True),
-                WorkoutSet(workout_exercise_id=we_bob_prev.id, set_number=1, weight_kg=Decimal("50.00"), reps=10, completed=True),
-            ]
-        )
-
-    ranking_res = alice.get(f"/api/v1/social/groups/{group_id}/ranking")
-    assert ranking_res.status_code == 200
-    ranking = ranking_res.json()
-    assert ranking["group_id"] == group_id
+    ranking = alice.get(f"{URL}/{group_id}/ranking").json()
     assert ranking["week_start"] == monday.date().isoformat()
-    assert ranking["week_end"] == (monday + timedelta(days=6)).date().isoformat()
+    assert ranking["week_end"] == (monday.date() + timedelta(days=6)).isoformat()
+    assert ranking["has_previous"] is True
+    assert [(e["rank"], e["user"]["username"], e["workouts_count"]) for e in ranking["items"]] == [
+        (1, "alice", 1),
+        (1, "bob", 1),
+        (3, "carol", 0),
+    ]
+    assert ranking["items"][1]["total_volume_kg"] == 4000
+    assert ranking["items"][1]["total_duration_seconds"] == 3600
 
-    items = ranking["items"]
-    assert len(items) == 3
+    previous = alice.get(f"{URL}/{group_id}/ranking", params={"week_offset": -1}).json()
+    assert previous["items"][0]["user"]["username"] == "carol"
+    assert previous["items"][0]["workouts_count"] == 1
 
-    # Bob is #1 (1 workout, 1800kg, duration 2400s - verifies no fan-out across 2 sets)
-    assert items[0]["rank"] == 1
-    assert items[0]["user"]["username"] == "bob_rank"
-    assert items[0]["workouts_count"] == 1
-    assert items[0]["total_volume_kg"] == 1800.0
-    assert items[0]["total_duration_seconds"] == 2400
 
-    # Alice is #2 (1 workout, 1200kg)
-    assert items[1]["rank"] == 2
-    assert items[1]["user"]["username"] == "alice_rank"
-    assert items[1]["workouts_count"] == 1
-    assert items[1]["total_volume_kg"] == 1200.0
-    assert items[1]["total_duration_seconds"] == 3600
+def test_ranking_ignores_workouts_before_joining(people):
+    alice, bob, _ = people
+    group_id = joined_group(alice, bob)
+    add_workout(bob, datetime.now(UTC) - timedelta(minutes=5))
+    ranking = alice.get(f"{URL}/{group_id}/ranking").json()
+    assert [entry["workouts_count"] for entry in ranking["items"]] == [0, 0]
+    assert ranking["has_previous"] is False
 
-    # Carol is #3 (0 workouts)
-    assert items[2]["rank"] == 3
-    assert items[2]["user"]["username"] == "carol_rank"
-    assert items[2]["workouts_count"] == 0
-    assert items[2]["total_volume_kg"] == 0.0
-    assert items[2]["total_duration_seconds"] == 0
 
-    # Previous week shows Bob's previous-week workout
-    prev_res = alice.get(f"/api/v1/social/groups/{group_id}/ranking", params={"week_offset": -1})
-    assert prev_res.status_code == 200
-    prev_items = prev_res.json()["items"]
-    assert prev_items[0]["user"]["username"] == "bob_rank"
-    assert prev_items[0]["workouts_count"] == 1
-    assert prev_items[0]["total_volume_kg"] == 500.0
+def test_groups_require_auth(client):
+    assert client.get(URL).status_code == 401
+    assert client.get(f"{URL}/invites").status_code == 401

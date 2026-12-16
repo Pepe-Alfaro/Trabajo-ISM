@@ -9,7 +9,7 @@ from app.core.errors import AppError
 from app.core.security import hash_password, verify_password
 from app.db.base import RefreshToken, User, UserAvatar
 from app.models.users import AccountDelete, PasswordChange, UserProfile, UserUpdate
-from app.utils import social_service
+from app.utils import groups_service, social_service
 from app.utils.accounts import TAKEN, flush_user, is_taken
 from app.utils.exercises import delete_unused_orphans
 
@@ -61,6 +61,7 @@ def delete_me(body: AccountDelete, user: CurrentUser, db: DbSession) -> None:
     if not verify_password(body.password, user.password_hash):
         raise wrong_password("password")
     social_service.on_user_deleted(db, user.id)
+    groups_service.on_user_deleted(db, user.id)
     db.delete(user)
     db.flush()
     delete_unused_orphans(db)
