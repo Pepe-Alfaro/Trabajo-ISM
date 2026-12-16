@@ -1,15 +1,18 @@
 from datetime import UTC, datetime
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Response, UploadFile
+from fastapi import APIRouter, Query, Response, UploadFile
 from sqlalchemy import func, update
 
 from app.core.deps import CurrentUser, DbSession, TokenPayload
 from app.core.errors import AppError
 from app.core.security import hash_password, verify_password
 from app.db.base import RefreshToken, User, UserAvatar
+from app.models.groups import GroupFeedResponse
+from app.models.people import PersonProfileOut
 from app.models.users import AccountDelete, PasswordChange, UserProfile, UserUpdate
-from app.utils import social_service
+from app.utils import groups_service, people_service, social_service
 from app.utils.accounts import TAKEN, flush_user, is_taken
 from app.utils.exercises import delete_unused_orphans
 
@@ -61,6 +64,7 @@ def delete_me(body: AccountDelete, user: CurrentUser, db: DbSession) -> None:
     if not verify_password(body.password, user.password_hash):
         raise wrong_password("password")
     social_service.on_user_deleted(db, user.id)
+    groups_service.on_user_deleted(db, user.id)
     db.delete(user)
     db.flush()
     delete_unused_orphans(db)
@@ -110,6 +114,22 @@ def delete_avatar(user: CurrentUser, db: DbSession) -> UserProfile:
     flush_user(db)
     db.refresh(user)
     return UserProfile.model_validate(user)
+
+
+@router.get("/{user_id}/profile")
+def get_person_profile(user_id: UUID, db: DbSession, user: CurrentUser) -> PersonProfileOut:
+    return people_service.get_profile(db, user.id, user_id)
+
+
+@router.get("/{user_id}/workouts")
+def list_person_workouts(
+    user_id: UUID,
+    db: DbSession,
+    user: CurrentUser,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> GroupFeedResponse:
+    return people_service.list_workouts(db, user.id, user_id, limit, offset)
 
 
 @router.get("/{user_id}/avatar")

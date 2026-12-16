@@ -264,7 +264,7 @@ export async function cancelInvite(id: string): Promise<void> {
   await apiClient.post<void>(`/social/invites/${id}/cancel`);
 }
 
-const MOCK_PEOPLE: UserCard[] = [
+export const MOCK_PEOPLE: UserCard[] = [
   { user_id: 'u-mock-carlos', username: 'carlos_c', display_name: 'Carlos', avatar_url: null },
   { user_id: 'u-mock-laura', username: 'laura_fit', display_name: 'Laura', avatar_url: null },
   { user_id: 'u-mock-dani', username: 'dani_lifts', display_name: null, avatar_url: null },

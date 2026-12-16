@@ -15,16 +15,22 @@ import {
 } from 'react-native';
 
 import { isApiError } from '@/core/api';
+import { useAuth } from '@/core/auth';
 import {
-  ActionSheet,
-  type ActionSheetOption,
   ConfirmDialog,
   LargeTitle,
   Overline,
   Screen,
+  TextAction,
   useToast,
 } from '@/core/components';
-import { formatRelativeDays, pluralize } from '@/core/format';
+import {
+  daysBetween,
+  formatDayMonth,
+  formatRelativeDays,
+  formatTime,
+  pluralize,
+} from '@/core/format';
 import { useReducedMotion } from '@/core/hooks';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { font, useTheme } from '@/core/theme';
@@ -35,17 +41,19 @@ import {
   deleteFriendRequest,
   getNearbyUsers,
   listFriends,
-  removeFriend,
   sendFriendRequest,
 } from '../api';
 import { useCommunity } from '../CommunityContext';
 import { InviteFriendSheet } from '../components/InviteSheets';
 import { LoadError } from '../components/LoadError';
 import { PersonRow, PillButton } from '../components/PersonRow';
+import { shortPersonName } from '../personName';
+import { UnreadBadge } from '../components/UnreadBadge';
 import { RoutinePickerSheet, type RoutineChoice } from '../components/RoutinePickerSheet';
 import { PendingInviteCard } from '../components/TrainTogether';
+import { acceptGroupInvite, rejectGroupInvite } from '../groupsApi';
 import { getCurrentLocationCoords } from '../location';
-import type { Friend, NearbyUser, PartnerCandidate } from '../types';
+import type { Friend, GroupInvite, GroupListItem, NearbyUser, PartnerCandidate } from '../types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -81,23 +89,37 @@ function friendMeta(friend: Friend): string {
   return 'Aún no habéis entrenado juntos';
 }
 
+function groupPreview(group: GroupListItem, userId: string | undefined): string {
+  const last = group.last_message;
+  if (!last) return pluralize(group.member_count, 'miembro', 'miembros');
+  const author = last.user.user_id === userId ? 'Tú' : shortPersonName(last.user);
+  return `${author}: ${last.text.replace(/\s+/g, ' ')}`;
+}
+
+function groupTime(date: Date): string {
+  const days = daysBetween(date, new Date());
+  if (days <= 0) return formatTime(date);
+  return days === 1 ? 'Ayer' : formatDayMonth(date);
+}
+
 export function CommunityScreen(): React.JSX.Element {
   const navigation = useNavigation<NavProp>();
   const { colors } = useTheme();
   const { showToast } = useToast();
+  const { user } = useAuth();
   const community = useCommunity();
   const { isVisible, visibilityBusy, toggleVisibility, friendRequests, sentInvite } = community;
+  const { groups, groupsError, groupInvites, reloadGroups } = community;
   const hasActive = useWorkoutStore((state) => state.workoutId !== null);
 
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [nearby, setNearby] = useState<NearbyUser[] | null>(null);
   const [friendsError, setFriendsError] = useState(false);
   const [nearbyError, setNearbyError] = useState(false);
+  const [joinTarget, setJoinTarget] = useState<GroupInvite | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [pickFriendOpen, setPickFriendOpen] = useState(false);
   const [trainFriend, setTrainFriend] = useState<PartnerCandidate | null>(null);
-  const [menuFriend, setMenuFriend] = useState<Friend | null>(null);
-  const [removeTarget, setRemoveTarget] = useState<Friend | null>(null);
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
 
   const loadFriends = useCallback(async () => {
@@ -126,7 +148,13 @@ export function CommunityScreen(): React.JSX.Element {
   }, [isVisible]);
 
   const loadAll = useCallback(async () => {
-    await Promise.all([loadFriends(), loadNearby(), community.reloadFriendRequests()]);
+    await Promise.all([
+      loadFriends(),
+      loadNearby(),
+      community.reloadFriendRequests(),
+      community.reloadGroupInvites(),
+      community.reloadGroups(),
+    ]);
   }, [community, loadFriends, loadNearby]);
 
   const loadAllRef = useRef(loadAll);
@@ -220,41 +248,23 @@ export function CommunityScreen(): React.JSX.Element {
       }
     });
 
-  const confirmRemove = async () => {
-    const target = removeTarget;
-    setRemoveTarget(null);
-    if (!target) return;
-    try {
-      await removeFriend(target.user_id);
-      setFriends((prev) => prev?.filter((f) => f.user_id !== target.user_id) ?? null);
-    } catch {
-      showToast({ message: 'No se pudo eliminar', type: 'error' });
-    }
-  };
-
-  const menuOptions: ActionSheetOption[] = menuFriend
-    ? [
-        {
-          label: 'Entrenar juntos',
-          icon: 'barbell-outline',
-          tone: 'primary',
-          onPress: () => {
-            const friend = menuFriend;
-            setMenuFriend(null);
-            startTraining(toCandidate(friend));
-          },
-        },
-        {
-          label: 'Eliminar de amigos',
-          icon: 'person-remove-outline',
-          tone: 'danger',
-          onPress: () => {
-            setRemoveTarget(menuFriend);
-            setMenuFriend(null);
-          },
-        },
-      ]
-    : [];
+  const answerGroupInvite = (invite: GroupInvite, accept: boolean) =>
+    withBusy(invite.id, async () => {
+      try {
+        if (accept) {
+          const joined = await acceptGroupInvite(invite);
+          navigation.navigate('GroupDetail', { groupId: joined.id });
+        } else {
+          await rejectGroupInvite(invite.id);
+        }
+      } catch (error) {
+        showToast({
+          message: isApiError(error) ? error.message : 'No se pudo responder a la invitación',
+          type: 'error',
+        });
+      }
+      await Promise.all([community.reloadGroupInvites(), reloadGroups()]);
+    });
 
   const received = friendRequests.received;
   const friendIds = new Set(friends?.map((f) => f.user_id));
@@ -386,6 +396,118 @@ export function CommunityScreen(): React.JSX.Element {
           </>
         ) : null}
 
+        {groupInvites.length > 0 ? (
+          <>
+            <Overline style={styles.section}>Invitaciones a grupos · {groupInvites.length}</Overline>
+            <View style={[styles.group, { backgroundColor: colors.surface }]}>
+              {groupInvites.map((invite, index) => (
+                <PersonRow
+                  key={invite.id}
+                  first={index === 0}
+                  name={invite.group_name}
+                  username={invite.sender.username}
+                  avatarUrl={invite.sender.avatar_url}
+                  meta={`De @${invite.sender.username} · ${pluralize(invite.member_count, 'miembro', 'miembros')}`}
+                  right={
+                    <View style={styles.actions}>
+                      <Pressable
+                        onPress={() => void answerGroupInvite(invite, false)}
+                        disabled={busyIds.has(invite.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Rechazar ${invite.group_name}`}
+                        hitSlop={6}
+                        style={[styles.iconAction, { backgroundColor: colors.surfaceStrong }]}
+                      >
+                        <Ionicons name="close" size={18} color={colors.text} />
+                      </Pressable>
+                      <PillButton
+                        label="Unirme"
+                        disabled={busyIds.has(invite.id)}
+                        onPress={() => setJoinTarget(invite)}
+                      />
+                    </View>
+                  }
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        <View style={styles.sectionHeader}>
+          <Overline>Grupos{groups && groups.length > 0 ? ` · ${groups.length}` : ''}</Overline>
+          {groups && groups.length > 0 ? (
+            <TextAction
+              label="Crear"
+              tone="primary"
+              onPress={() => navigation.navigate('GroupEditor')}
+            />
+          ) : null}
+        </View>
+        <View style={[styles.group, { backgroundColor: colors.surface }]}>
+          {groups === null && groupsError ? (
+            <LoadError onRetry={() => void reloadGroups()} />
+          ) : groups === null ? (
+            <ActivityIndicator color={colors.textMuted} style={styles.loader} />
+          ) : groups.length === 0 ? (
+            <View style={styles.emptyFriends}>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>Aún no tienes grupos</Text>
+              <PillButton label="Crear grupo" onPress={() => navigation.navigate('GroupEditor')} />
+            </View>
+          ) : (
+            groups.map((group, index) => (
+              <Pressable
+                key={group.id}
+                onPress={() => navigation.navigate('GroupDetail', { groupId: group.id })}
+                accessibilityRole="button"
+                accessibilityLabel={[
+                  group.name,
+                  group.unread_count > 0 &&
+                    pluralize(group.unread_count, 'mensaje nuevo', 'mensajes nuevos'),
+                  groupPreview(group, user?.id),
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+                style={({ pressed }) => [
+                  styles.groupRow,
+                  {
+                    borderTopColor: colors.border,
+                    borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+                    backgroundColor: pressed ? colors.surfaceVariant : 'transparent',
+                  },
+                ]}
+              >
+                <View style={[styles.groupBadgeIcon, { backgroundColor: colors.primarySoft }]}>
+                  <Ionicons name="people" size={19} color={colors.primaryStrong} />
+                </View>
+                <View style={styles.groupRowText}>
+                  <Text style={[styles.groupRowTitle, { color: colors.text }]} numberOfLines={1}>
+                    {group.name}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.groupRowMeta,
+                      { color: group.unread_count > 0 ? colors.text : colors.textSecondary },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {groupPreview(group, user?.id)}
+                  </Text>
+                </View>
+                {group.last_message ? (
+                  <View style={styles.groupRowSide}>
+                    <Text style={[styles.groupRowTime, { color: colors.textMuted }]}>
+                      {groupTime(new Date(group.last_message.created_at))}
+                    </Text>
+                    {group.unread_count > 0 ? <UnreadBadge count={group.unread_count} /> : null}
+                  </View>
+                ) : (
+                  <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+                )}
+              </Pressable>
+            ))
+          )}
+        </View>
+
         {isVisible ? (
           <>
             <Overline style={styles.section}>
@@ -487,7 +609,7 @@ export function CommunityScreen(): React.JSX.Element {
                 avatarUrl={friend.avatar_url}
                 status={friend.activity}
                 meta={friendMeta(friend)}
-                onPress={() => setMenuFriend(friend)}
+                onPress={() => navigation.navigate('UserProfile', { userId: friend.user_id })}
                 right={
                   <PillButton label="Entrenar" onPress={() => startTraining(toCandidate(friend))} />
                 }
@@ -497,6 +619,19 @@ export function CommunityScreen(): React.JSX.Element {
         </View>
       </ScrollView>
 
+      <ConfirmDialog
+        visible={joinTarget !== null}
+        title={joinTarget ? `Unirte a ${joinTarget.group_name}` : ''}
+        message="El grupo verá los entrenos que termines a partir de ahora, con ejercicios, series y kilos."
+        confirmText="Unirme"
+        cancelText="Cancelar"
+        onConfirm={() => {
+          const invite = joinTarget;
+          setJoinTarget(null);
+          if (invite) void answerGroupInvite(invite, true);
+        }}
+        onCancel={() => setJoinTarget(null)}
+      />
       <InviteFriendSheet
         visible={pickFriendOpen}
         actionLabel={hasActive ? 'Invitar' : 'Elegir'}
@@ -510,24 +645,6 @@ export function CommunityScreen(): React.JSX.Element {
         friend={trainFriend}
         onPick={handleRoutineChoice}
         onClose={() => setTrainFriend(null)}
-      />
-      <ActionSheet
-        visible={menuFriend !== null}
-        title={menuFriend ? (menuFriend.display_name ?? `@${menuFriend.username}`) : undefined}
-        options={menuOptions}
-        onClose={() => setMenuFriend(null)}
-      />
-      <ConfirmDialog
-        visible={removeTarget !== null}
-        title="Eliminar amigo"
-        message={
-          removeTarget ? `@${removeTarget.username} dejará de estar en tu lista de amigos.` : ''
-        }
-        confirmText="Eliminar"
-        cancelText="Cancelar"
-        variant="danger"
-        onConfirm={() => void confirmRemove()}
-        onCancel={() => setRemoveTarget(null)}
       />
     </Screen>
   );
@@ -681,10 +798,53 @@ const styles = StyleSheet.create({
     marginTop: 24,
     marginBottom: 8,
   },
+  sectionHeader: {
+    marginHorizontal: 20,
+    marginTop: 24,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   group: {
     marginHorizontal: 16,
     borderRadius: 20,
     overflow: 'hidden',
+  },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  groupBadgeIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  groupRowText: {
+    flex: 1,
+    gap: 2,
+  },
+  groupRowTitle: {
+    ...font('600'),
+    fontSize: 16,
+  },
+  groupRowSide: {
+    alignItems: 'flex-end',
+    alignSelf: 'stretch',
+    gap: 4,
+  },
+  groupRowTime: {
+    ...font('400'),
+    fontSize: 12,
+  },
+  groupRowMeta: {
+    ...font('400'),
+    fontSize: 13,
   },
   actions: {
     flexDirection: 'row',

@@ -127,6 +127,24 @@ export type Friend = UserCard & {
   friends_since: string | null;
 };
 
+export type BestLift = {
+  exercise_id: number;
+  name: string;
+  muscle_group: MuscleGroupRef;
+  weight_kg: number;
+  reps: number;
+};
+
+export type PersonProfile = {
+  user: UserCard;
+  relation: FriendRelation;
+  request_id: string | null;
+  workouts_visible: boolean;
+  workouts_this_week: number;
+  workouts_total: number;
+  best_lifts: BestLift[];
+};
+
 export type FriendRequest = {
   id: string;
   user: UserCard;
@@ -148,3 +166,97 @@ export type UserSearchResult = UserCard & {
   request_id: string | null;
 };
 
+export type GroupRole = 'admin' | 'member';
+
+export type GroupMember = {
+  user: UserCard;
+  role: GroupRole;
+  joined_at: string;
+};
+
+export type GroupSummary = {
+  id: string;
+  name: string;
+  member_count: number;
+  my_role: GroupRole;
+};
+
+export type GroupListItem = GroupSummary & {
+  unread_count: number;
+  last_message: { user: UserCard; text: string; created_at: string } | null;
+};
+
+export type GroupMessage = {
+  id: number;
+  client_id: string;
+  user: UserCard;
+  text: string;
+  created_at: string;
+};
+
+export type GroupMessagesPage = {
+  items: GroupMessage[];
+  has_more: boolean;
+  last_read_id: number;
+};
+
+export type GroupDetail = GroupSummary & {
+  created_at: string;
+  members: GroupMember[];
+};
+
+export type GroupInvite = {
+  id: string;
+  group_id: string;
+  group_name: string;
+  member_count: number;
+  sender: UserCard;
+  created_at: string;
+};
+
+export type GroupCandidate = UserCard & { invited: boolean };
+
+export type GroupFeedExercise = {
+  id: number;
+  name: string;
+  muscle_group: MuscleGroupRef;
+  completed_sets: number;
+  total_volume_kg: number;
+  max_weight_kg: number;
+};
+
+export type GroupFeedWorkout = {
+  workout_id: string;
+  user: UserCard;
+  routine_name: string | null;
+  finished_at: string;
+  duration_seconds: number;
+  completed_sets: number;
+  total_volume_kg: number;
+  exercises: GroupFeedExercise[];
+};
+
+export type GroupFeedResponse = {
+  items: GroupFeedWorkout[];
+  total: number;
+};
+
+export type GroupRankingEntry = {
+  rank: number;
+  user: UserCard;
+  workouts_count: number;
+  total_volume_kg: number;
+  total_duration_seconds: number;
+};
+
+export type GroupWeeklyRanking = {
+  week_start: string;
+  week_end: string;
+  has_previous: boolean;
+  items: GroupRankingEntry[];
+};
+
+export type GroupCreatePayload = {
+  name: string;
+  friend_ids: string[];
+};

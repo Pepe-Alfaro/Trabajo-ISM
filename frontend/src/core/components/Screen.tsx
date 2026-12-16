@@ -14,6 +14,7 @@ import { useTheme } from '@/core/theme';
 export interface ScreenProps {
   children: React.ReactNode;
   scroll?: boolean;
+  avoidKeyboard?: boolean;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
 }
@@ -21,6 +22,7 @@ export interface ScreenProps {
 export function Screen({
   children,
   scroll = false,
+  avoidKeyboard = Platform.OS === 'ios',
   style,
   contentContainerStyle,
 }: ScreenProps): React.JSX.Element {
@@ -33,7 +35,7 @@ export function Screen({
     >
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={avoidKeyboard ? 'padding' : undefined}
       >
         {scroll ? (
           <ScrollView

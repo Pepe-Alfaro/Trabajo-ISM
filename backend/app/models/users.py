@@ -24,6 +24,7 @@ class UserProfile(BaseModel):
     height_cm: int | None
     weight_kg: float | None
     accepts_requests: bool
+    shares_workouts: bool
     created_at: datetime
     avatar_updated_at: datetime | None = Field(default=None, exclude=True)
 
@@ -42,10 +43,11 @@ class UserUpdate(BaseModel):
     height_cm: int | None = Field(default=None, ge=50, le=260)
     weight_kg: Decimal | None = Field(default=None, gt=0, max_digits=5, decimal_places=2)
     accepts_requests: bool | None = None
+    shares_workouts: bool | None = None
 
     @model_validator(mode="after")
     def required_fields_not_null(self) -> Self:
-        for field in ("username", "email", "accepts_requests"):
+        for field in ("username", "email", "accepts_requests", "shares_workouts"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} no puede ser nulo")
         return self

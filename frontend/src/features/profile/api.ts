@@ -20,6 +20,7 @@ function toProfile(user: ReturnType<typeof getMockAuthUser>): UserProfile {
     height_cm: user.height_cm ?? null,
     weight_kg: user.weight_kg ?? null,
     accepts_requests: user.accepts_requests ?? true,
+    shares_workouts: user.shares_workouts ?? true,
     created_at: user.created_at ?? '2026-11-01T10:00:00Z',
     avatar_url: user.avatar_url ?? null,
   };

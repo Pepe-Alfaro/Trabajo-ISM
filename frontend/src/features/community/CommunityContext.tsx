@@ -18,9 +18,10 @@ import { useSharedSession } from './hooks/useSharedSession';
 import { useVisibilityHeartbeat } from './hooks/useVisibilityHeartbeat';
 import { useWorkoutInvites } from './hooks/useWorkoutInvites';
 import { getCurrentLocationCoords, isLocationError, requestLocationPermission } from './location';
-import type { FriendRequests, PartnerCandidate, SharedSession, WorkoutInvite } from './types';
+import { listGroupInvites, listGroups } from './groupsApi';
+import type { FriendRequests, GroupInvite, GroupListItem, PartnerCandidate, SharedSession, WorkoutInvite } from './types';
 
-const FRIEND_REQUESTS_POLL_MS = 20_000;
+const PENDING_POLL_MS = 20_000;
 const EMPTY_REQUESTS: FriendRequests = { received: [], sent: [] };
 
 type CommunityContextValue = {
@@ -28,8 +29,13 @@ type CommunityContextValue = {
   visibilityBusy: boolean;
   toggleVisibility: () => Promise<void>;
   friendRequests: FriendRequests;
-  friendRequestCount: number;
   reloadFriendRequests: () => Promise<void>;
+  groupInvites: GroupInvite[];
+  reloadGroupInvites: () => Promise<void>;
+  groups: GroupListItem[] | null;
+  groupsError: boolean;
+  reloadGroups: () => Promise<void>;
+  pendingCount: number;
   session: SharedSession | null;
   refreshSession: () => Promise<SharedSession | null>;
   leaveSession: () => Promise<void>;
@@ -56,6 +62,9 @@ export function CommunityProvider({
   const [visibilityBusy, setVisibilityBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [friendRequests, setFriendRequests] = useState<FriendRequests>(EMPTY_REQUESTS);
+  const [groupInvites, setGroupInvites] = useState<GroupInvite[]>([]);
+  const [groups, setGroups] = useState<GroupListItem[] | null>(null);
+  const [groupsError, setGroupsError] = useState(false);
   const [joinedPartner, setJoinedPartner] = useState<string | null>(null);
   const knownSessionRef = useRef<string | null>(null);
   const acceptedByMeRef = useRef<Set<string>>(new Set());
@@ -98,11 +107,33 @@ export function CommunityProvider({
     }
   }, []);
 
+  const reloadGroupInvites = useCallback(async () => {
+    try {
+      setGroupInvites(await listGroupInvites());
+    } catch {
+      return;
+    }
+  }, []);
+
+  const reloadGroups = useCallback(async () => {
+    try {
+      setGroups(await listGroups());
+      setGroupsError(false);
+    } catch {
+      setGroupsError(true);
+    }
+  }, []);
+
   useEffect(() => {
-    void reloadFriendRequests();
-    const intervalId = setInterval(() => void reloadFriendRequests(), FRIEND_REQUESTS_POLL_MS);
+    const reload = () => {
+      void reloadFriendRequests();
+      void reloadGroupInvites();
+      void reloadGroups();
+    };
+    reload();
+    const intervalId = setInterval(reload, PENDING_POLL_MS);
     return () => clearInterval(intervalId);
-  }, [reloadFriendRequests]);
+  }, [reloadFriendRequests, reloadGroupInvites, reloadGroups]);
 
   useEffect(() => {
     if (!session) return;
@@ -195,8 +226,16 @@ export function CommunityProvider({
         visibilityBusy,
         toggleVisibility,
         friendRequests,
-        friendRequestCount: friendRequests.received.length,
         reloadFriendRequests,
+        groupInvites,
+        reloadGroupInvites,
+        groups,
+        groupsError,
+        reloadGroups,
+        pendingCount:
+          friendRequests.received.length +
+          groupInvites.length +
+          (groups ?? []).reduce((sum, group) => sum + group.unread_count, 0),
         session,
         refreshSession: refresh,
         leaveSession: leave,

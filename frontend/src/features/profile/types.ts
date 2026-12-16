@@ -6,6 +6,7 @@ export type UserProfile = {
   height_cm: number | null;
   weight_kg: number | null;
   accepts_requests: boolean;
+  shares_workouts: boolean;
   created_at: string;
   avatar_url: string | null;
 };
@@ -17,6 +18,7 @@ export type UpdateProfilePayload = {
   height_cm?: number | null;
   weight_kg?: number | null;
   accepts_requests?: boolean;
+  shares_workouts?: boolean;
 };
 
 export type ChangePasswordPayload = {
