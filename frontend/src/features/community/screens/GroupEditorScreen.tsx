@@ -3,13 +3,22 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 
 import { isApiError } from '@/core/api';
-import { Button, NavBar, Overline, Screen, TextField, useToast } from '@/core/components';
+import {
+  Button,
+  ConfirmDialog,
+  NavBar,
+  Overline,
+  Screen,
+  TextField,
+  useToast,
+} from '@/core/components';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { useTheme } from '@/core/theme';
 
@@ -31,6 +40,7 @@ export function GroupEditorScreen(): React.JSX.Element {
   const [friendsFailed, setFriendsFailed] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const isEditing = editing !== undefined;
 
   const loadFriends = useCallback(async () => {
@@ -55,12 +65,21 @@ export function GroupEditorScreen(): React.JSX.Element {
       return next;
     });
 
-  const save = async () => {
-    const trimmed = name.trim();
-    if (trimmed.length < 2) {
+  const submit = () => {
+    if (name.trim().length < 2) {
       setNameError('Escribe un nombre de al menos 2 letras');
       return;
     }
+    if (isEditing) {
+      void save();
+      return;
+    }
+    Keyboard.dismiss();
+    setConfirming(true);
+  };
+
+  const save = async () => {
+    const trimmed = name.trim();
     setSaving(true);
     try {
       if (editing) {
@@ -126,10 +145,21 @@ export function GroupEditorScreen(): React.JSX.Element {
       <View style={styles.footer}>
         <Button
           title={isEditing ? 'Guardar' : 'Crear grupo'}
-          onPress={() => void save()}
+          onPress={submit}
           loading={saving}
         />
       </View>
+      <ConfirmDialog
+        visible={confirming}
+        title={`Crear ${name.trim()}`}
+        message="El grupo verá los entrenos que termines a partir de ahora, con ejercicios, series y kilos."
+        confirmText="Crear"
+        onConfirm={() => {
+          setConfirming(false);
+          void save();
+        }}
+        onCancel={() => setConfirming(false)}
+      />
     </Screen>
   );
 }
