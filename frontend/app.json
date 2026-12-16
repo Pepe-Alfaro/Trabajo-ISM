@@ -36,7 +36,8 @@
           "photosPermission": "Usamos tus fotos para que elijas tu foto de perfil.",
           "cameraPermission": "Usamos la cámara para que te hagas una foto de perfil."
         }
-      ]
+      ],
+      "expo-secure-store"
     ]
   }
 }
