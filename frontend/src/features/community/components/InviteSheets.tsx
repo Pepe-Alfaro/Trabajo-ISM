@@ -70,14 +70,21 @@ export function InviteFriendSheet({
   const searching = query.trim().length > 0;
 
   return (
-    <Sheet visible={visible} onClose={onClose}>
-      <Text style={[styles.title, { color: colors.text }]}>Entrenar juntos</Text>
-      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-        {subtitle ??
-          (routineName
-            ? `Tu amigo empezará ${routineName} contigo y veréis el progreso del otro.`
-            : 'Tu amigo se unirá a tu entreno y veréis el progreso del otro.')}
-      </Text>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      header={
+        <>
+          <Text style={[styles.title, { color: colors.text }]}>Entrenar juntos</Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            {subtitle ??
+              (routineName
+                ? `Tu amigo empezará ${routineName} contigo y veréis el progreso del otro.`
+                : 'Tu amigo se unirá a tu entreno y veréis el progreso del otro.')}
+          </Text>
+        </>
+      }
+    >
       <SearchField
         value={query}
         onChangeText={setQuery}

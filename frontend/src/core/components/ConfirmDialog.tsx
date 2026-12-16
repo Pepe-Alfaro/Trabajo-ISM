@@ -1,7 +1,8 @@
-import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useLayoutEffect } from 'react';
+import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDragToDismiss } from '@/core/hooks';
 import { font, useTheme } from '@/core/theme';
 
 import { Button } from './Button';
@@ -31,6 +32,14 @@ export function ConfirmDialog({
 }: ConfirmDialogProps): React.JSX.Element {
   const { colors, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
+  const { offset, panHandlers, onLayout } = useDragToDismiss({
+    enabled: !loading,
+    onDismiss: onCancel,
+  });
+
+  useLayoutEffect(() => {
+    if (visible) offset.setValue(0);
+  }, [visible, offset]);
 
   return (
     <Modal
@@ -44,8 +53,9 @@ export function ConfirmDialog({
         style={[styles.backdrop, { backgroundColor: colors.overlay }]}
         onPress={loading ? undefined : onCancel}
       >
-        <Pressable
-          onPress={(e) => e.stopPropagation()}
+        <Animated.View
+          {...panHandlers}
+          onLayout={onLayout}
           style={[
             styles.sheet,
             {
@@ -53,6 +63,7 @@ export function ConfirmDialog({
               borderTopLeftRadius: borderRadius.xl + 4,
               borderTopRightRadius: borderRadius.xl + 4,
               paddingBottom: Math.max(insets.bottom, 16) + 20,
+              transform: [{ translateY: offset }],
             },
           ]}
         >
@@ -74,7 +85,7 @@ export function ConfirmDialog({
               disabled={loading}
             />
           </View>
-        </Pressable>
+        </Animated.View>
       </Pressable>
     </Modal>
   );

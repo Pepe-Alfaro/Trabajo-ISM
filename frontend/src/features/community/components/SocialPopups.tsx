@@ -9,15 +9,23 @@ export function Sheet({
   visible,
   onClose,
   children,
+  header,
   dismissible = true,
 }: {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  header?: React.ReactNode;
   dismissible?: boolean;
 }): React.JSX.Element {
   return (
-    <BottomSheet visible={visible} onClose={onClose} handleGap={20} dismissible={dismissible}>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      handleGap={20}
+      dismissible={dismissible}
+      header={header}
+    >
       {children}
     </BottomSheet>
   );

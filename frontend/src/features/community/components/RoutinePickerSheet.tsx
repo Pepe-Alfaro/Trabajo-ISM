@@ -81,9 +81,11 @@ export function RoutinePickerSheet({
   );
 
   return (
-    <Sheet visible={friend !== null} onClose={onClose}>
-      {friend ? (
-        <>
+    <Sheet
+      visible={friend !== null}
+      onClose={onClose}
+      header={
+        friend ? (
           <View style={styles.header}>
             <Avatar name={friend.username} url={friend.avatar_url} size={44} />
             <View style={styles.headerText}>
@@ -93,40 +95,43 @@ export function RoutinePickerSheet({
               </Text>
             </View>
           </View>
-          <ScrollView
-            alwaysBounceVertical={false}
-            style={styles.list}
-            contentContainerStyle={styles.listContent}
-          >
-            {option('new', 'add', 'Crear rutina nueva', 'Diseñadla ahora y empezad', { kind: 'new' }, true)}
-            {routines === null && failed ? (
-              <LoadError
-                message="No se han podido cargar tus rutinas."
-                onRetry={() => setAttempt((n) => n + 1)}
-              />
-            ) : routines === null ? (
-              <ActivityIndicator color={colors.primary} style={styles.loader} />
-            ) : (
-              routines.map((routine) =>
-                option(
-                  routine.id,
-                  'barbell-outline',
-                  routine.name,
-                  [
-                    pluralize(routine.exercise_count, 'ejercicio', 'ejercicios'),
-                    routine.muscle_groups.slice(0, 2).join(', '),
-                  ]
-                    .filter(Boolean)
-                    .join(' · '),
-                  { kind: 'routine', id: routine.id },
-                ),
-              )
-            )}
-            {option('free', 'flash-outline', 'Entreno libre', 'Sin rutina, añadís ejercicios sobre la marcha', {
-              kind: 'free',
-            })}
-          </ScrollView>
-        </>
+        ) : null
+      }
+    >
+      {friend ? (
+        <ScrollView
+          alwaysBounceVertical={false}
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+        >
+          {option('new', 'add', 'Crear rutina nueva', 'Diseñadla ahora y empezad', { kind: 'new' }, true)}
+          {routines === null && failed ? (
+            <LoadError
+              message="No se han podido cargar tus rutinas."
+              onRetry={() => setAttempt((n) => n + 1)}
+            />
+          ) : routines === null ? (
+            <ActivityIndicator color={colors.primary} style={styles.loader} />
+          ) : (
+            routines.map((routine) =>
+              option(
+                routine.id,
+                'barbell-outline',
+                routine.name,
+                [
+                  pluralize(routine.exercise_count, 'ejercicio', 'ejercicios'),
+                  routine.muscle_groups.slice(0, 2).join(', '),
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+                { kind: 'routine', id: routine.id },
+              ),
+            )
+          )}
+          {option('free', 'flash-outline', 'Entreno libre', 'Sin rutina, añadís ejercicios sobre la marcha', {
+            kind: 'free',
+          })}
+        </ScrollView>
       ) : null}
     </Sheet>
   );
