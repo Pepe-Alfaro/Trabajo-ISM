@@ -227,9 +227,6 @@ export function HomeScreen(): React.JSX.Element {
             <Text style={[styles.suggestedName, { color: colors.text, marginTop: 10 }]}>
               Crea tu primera rutina
             </Text>
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>
-              Elige ejercicios, series y descansos.
-            </Text>
           </Card>
         )}
 
@@ -276,7 +273,6 @@ export function HomeScreen(): React.JSX.Element {
             : []),
           {
             label: 'Entreno libre',
-            description: 'Añade ejercicios sobre la marcha',
             icon: 'flash-outline',
             onPress: () => void begin(null),
           },

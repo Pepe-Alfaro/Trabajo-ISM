@@ -9,7 +9,7 @@ import { Button } from './Button';
 export interface EmptyStateProps {
   icon?: string;
   title?: string;
-  message: string;
+  message?: string;
   actionLabel?: string;
   onAction?: () => void;
   actionVariant?: 'primary' | 'secondary';
@@ -38,7 +38,9 @@ export function EmptyState({
         <Ionicons name={resolveIconName(icon)} size={28} color={colors.textMuted} />
       </View>
       {title ? <Text style={[styles.title, { color: colors.text }]}>{title}</Text> : null}
-      <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
+      {message ? (
+        <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
+      ) : null}
       {actionLabel && onAction ? (
         <Button
           title={actionLabel}
@@ -71,9 +73,9 @@ const styles = StyleSheet.create({
     ...font('600'),
     fontSize: 20,
     textAlign: 'center',
-    marginBottom: 12,
   },
   message: {
+    marginTop: 12,
     ...font('400'),
     fontSize: 16,
     lineHeight: 23,

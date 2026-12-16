@@ -225,12 +225,6 @@ export function AddFriendsScreen(): React.JSX.Element {
                 </View>
               </>
             ) : null}
-            <View style={styles.tip}>
-              <Ionicons name="search" size={28} color={colors.textFaint} />
-              <Text style={[styles.tipText, { color: colors.textSecondary }]}>
-                Pídele a tu amigo su nombre de usuario. Lo tiene en su Perfil, debajo de su nombre.
-              </Text>
-            </View>
           </>
         )}
       </ScrollView>
@@ -263,17 +257,5 @@ const styles = StyleSheet.create({
     ...font('400'),
     fontSize: 14,
     padding: 16,
-  },
-  tip: {
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 40,
-    paddingTop: 40,
-  },
-  tipText: {
-    ...font('400'),
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
   },
 });

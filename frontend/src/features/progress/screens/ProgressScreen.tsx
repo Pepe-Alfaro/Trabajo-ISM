@@ -138,7 +138,6 @@ export function ProgressScreen(): React.JSX.Element {
         <EmptyState
           icon="search-outline"
           title="Sin resultados"
-          message="No hay ejercicios con ese nombre en tu historial."
           actionLabel="Limpiar búsqueda"
           onAction={() => setSearchInput('')}
         />
@@ -146,7 +145,6 @@ export function ProgressScreen(): React.JSX.Element {
         <EmptyState
           icon="stats-chart-outline"
           title="Aún no hay progreso"
-          message="Cuando completes series, aquí verás cómo evoluciona cada ejercicio."
         />
       );
     }

@@ -133,9 +133,6 @@ export function CreateExerciseForm({
             <Text style={[styles.error, { color: colors.danger }]}>{groupError}</Text>
           ) : null}
         </View>
-        <Text style={[styles.hint, { color: colors.textMuted }]}>
-          Se guarda en tu cuenta y solo lo verás tú al buscar ejercicios.
-        </Text>
         {formError ? (
           <Text style={[styles.error, { color: colors.danger }]} accessibilityRole="alert">
             {formError}
@@ -184,11 +181,6 @@ const styles = StyleSheet.create({
     ...font('500'),
     fontSize: 13,
     marginTop: 8,
-  },
-  hint: {
-    ...font('400'),
-    fontSize: 13,
-    lineHeight: 19,
   },
   footer: {
     paddingHorizontal: 16,

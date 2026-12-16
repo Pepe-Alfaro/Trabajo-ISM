@@ -300,7 +300,7 @@ export function HistoryScreen(): React.JSX.Element {
         {header}
         <ErrorState
           title="Sin conexión"
-          message="No hemos podido cargar tu historial. Los entrenos que registres se guardan en el móvil y se sincronizarán después."
+          message="No hemos podido cargar tu historial."
           onRetry={() => fetchHistory(0, 'initial')}
         />
       </Screen>
@@ -314,7 +314,6 @@ export function HistoryScreen(): React.JSX.Element {
         <EmptyState
           icon="calendar-clear-outline"
           title="Todavía no hay entrenos"
-          message="Cuando termines tu primera sesión aparecerá aquí con todas sus series."
           actionLabel="Empezar entrenamiento"
           onAction={() => navigation.navigate('Home')}
         />

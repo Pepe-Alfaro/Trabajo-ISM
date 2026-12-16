@@ -15,15 +15,11 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export function InviteFriendSheet({
   visible,
-  routineName,
-  subtitle,
   actionLabel = 'Invitar',
   onSelect,
   onClose,
 }: {
   visible: boolean;
-  routineName: string | null;
-  subtitle?: string;
   actionLabel?: string;
   onSelect: (candidate: PartnerCandidate) => void;
   onClose: () => void;
@@ -73,17 +69,7 @@ export function InviteFriendSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      header={
-        <>
-          <Text style={[styles.title, { color: colors.text }]}>Entrenar juntos</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {subtitle ??
-              (routineName
-                ? `Tu amigo empezará ${routineName} contigo y veréis el progreso del otro.`
-                : 'Tu amigo se unirá a tu entreno y veréis el progreso del otro.')}
-          </Text>
-        </>
-      }
+      header={<Text style={[styles.title, { color: colors.text }]}>Entrenar juntos</Text>}
     >
       <SearchField
         value={query}
@@ -192,13 +178,13 @@ export function IncomingInviteSheet({
               <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
                 {invite.routine_name ?? 'Entreno libre'}
               </Text>
-              <Text style={[styles.rowMeta, { color: colors.textSecondary }]} numberOfLines={1}>
-                {invite.exercise_count > 0
-                  ? [pluralize(invite.exercise_count, 'ejercicio', 'ejercicios'), invite.muscle_groups.join(', ')]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : 'Cada uno añade sus ejercicios'}
-              </Text>
+              {invite.exercise_count > 0 ? (
+                <Text style={[styles.rowMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {[pluralize(invite.exercise_count, 'ejercicio', 'ejercicios'), invite.muscle_groups.join(', ')]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              ) : null}
             </View>
           </View>
 
@@ -209,11 +195,7 @@ export function IncomingInviteSheet({
                 Tienes un entreno en curso. Se descartará para empezar este con @{invite.from.username}.
               </Text>
             </View>
-          ) : (
-            <Text style={[styles.body, { color: colors.textSecondary }]}>
-              Se te abrirá el mismo entreno con tus pesos de la última vez, y veréis por dónde va cada uno.
-            </Text>
-          )}
+          ) : null}
 
           <View style={styles.actions}>
             <Button
@@ -248,12 +230,6 @@ const styles = StyleSheet.create({
     ...font('700'),
     fontSize: 24,
     letterSpacing: -0.3,
-  },
-  subtitle: {
-    ...font('400'),
-    fontSize: 15,
-    lineHeight: 21,
-    marginTop: 6,
   },
   search: {
     marginTop: 16,
@@ -344,12 +320,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  body: {
-    ...font('400'),
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: 16,
   },
   warning: {
     flexDirection: 'row',
