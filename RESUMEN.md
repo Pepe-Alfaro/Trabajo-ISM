@@ -4,7 +4,7 @@ Estado a 16 de diciembre de 2026.
 
 ## Funcionalidades nuevas
 
-Ya están en `main`, salvo los arreglos de sesión y de subida de la foto, que están en `profile-community`.
+Ya están en `main`, salvo los arreglos de sesión y de la foto y los ejercicios personalizados, que están en `profile-community`.
 
 ### Entrenar juntos
 
@@ -30,7 +30,8 @@ Ya están en `main`, salvo los arreglos de sesión y de subida de la foto, que e
 - Los valores de una serie pasan a las siguientes sin tocar, atenuados.
 - Al terminar un entreno se cancelan todos los avisos de descanso.
 - El historial usa solo el calendario, sin vista de lista.
-- Drop sets, desde el menú de cada serie. No cuentan como serie anterior.
+- Drop sets, con un botón en cada ejercicio o tocando el número de la serie. No cuentan como serie anterior.
+- Ejercicios personalizados, desde el selector de ejercicios. Son privados; si entrenas con alguien, los hace en ese entreno sin que se añadan a su lista.
 - Récords personales nuevos en el resumen al terminar un entreno.
 - Gráfica de líneas en el progreso de cada ejercicio, que se recorre con el dedo.
 - Sugerencia de subir peso al cumplir todas las repeticiones y discos por lado al escribir el peso de la barra.
@@ -43,7 +44,7 @@ Ya están en `main`, salvo los arreglos de sesión y de subida de la foto, que e
 
 ### Backend
 
-- Migraciones de la `0002` a la `0007`: sesiones compartidas en vivo, invitaciones, fotos, visibilidad sin entreno, amistades y drop sets.
+- Migraciones de la `0002` a la `0008`: sesiones compartidas en vivo, invitaciones, fotos, visibilidad sin entreno, amistades, drop sets y ejercicios personalizados.
 - Las inserciones simultáneas devuelven un conflicto en lugar de un error 500.
 - La subida de fotos se ejecuta en el threadpool.
 
@@ -75,7 +76,7 @@ Referencias: [inicio de sesión en Expo Go](https://docs.expo.dev/troubleshootin
 
 ## Comprobado
 
-- Los 165 tests del backend y los 188 del frontend pasan.
+- Los 176 tests del backend y los 205 del frontend pasan.
 - Los tipos y el lint del frontend no dan errores.
 - La API de producción funciona en local detrás de Caddy con HTTPS.
 - El servidor de la app entrega los bundles y todos los recursos de iOS y Android con el hash correcto.
