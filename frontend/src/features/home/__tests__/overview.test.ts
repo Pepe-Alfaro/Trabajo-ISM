@@ -39,7 +39,7 @@ async function overview(routines: unknown[], items: unknown[]) {
   return result.current;
 }
 
-it('compara el volumen de esta semana con el de la anterior', async () => {
+it('suma solo los entrenos de esta semana', async () => {
   const { data } = await overview(
     [],
     [
@@ -50,12 +50,7 @@ it('compara el volumen de esta semana con el de la anterior', async () => {
       workout('Pierna', addDays(monday, -8), 9999),
     ],
   );
-  expect(data?.week).toMatchObject({ workouts: 2, volumeKg: 1500, volumeChangePct: 50 });
-});
-
-it('no calcula el cambio si la semana anterior no se entrenó', async () => {
-  const { data } = await overview([], [workout('Empuje', monday, 1000)]);
-  expect(data?.week.volumeChangePct).toBeNull();
+  expect(data?.week).toMatchObject({ workouts: 2, volumeKg: 1500 });
 });
 
 it('sugiere la rutina que lleva más tiempo sin hacerse', async () => {

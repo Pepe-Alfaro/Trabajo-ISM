@@ -65,7 +65,7 @@ function HomeSkeleton(): React.JSX.Element {
 
 export function HomeScreen(): React.JSX.Element {
   const navigation = useNavigation<HomeNavProp>();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { user } = useAuth();
   const { showToast } = useToast();
   const weeklyGoal = useSettings((state) => state.weeklyGoal);
@@ -77,7 +77,6 @@ export function HomeScreen(): React.JSX.Element {
   const now = new Date();
   const name = user?.display_name?.trim() || user?.username || '';
   const firstName = name.split(' ')[0];
-  const accent = isDark ? colors.primary : colors.primaryStrong;
 
   const begin = async (routineId: string | null) => {
     if (starting) return;
@@ -184,13 +183,6 @@ export function HomeScreen(): React.JSX.Element {
                 </Text>
                 <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
                   volumen
-                  {week.volumeChangePct !== null && week.volumeKg > 0 ? (
-                    <Text style={{ color: week.volumeChangePct >= 0 ? accent : colors.danger }}>
-                      {' · '}
-                      {week.volumeChangePct >= 0 ? '+' : ''}
-                      {formatNumber(week.volumeChangePct, 0)} %
-                    </Text>
-                  ) : null}
                 </Text>
               </View>
             </View>
