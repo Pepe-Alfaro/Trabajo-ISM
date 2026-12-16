@@ -325,7 +325,10 @@ describe('chat del grupo', () => {
   it('un miembro solo puede borrar sus mensajes', async () => {
     const api = groupApi('member');
     api.on(MESSAGES, page(message(8, ana, 'mío'), message(7, ben, 'suyo')));
-    api.on('DELETE /social/groups/g1/messages/8', { status: 204 });
+    api.on('DELETE /social/groups/g1/messages/8', () => {
+      api.on(MESSAGES, page(message(7, ben, 'suyo')));
+      return { status: 204 };
+    });
     await open(<GroupDetailScreen />);
     await userEvent.longPress(await screen.findByText('suyo'));
     expect(await screen.findByRole('button', { name: 'Copiar' })).toBeOnTheScreen();
@@ -333,7 +336,6 @@ describe('chat del grupo', () => {
     await press('Cerrar');
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Copiar' })).toBeNull());
 
-    api.on(MESSAGES, page(message(7, ben, 'suyo')));
     await userEvent.longPress(screen.getByText('mío'));
     await userEvent.press(await screen.findByRole('button', { name: 'Borrar' }));
     await waitFor(() => expect(screen.queryByText('mío')).toBeNull());

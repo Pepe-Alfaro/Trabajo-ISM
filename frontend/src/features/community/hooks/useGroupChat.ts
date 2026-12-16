@@ -19,7 +19,7 @@ import {
 } from '../groupsApi';
 import type { GroupMessage } from '../types';
 
-const POLL_MS = 3_000;
+const POLL_MS = 1_000;
 const PAGE_SIZE = 30;
 
 export function useGroupChat({
