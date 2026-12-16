@@ -9,10 +9,16 @@ export type ExerciseSummary = {
   muscle_group: MuscleGroup;
   equipment: string | null;
   is_bodyweight: boolean;
+  is_custom?: boolean;
 };
 
 export type ExerciseDetail = ExerciseSummary & {
   description: string | null;
+};
+
+export type CreateExercisePayload = {
+  name: string;
+  muscle_group_id: number;
 };
 
 export type SearchExercisesParams = {

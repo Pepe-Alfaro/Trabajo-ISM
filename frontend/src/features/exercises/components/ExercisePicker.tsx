@@ -24,6 +24,7 @@ import { font, useTheme } from '@/core/theme';
 
 import { getMuscleGroups, searchExercises } from '../api';
 import type { ExercisePickerProps, ExerciseSummary, MuscleGroup } from '../types';
+import { CreateExerciseForm } from './CreateExerciseForm';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -49,12 +50,15 @@ export function ExercisePicker({
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [creating, setCreating] = useState(false);
+  const [groupsAttempt, setGroupsAttempt] = useState(0);
   const [selectedMap, setSelectedMap] = useState<Record<number, ExerciseSummary>>({});
 
   const alreadySet = useMemo(() => new Set(alreadySelectedIds), [alreadySelectedIds]);
   const requestIdRef = useRef(0);
   useEffect(() => {
     if (!visible) return;
+    setCreating(false);
     setSelectedMap({});
     setSearchInput('');
     setDebouncedQuery('');
@@ -72,7 +76,7 @@ export function ExercisePicker({
     return () => {
       active = false;
     };
-  }, [visible]);
+  }, [visible, groupsAttempt]);
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQuery(searchInput.trim());
@@ -156,6 +160,19 @@ export function ExercisePicker({
     [multiple],
   );
 
+  const handleCreated = useCallback(
+    (exercise: ExerciseSummary) => {
+      setCreating(false);
+      setError(null);
+      setItems((prev) => [exercise, ...prev.filter((item) => item.id !== exercise.id)]);
+      setTotal((prev) => prev + 1);
+      setSelectedMap((prev) =>
+        multiple ? { ...prev, [exercise.id]: exercise } : { [exercise.id]: exercise },
+      );
+    },
+    [multiple],
+  );
+
   const handleClearFilters = useCallback(() => {
     setSearchInput('');
     setDebouncedQuery('');
@@ -170,7 +187,7 @@ export function ExercisePicker({
       const isSelected = Boolean(selectedMap[item.id]);
       const isAlreadyAdded = alreadySet.has(item.id);
       const equipment = item.equipment ? item.equipment.charAt(0).toUpperCase() + item.equipment.slice(1) : null;
-      const meta = [equipment, item.muscle_group.name].filter(Boolean).join(' · ');
+      const meta = [item.is_custom ? 'Tuyo' : equipment, item.muscle_group.name].filter(Boolean).join(' · ');
       return (
         <Pressable
           onPress={() => handleToggleExercise(item)}
@@ -226,7 +243,7 @@ export function ExercisePicker({
       animationType="slide"
       presentationStyle="fullScreen"
       statusBarTranslucent
-      onRequestClose={onCancel}
+      onRequestClose={creating ? () => setCreating(false) : onCancel}
     >
       <View
         style={[
@@ -234,113 +251,149 @@ export function ExercisePicker({
           { backgroundColor: colors.background, paddingTop: insets.top },
         ]}
       >
-        <NavBar
-          onBack={onCancel}
-          backIcon="close"
-          title={multiple ? 'Añadir ejercicios' : 'Elegir ejercicio'}
-        />
-
-        <SearchField
-          value={searchInput}
-          onChangeText={setSearchInput}
-          placeholder="Buscar ejercicio"
-          style={styles.search}
-        />
-
-        <View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chips}
-          >
-            {chips.map((group) => {
-              const isActive = selectedMuscleGroupId === group.id;
-              return (
-                <Pressable
-                  key={group.id ?? 'all'}
-                  onPress={() =>
-                    setSelectedMuscleGroupId((prev) =>
-                      group.id === null || prev === group.id ? null : group.id,
-                    )
-                  }
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isActive }}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: isActive
-                        ? colors.chipSelectedBackground
-                        : colors.chipBackground,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: isActive ? colors.chipSelectedText : colors.chipText },
-                    ]}
-                  >
-                    {group.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        <View style={styles.listContainer}>
-          {loading ? (
-            <LoadingView message="Cargando ejercicios..." />
-          ) : error ? (
-            <ErrorState
-              title="Sin conexión"
-              message={error}
-              onRetry={() => fetchExercises(0, false)}
-            />
-          ) : items.length === 0 ? (
-            <EmptyState
-              icon="search-outline"
-              title="Sin resultados"
-              message="No hay ejercicios que coincidan con la búsqueda."
-              actionLabel={hasActiveFilters ? 'Limpiar filtros' : undefined}
-              onAction={hasActiveFilters ? handleClearFilters : undefined}
-            />
-          ) : (
-            <FlatList
-              alwaysBounceVertical={false}
-              data={items}
-              keyExtractor={(item) => String(item.id)}
-              renderItem={renderExerciseItem}
-              contentContainerStyle={styles.list}
-              onEndReached={handleLoadMore}
-              onEndReachedThreshold={0.4}
-              keyboardShouldPersistTaps="handled"
-              ListFooterComponent={
-                loadingMore ? (
-                  <View style={styles.footerLoader}>
-                    <ActivityIndicator size="small" color={colors.primary} />
-                  </View>
-                ) : undefined
-              }
-            />
-          )}
-        </View>
-
-        <View
-          style={[
-            styles.bottomBar,
-            {
-              borderTopColor: isDark ? colors.border : colors.surfaceStrong,
-              paddingBottom: Math.max(insets.bottom, 12),
-            },
-          ]}
-        >
-          <Button
-            title={confirmLabel}
-            onPress={() => onConfirm(selectedList)}
-            disabled={count === 0}
+        {creating ? (
+          <CreateExerciseForm
+            initialName={searchInput.trim()}
+            initialMuscleGroupId={selectedMuscleGroupId}
+            muscleGroups={muscleGroups}
+            onRetryGroups={() => setGroupsAttempt((n) => n + 1)}
+            onCreated={handleCreated}
+            onBack={() => setCreating(false)}
           />
-        </View>
+        ) : (
+          <>
+            <NavBar
+              onBack={onCancel}
+              backIcon="close"
+              title={multiple ? 'Añadir ejercicios' : 'Elegir ejercicio'}
+            />
+
+            <SearchField
+              value={searchInput}
+              onChangeText={setSearchInput}
+              placeholder="Buscar ejercicio"
+              style={styles.search}
+            />
+
+            <View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chips}
+              >
+                {chips.map((group) => {
+                  const isActive = selectedMuscleGroupId === group.id;
+                  return (
+                    <Pressable
+                      key={group.id ?? 'all'}
+                      onPress={() =>
+                        setSelectedMuscleGroupId((prev) =>
+                          group.id === null || prev === group.id ? null : group.id,
+                        )
+                      }
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isActive }}
+                      style={[
+                        styles.chip,
+                        {
+                          backgroundColor: isActive
+                            ? colors.chipSelectedBackground
+                            : colors.chipBackground,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { color: isActive ? colors.chipSelectedText : colors.chipText },
+                        ]}
+                      >
+                        {group.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            <Pressable
+              onPress={() => setCreating(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Crear ejercicio personalizado"
+              style={({ pressed }) => [
+                styles.create,
+                { backgroundColor: colors.surface, transform: [{ scale: pressed ? 0.985 : 1 }] },
+              ]}
+            >
+              <View style={[styles.createIcon, { backgroundColor: colors.primarySoft }]}>
+                <Ionicons
+                  name="add"
+                  size={20}
+                  color={isDark ? colors.primary : colors.primaryStrong}
+                />
+              </View>
+              <Text style={[styles.createText, { color: colors.text }]} numberOfLines={1}>
+                {searchInput.trim()
+                  ? `Crear «${searchInput.trim()}»`
+                  : 'Crear ejercicio personalizado'}
+              </Text>
+            </Pressable>
+
+            <View style={styles.listContainer}>
+              {loading ? (
+                <LoadingView message="Cargando ejercicios..." />
+              ) : error ? (
+                <ErrorState
+                  title="Sin conexión"
+                  message={error}
+                  onRetry={() => fetchExercises(0, false)}
+                />
+              ) : items.length === 0 ? (
+                <EmptyState
+                  icon="search-outline"
+                  title="Sin resultados"
+                  message="No hay ejercicios que coincidan con la búsqueda."
+                  actionLabel={hasActiveFilters ? 'Limpiar filtros' : undefined}
+                  onAction={hasActiveFilters ? handleClearFilters : undefined}
+                />
+              ) : (
+                <FlatList
+                  alwaysBounceVertical={false}
+                  data={items}
+                  keyExtractor={(item) => String(item.id)}
+                  renderItem={renderExerciseItem}
+                  contentContainerStyle={styles.list}
+                  onEndReached={handleLoadMore}
+                  onEndReachedThreshold={0.4}
+                  keyboardShouldPersistTaps="handled"
+                  ListFooterComponent={
+                    loadingMore ? (
+                      <View style={styles.footerLoader}>
+                        <ActivityIndicator size="small" color={colors.primary} />
+                      </View>
+                    ) : undefined
+                  }
+                />
+              )}
+            </View>
+
+            <View
+              style={[
+                styles.bottomBar,
+                {
+                  borderTopColor: isDark ? colors.border : colors.surfaceStrong,
+                  paddingBottom: Math.max(insets.bottom, 12),
+                },
+              ]}
+            >
+              <Button
+                title={confirmLabel}
+                onPress={() => onConfirm(selectedList)}
+                disabled={count === 0}
+              />
+            </View>
+          </>
+        )}
       </View>
     </Modal>
   );
@@ -369,6 +422,27 @@ const styles = StyleSheet.create({
   chipText: {
     ...font('600'),
     fontSize: 14,
+  },
+  create: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    padding: 10,
+    borderRadius: 14,
+  },
+  createIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  createText: {
+    ...font('600'),
+    flex: 1,
+    fontSize: 15,
   },
   listContainer: {
     flex: 1,
