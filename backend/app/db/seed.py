@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -41,7 +42,9 @@ def seed_exercises(db: Session) -> int:
         db.execute(
             insert(Exercise)
             .values(name=item["name"], **values)
-            .on_conflict_do_update(index_elements=["name"], set_=values)
+            .on_conflict_do_update(
+                index_elements=["name"], index_where=text("NOT is_custom"), set_=values
+            )
         )
     return len(items)
 

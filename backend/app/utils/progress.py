@@ -111,6 +111,8 @@ def get_exercise_progress(
         .order_by(done_at_expr.asc(), Workout.started_at.asc(), WorkoutSet.set_number.asc())
     )
     rows = db.execute(stmt).all()
+    if not rows and exercise.is_custom and exercise.user_id != user_id:
+        raise AppError(404, "EXERCISE_NOT_FOUND", "Ejercicio no encontrado")
 
     sessions: dict[UUID, dict] = {}
     for row in rows:

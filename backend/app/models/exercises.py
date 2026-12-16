@@ -1,4 +1,10 @@
-from pydantic import BaseModel, ConfigDict
+from typing import Annotated
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+
+
+def collapse_spaces(value: object) -> object:
+    return " ".join(value.split()) if isinstance(value, str) else value
 
 
 class MuscleGroupOut(BaseModel):
@@ -14,6 +20,14 @@ class ExerciseSummary(BaseModel):
     muscle_group: MuscleGroupOut
     equipment: str | None
     is_bodyweight: bool
+    is_custom: bool = False
+
+
+class ExerciseCreate(BaseModel):
+    name: Annotated[
+        str, BeforeValidator(collapse_spaces), Field(min_length=2, max_length=80)
+    ]
+    muscle_group_id: int
 
 
 class ExerciseDetail(ExerciseSummary):

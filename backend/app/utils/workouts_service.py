@@ -27,7 +27,7 @@ from app.models.workouts import (
     WorkoutStartOut,
 )
 from app.utils import social_service
-from app.utils.exercises import get_exercises_by_ids
+from app.utils.exercises import get_exercises_by_ids, usable_in_workout
 from app.utils.routines import get_routine_for_workout
 
 
@@ -349,7 +349,7 @@ def finish_workout(
         )
 
     all_exercise_ids = list(dict.fromkeys(ex.exercise_id for ex in data.exercises))
-    existing_exercises = get_exercises_by_ids(db, all_exercise_ids)
+    existing_exercises = get_exercises_by_ids(db, all_exercise_ids, usable_in_workout(user_id))
     missing_ids = [ex_id for ex_id in all_exercise_ids if ex_id not in existing_exercises]
     if missing_ids:
         raise AppError(
