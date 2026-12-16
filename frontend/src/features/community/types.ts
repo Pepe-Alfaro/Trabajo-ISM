@@ -148,3 +148,105 @@ export type UserSearchResult = UserCard & {
   request_id: string | null;
 };
 
+export type GroupRole = 'admin' | 'member';
+export type GroupListScope = 'mine' | 'discover';
+
+export type GroupUser = {
+  id: string;
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
+};
+
+export type GroupMember = {
+  user: GroupUser;
+  role: GroupRole;
+  joined_at: string;
+};
+
+export type GroupListItem = {
+  id: string;
+  name: string;
+  description: string | null;
+  is_public: boolean;
+  member_count: number;
+  is_member: boolean;
+  my_role: GroupRole | null;
+  invite_code: string | null;
+  created_at: string;
+};
+
+export type GroupListResponse = {
+  items: GroupListItem[];
+  total: number;
+};
+
+export type GroupDetail = {
+  id: string;
+  name: string;
+  description: string | null;
+  is_public: boolean;
+  invite_code: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  member_count: number;
+  my_role: GroupRole | null;
+  members: GroupMember[];
+};
+
+export type GroupFeedExercise = {
+  id: number;
+  name: string;
+  muscle_group: MuscleGroupRef;
+  completed_sets: number;
+  total_volume_kg: number;
+  max_weight_kg: number;
+};
+
+export type GroupFeedWorkout = {
+  workout_id: string;
+  user: GroupUser;
+  routine_name: string | null;
+  started_at: string;
+  finished_at: string;
+  duration_seconds: number;
+  exercise_count: number;
+  completed_sets: number;
+  total_volume_kg: number;
+  exercises: GroupFeedExercise[];
+};
+
+export type GroupFeedResponse = {
+  items: GroupFeedWorkout[];
+  total: number;
+};
+
+export type GroupRankingEntry = {
+  rank: number;
+  user: GroupUser;
+  role: GroupRole;
+  workouts_count: number;
+  total_volume_kg: number;
+  total_duration_seconds: number;
+};
+
+export type GroupWeeklyRanking = {
+  group_id: string;
+  week_start: string;
+  week_end: string;
+  items: GroupRankingEntry[];
+};
+
+export type GroupCreatePayload = {
+  name: string;
+  description?: string | null;
+  is_public: boolean;
+};
+
+export type GroupUpdatePayload = {
+  name?: string;
+  description?: string | null;
+  is_public?: boolean;
+};
+

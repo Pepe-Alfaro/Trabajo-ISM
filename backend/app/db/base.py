@@ -1,4 +1,6 @@
 from app.db.base_class import Base
+from app.db.models.community_group import CommunityGroup
+from app.db.models.community_group_member import CommunityGroupMember, GroupRole
 from app.db.models.exercise import Exercise
 from app.db.models.friendship import Friendship, FriendshipStatus
 from app.db.models.muscle_group import MuscleGroup
@@ -19,7 +21,10 @@ __all__ = [
     "Friendship",
     "FriendshipStatus",
     "Base",
+    "CommunityGroup",
+    "CommunityGroupMember",
     "Exercise",
+    "GroupRole",
     "MuscleGroup",
     "Presence",
     "RefreshToken",

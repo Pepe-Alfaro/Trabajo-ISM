@@ -24,9 +24,11 @@ from app.models.social import (
     VisibilityIn,
     VisibilityOut,
 )
+from app.routers.groups import groups_router
 from app.utils import invite_service, shared_session_service, social_service
 
 social_router = APIRouter(prefix="/social", tags=["social"])
+social_router.include_router(groups_router)
 
 
 def _check_finite(value: float) -> float:

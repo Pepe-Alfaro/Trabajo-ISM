@@ -47,9 +47,6 @@ def health(db: DbSession) -> dict[str, str]:
     return {"status": "ok"}
 
 
-api.include_router(workouts_router)
-api.include_router(social_router)
-
 api.include_router(auth.router)
 api.include_router(users.router)
 api.include_router(friends.router)
@@ -57,4 +54,6 @@ api.include_router(exercises.router)
 api.include_router(routines.router)
 api.include_router(history.router)
 api.include_router(progress.router)
+api.include_router(workouts_router)
+api.include_router(social_router)
 app.include_router(api)

@@ -7,7 +7,13 @@ import { useAuth } from '@/core/auth';
 import { LoadingView, Screen } from '@/core/components';
 import { useTheme } from '@/core/theme';
 import { LoginScreen, RegisterScreen, WelcomeScreen } from '@/features/auth';
-import { AddFriendsScreen, CommunityProvider, CommunityScreen } from '@/features/community';
+import {
+  AddFriendsScreen,
+  CommunityProvider,
+  CommunityScreen,
+  GroupDetailScreen,
+  GroupsExploreScreen,
+} from '@/features/community';
 import { HistoryScreen, WorkoutDetailScreen } from '@/features/history';
 import {
   ChangePasswordScreen,
@@ -91,6 +97,8 @@ function RootNavigator(): React.JSX.Element {
         <RootStack.Screen name="Progress" component={ProgressScreen} />
         <RootStack.Screen name="ExerciseProgress" component={ExerciseProgressScreen} />
         <RootStack.Screen name="AddFriends" component={AddFriendsScreen} />
+        <RootStack.Screen name="GroupsExplore" component={GroupsExploreScreen} />
+        <RootStack.Screen name="GroupDetail" component={GroupDetailScreen} />
         <RootStack.Screen name="EditProfile" component={EditProfileScreen} />
         <RootStack.Screen name="ChangePassword" component={ChangePasswordScreen} />
         <RootStack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
