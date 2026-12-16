@@ -12,6 +12,7 @@ from app.db.base import (
     CommunityGroup,
     CommunityGroupInvite,
     CommunityGroupMember,
+    CommunityGroupMessage,
     Exercise,
     GroupRole,
     MuscleGroup,
@@ -30,9 +31,10 @@ from app.models.groups import (
     GroupFeedResponse,
     GroupFeedWorkoutOut,
     GroupInviteOut,
+    GroupLastMessageOut,
+    GroupListItemOut,
     GroupMemberOut,
     GroupRankingEntryOut,
-    GroupSummaryOut,
     GroupUpdateIn,
     GroupWeeklyRankingOut,
 )
@@ -55,7 +57,7 @@ def _lock_group(db: Session, group_id: UUID) -> CommunityGroup | None:
     )
 
 
-def _get_membership(
+def get_membership(
     db: Session, group_id: UUID, user_id: UUID
 ) -> tuple[CommunityGroup, CommunityGroupMember]:
     row = db.execute(
@@ -69,7 +71,7 @@ def _get_membership(
 
 
 def _require_admin(db: Session, group_id: UUID, user_id: UUID) -> CommunityGroup:
-    group, membership = _get_membership(db, group_id, user_id)
+    group, membership = get_membership(db, group_id, user_id)
     if membership.role != GroupRole.admin:
         raise AppError(403, "GROUP_ADMIN_REQUIRED", "Solo puede hacerlo quien administra el grupo")
     return group
@@ -86,23 +88,74 @@ def _member_counts():
     )
 
 
-def list_groups(db: Session, user_id: UUID) -> list[GroupSummaryOut]:
+def list_groups(db: Session, user_id: UUID) -> list[GroupListItemOut]:
     counts = _member_counts()
+    visible = (
+        select(CommunityGroupMessage.id, CommunityGroupMessage.group_id)
+        .join(
+            CommunityGroupMember,
+            (CommunityGroupMember.group_id == CommunityGroupMessage.group_id)
+            & (CommunityGroupMember.user_id == user_id),
+        )
+        .where(CommunityGroupMessage.created_at >= CommunityGroupMember.joined_at)
+    )
+    unread = (
+        visible.with_only_columns(CommunityGroupMessage.group_id, func.count().label("unread"))
+        .where(
+            CommunityGroupMessage.user_id != user_id,
+            CommunityGroupMessage.id > CommunityGroupMember.last_read_id,
+        )
+        .group_by(CommunityGroupMessage.group_id)
+        .subquery()
+    )
+    newest = (
+        visible.with_only_columns(
+            CommunityGroupMessage.group_id, func.max(CommunityGroupMessage.id).label("message_id")
+        )
+        .group_by(CommunityGroupMessage.group_id)
+        .subquery()
+    )
     rows = db.execute(
-        select(CommunityGroup, CommunityGroupMember.role, counts.c.member_count)
+        select(
+            CommunityGroup,
+            CommunityGroupMember.role,
+            counts.c.member_count,
+            func.coalesce(unread.c.unread, 0),
+            CommunityGroupMessage,
+            User,
+        )
         .join(CommunityGroupMember, CommunityGroupMember.group_id == CommunityGroup.id)
         .join(counts, counts.c.group_id == CommunityGroup.id)
+        .outerjoin(unread, unread.c.group_id == CommunityGroup.id)
+        .outerjoin(newest, newest.c.group_id == CommunityGroup.id)
+        .outerjoin(CommunityGroupMessage, CommunityGroupMessage.id == newest.c.message_id)
+        .outerjoin(User, User.id == CommunityGroupMessage.user_id)
         .where(CommunityGroupMember.user_id == user_id)
-        .order_by(func.lower(CommunityGroup.name), CommunityGroup.id)
+        .order_by(
+            CommunityGroupMessage.created_at.desc().nulls_last(),
+            func.lower(CommunityGroup.name),
+            CommunityGroup.id,
+        )
     ).all()
     return [
-        GroupSummaryOut(id=group.id, name=group.name, member_count=member_count, my_role=role)
-        for group, role, member_count in rows
+        GroupListItemOut(
+            id=group.id,
+            name=group.name,
+            member_count=member_count,
+            my_role=role,
+            unread_count=unread_count,
+            last_message=GroupLastMessageOut(
+                user=user_card(sender), text=message.text, created_at=message.created_at
+            )
+            if message is not None
+            else None,
+        )
+        for group, role, member_count, unread_count, message, sender in rows
     ]
 
 
 def get_group_detail(db: Session, user_id: UUID, group_id: UUID) -> GroupDetailOut:
-    group, membership = _get_membership(db, group_id, user_id)
+    group, membership = get_membership(db, group_id, user_id)
     rows = db.execute(
         select(CommunityGroupMember, User)
         .join(User, User.id == CommunityGroupMember.user_id)
@@ -152,7 +205,7 @@ def delete_group(db: Session, user_id: UUID, group_id: UUID) -> None:
 
 
 def list_candidates(db: Session, user_id: UUID, group_id: UUID) -> list[GroupCandidateOut]:
-    _get_membership(db, group_id, user_id)
+    get_membership(db, group_id, user_id)
     members = select(CommunityGroupMember.user_id).where(CommunityGroupMember.group_id == group_id)
     invited = set(
         db.scalars(
@@ -176,7 +229,7 @@ def invite_friends(
     db: Session, user_id: UUID, group_id: UUID, receiver_ids: list[UUID]
 ) -> None:
     _lock_group(db, group_id)
-    _get_membership(db, group_id, user_id)
+    get_membership(db, group_id, user_id)
     if not set(receiver_ids) <= set(friend_ids(db, user_id)):
         raise AppError(403, "NOT_FRIENDS", "Solo puedes invitar a tus amigos")
     members = set(
@@ -274,7 +327,7 @@ def _drop_member(db: Session, group: CommunityGroup, user_id: UUID) -> None:
 
 def leave_group(db: Session, user_id: UUID, group_id: UUID) -> None:
     group = _lock_group(db, group_id)
-    _get_membership(db, group_id, user_id)
+    get_membership(db, group_id, user_id)
     _drop_member(db, group, user_id)
 
 
@@ -361,7 +414,7 @@ def _fetch_feed_exercises(
 def get_group_feed(
     db: Session, user_id: UUID, group_id: UUID, limit: int = 20, offset: int = 0
 ) -> GroupFeedResponse:
-    _get_membership(db, group_id, user_id)
+    get_membership(db, group_id, user_id)
 
     base_filter = (
         CommunityGroupMember.group_id == group_id,
@@ -432,7 +485,7 @@ def _week_bounds(week_offset: int) -> tuple[datetime, datetime]:
 def get_group_weekly_ranking(
     db: Session, user_id: UUID, group_id: UUID, week_offset: int = 0
 ) -> GroupWeeklyRankingOut:
-    group, _ = _get_membership(db, group_id, user_id)
+    group, _ = get_membership(db, group_id, user_id)
     week_start, week_end = _week_bounds(week_offset)
 
     stats = (

@@ -119,7 +119,14 @@ def test_create_and_accept_invite(people):
     assert bob.get(f"{URL}/invites").json() == []
     assert bob.post(f"{URL}/invites/{invites[0]['id']}/accept").status_code == 404
     assert bob.get(URL).json() == [
-        {"id": group["id"], "name": "Los del lunes", "member_count": 2, "my_role": "member"}
+        {
+            "id": group["id"],
+            "name": "Los del lunes",
+            "member_count": 2,
+            "my_role": "member",
+            "unread_count": 0,
+            "last_message": None,
+        }
     ]
 
 

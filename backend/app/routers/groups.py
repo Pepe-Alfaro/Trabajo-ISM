@@ -11,17 +11,21 @@ from app.models.groups import (
     GroupFeedResponse,
     GroupInviteIn,
     GroupInviteOut,
-    GroupSummaryOut,
+    GroupListItemOut,
+    GroupMessageIn,
+    GroupMessageOut,
+    GroupMessagesOut,
+    GroupReadIn,
     GroupUpdateIn,
     GroupWeeklyRankingOut,
 )
-from app.utils import groups_service
+from app.utils import group_chat_service, groups_service
 
 groups_router = APIRouter(prefix="/groups")
 
 
 @groups_router.get("")
-def list_groups(db: DbSession, user: CurrentUser) -> list[GroupSummaryOut]:
+def list_groups(db: DbSession, user: CurrentUser) -> list[GroupListItemOut]:
     return groups_service.list_groups(db, user.id)
 
 
@@ -88,6 +92,40 @@ def remove_member(
     group_id: UUID, member_user_id: UUID, db: DbSession, user: CurrentUser
 ) -> None:
     groups_service.remove_member(db, user.id, group_id, member_user_id)
+
+
+@groups_router.get("/{group_id}/messages")
+def list_messages(
+    group_id: UUID,
+    db: DbSession,
+    user: CurrentUser,
+    before: Annotated[int | None, Query(ge=1, le=2_147_483_647)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+) -> GroupMessagesOut:
+    return group_chat_service.list_messages(db, user.id, group_id, before, limit)
+
+
+@groups_router.post("/{group_id}/messages", status_code=status.HTTP_201_CREATED)
+def send_message(
+    group_id: UUID, body: GroupMessageIn, db: DbSession, user: CurrentUser
+) -> GroupMessageOut:
+    return group_chat_service.send_message(db, user.id, group_id, body)
+
+
+@groups_router.put("/{group_id}/messages/read", status_code=status.HTTP_204_NO_CONTENT)
+def mark_messages_read(
+    group_id: UUID, body: GroupReadIn, db: DbSession, user: CurrentUser
+) -> None:
+    group_chat_service.mark_read(db, user.id, group_id, body.message_id)
+
+
+@groups_router.delete(
+    "/{group_id}/messages/{message_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+def delete_message(
+    group_id: UUID, message_id: int, db: DbSession, user: CurrentUser
+) -> None:
+    group_chat_service.delete_message(db, user.id, group_id, message_id)
 
 
 @groups_router.get("/{group_id}/feed")

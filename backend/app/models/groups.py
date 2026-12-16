@@ -8,6 +8,11 @@ from app.db.models.community_group_member import GroupRole
 from app.models.exercises import MuscleGroupOut, collapse_spaces
 from app.models.friends import UserCardOut
 
+
+def clean_message(value: object) -> object:
+    return value.replace("\x00", "").strip() if isinstance(value, str) else value
+
+
 GroupName = Annotated[str, BeforeValidator(collapse_spaces), Field(min_length=2, max_length=60)]
 FriendIds = Annotated[list[UUID], Field(max_length=100)]
 
@@ -36,6 +41,39 @@ class GroupSummaryOut(BaseModel):
     name: str
     member_count: int
     my_role: GroupRole
+
+
+class GroupLastMessageOut(BaseModel):
+    user: UserCardOut
+    text: str
+    created_at: datetime
+
+
+class GroupListItemOut(GroupSummaryOut):
+    unread_count: int
+    last_message: GroupLastMessageOut | None
+
+
+class GroupMessageIn(BaseModel):
+    client_id: UUID
+    text: Annotated[str, BeforeValidator(clean_message), Field(min_length=1, max_length=1000)]
+
+
+class GroupMessageOut(BaseModel):
+    id: int
+    client_id: UUID
+    user: UserCardOut
+    text: str
+    created_at: datetime
+
+
+class GroupMessagesOut(BaseModel):
+    items: list[GroupMessageOut]
+    has_more: bool
+
+
+class GroupReadIn(BaseModel):
+    message_id: Annotated[int, Field(ge=1, le=2_147_483_647)]
 
 
 class GroupDetailOut(GroupSummaryOut):
