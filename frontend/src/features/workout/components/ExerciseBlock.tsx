@@ -141,6 +141,11 @@ export function ExerciseBlock({
 
   const setMenuIndex = setMenu ? entry.sets.findIndex((s) => s.localId === setMenu.localId) : -1;
 
+  const addDropToLastSet = () => {
+    const last = entry.sets[entry.sets.length - 1];
+    if (last) onAddDropSet(last.localId);
+  };
+
   const requestRemoveExercise = () => {
     if (completed > 0) {
       setConfirmRemoveExercise(true);
@@ -208,21 +213,35 @@ export function ExerciseBlock({
           },
         ]}
       >
-        <Text
-          style={[
+        <Pressable
+          onPress={() => setSetMenu(set)}
+          accessibilityRole="button"
+          accessibilityLabel={`Opciones de ${label}`}
+          hitSlop={{ top: 14, bottom: 14, left: 8, right: 4 }}
+          style={({ pressed }) => [
             styles.setNumber,
             {
-              color:
-                set.completed || number === null
-                  ? accent
-                  : isEditingRow
-                    ? colors.text
-                    : colors.textMuted,
+              backgroundColor: colors.surfaceVariant,
+              transform: [{ scale: pressed ? 0.94 : 1 }],
             },
           ]}
         >
-          {number ?? 'D'}
-        </Text>
+          <Text
+            style={[
+              styles.setNumberText,
+              {
+                color:
+                  set.completed || number === null
+                    ? accent
+                    : isEditingRow
+                      ? colors.text
+                      : colors.textMuted,
+              },
+            ]}
+          >
+            {number ?? 'D'}
+          </Text>
+        </Pressable>
         <Text style={[styles.previous, { color: colors.textMuted }]} numberOfLines={1}>
           {previous ? formatSet(previous.weightKg, previous.reps) : '—'}
         </Text>
@@ -320,17 +339,32 @@ export function ExerciseBlock({
 
       <View style={styles.sets}>{entry.sets.map(renderSet)}</View>
 
-      <Pressable
-        onPress={onAddSet}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.addSet,
-          { backgroundColor: colors.surface, transform: [{ scale: pressed ? 0.985 : 1 }] },
-        ]}
-      >
-        <Ionicons name="add" size={20} color={colors.textSecondary} />
-        <Text style={[styles.addSetText, { color: colors.textSecondary }]}>Añadir serie</Text>
-      </Pressable>
+      <View style={styles.addRow}>
+        <Pressable
+          onPress={onAddSet}
+          accessibilityRole="button"
+          accessibilityLabel="Añadir serie"
+          style={({ pressed }) => [
+            styles.addSet,
+            { backgroundColor: colors.surface, transform: [{ scale: pressed ? 0.985 : 1 }] },
+          ]}
+        >
+          <Ionicons name="add" size={20} color={colors.textSecondary} />
+          <Text style={[styles.addSetText, { color: colors.textSecondary }]}>Añadir serie</Text>
+        </Pressable>
+        <Pressable
+          onPress={addDropToLastSet}
+          accessibilityRole="button"
+          accessibilityLabel="Añadir drop set"
+          style={({ pressed }) => [
+            styles.addSet,
+            { backgroundColor: colors.surface, transform: [{ scale: pressed ? 0.985 : 1 }] },
+          ]}
+        >
+          <Ionicons name="trending-down" size={20} color={colors.textSecondary} />
+          <Text style={[styles.addSetText, { color: colors.textSecondary }]}>Drop set</Text>
+        </Pressable>
+      </View>
 
       <ActionSheet
         visible={menuVisible}
@@ -464,10 +498,15 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   setNumber: {
-    ...font('600'),
     width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  setNumberText: {
+    ...font('600'),
     fontSize: 15,
-    textAlign: 'center',
   },
   previous: {
     ...font('500'),
@@ -509,10 +548,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  addRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
   addSet: {
+    flex: 1,
     height: 52,
     borderRadius: 14,
-    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

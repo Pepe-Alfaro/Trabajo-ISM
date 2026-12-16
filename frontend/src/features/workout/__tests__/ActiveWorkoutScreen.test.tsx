@@ -1,4 +1,5 @@
 import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { ToastProvider } from '@/core/components';
 import { apiError, fakeApi } from '@/testing/fakeApi';
@@ -121,6 +122,23 @@ it('no propone subir peso si alguna serie se quedó corta', async () => {
     ],
   });
   expect(screen.queryByRole('button', { name: /Probar con/ })).toBeNull();
+});
+
+it('añade un drop set a la última serie con el botón', async () => {
+  await open({ previous: [{ set_number: 1, weight_kg: 80, reps: 8 }] });
+  await press('Añadir drop set');
+  expect(sets().map((set) => set.isDrop ?? false)).toEqual([false, false, true]);
+  expect(sets()[2].weightKg).toBe(sets()[1].weightKg);
+});
+
+it('añade un drop set a otra serie tocando su número', async () => {
+  const platform = jest.replaceProperty(Platform, 'OS', 'android');
+  await open();
+  await press('Opciones de Serie 1');
+  await user.press(screen.getByText('Añadir drop set'));
+  await act(async () => void jest.advanceTimersByTime(1000));
+  expect(sets().map((set) => set.isDrop ?? false)).toEqual([false, true, false]);
+  platform.restore();
 });
 
 describe('terminar', () => {
