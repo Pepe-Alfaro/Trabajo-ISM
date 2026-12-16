@@ -32,7 +32,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps): React.JSX.Element {
   const { colors, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
-  const { offset, panHandlers, onLayout } = useDragToDismiss({
+  const { offset, backdropOpacity, panHandlers, onLayout } = useDragToDismiss({
     enabled: !loading,
     onDismiss: onCancel,
   });
@@ -49,10 +49,15 @@ export function ConfirmDialog({
       statusBarTranslucent
       onRequestClose={loading ? undefined : onCancel}
     >
-      <Pressable
-        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
-        onPress={loading ? undefined : onCancel}
-      >
+      <View style={styles.backdrop}>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: colors.overlay, opacity: backdropOpacity },
+          ]}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={loading ? undefined : onCancel} />
+        </Animated.View>
         <Animated.View
           {...panHandlers}
           onLayout={onLayout}
@@ -86,7 +91,7 @@ export function ConfirmDialog({
             />
           </View>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 }

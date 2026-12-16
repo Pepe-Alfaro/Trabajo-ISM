@@ -28,9 +28,13 @@ function touch(y: number, previousY: number, time: number) {
   };
 }
 
-export async function dragDown(element: Element, distance: number): Promise<void> {
+export async function holdDrag(element: Element, distance: number): Promise<void> {
   await fireEvent(element, 'responderGrant', touch(0, 0, 100));
   await fireEvent(element, 'responderMove', touch(distance, 0, 2100));
+}
+
+export async function dragDown(element: Element, distance: number): Promise<void> {
+  await holdDrag(element, distance);
   await fireEvent(element, 'responderRelease', touch(distance, distance, 2200));
   await act(async () => void jest.advanceTimersByTime(1000));
 }

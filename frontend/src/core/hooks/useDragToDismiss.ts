@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
@@ -26,11 +26,22 @@ export function useDragToDismiss({
   initialOffset = 0,
 }: DragToDismissOptions): {
   offset: Animated.Value;
+  backdropOpacity: Animated.AnimatedInterpolation<number>;
   panHandlers: GestureResponderHandlers;
   onLayout: (event: LayoutChangeEvent) => void;
 } {
   const offset = useRef(new Animated.Value(initialOffset)).current;
-  const heightRef = useRef(Dimensions.get('window').height);
+  const [height, setHeight] = useState(() => Dimensions.get('window').height);
+  const heightRef = useRef(height);
+  const backdropOpacity = useMemo(
+    () =>
+      offset.interpolate({
+        inputRange: [0, Math.max(1, height)],
+        outputRange: [1, 0],
+        extrapolate: 'clamp',
+      }),
+    [offset, height],
+  );
   const latest = useRef({ onDismiss, onDismissStart, enabled });
 
   useEffect(() => {
@@ -73,7 +84,8 @@ export function useDragToDismiss({
 
   const onLayout = (event: LayoutChangeEvent) => {
     heightRef.current = event.nativeEvent.layout.height;
+    setHeight(event.nativeEvent.layout.height);
   };
 
-  return { offset, panHandlers, onLayout };
+  return { offset, backdropOpacity, panHandlers, onLayout };
 }

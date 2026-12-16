@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
@@ -56,7 +56,7 @@ export function BottomSheet({
   const onExitedRef = useRef(onExited);
   const wasMountedRef = useRef(false);
 
-  const { offset, panHandlers, onLayout } = useDragToDismiss({
+  const { offset, backdropOpacity, panHandlers, onLayout } = useDragToDismiss({
     enabled: dismissible,
     initialOffset: Dimensions.get('window').height,
     onDismissStart: () => {
@@ -69,6 +69,11 @@ export function BottomSheet({
       onCloseRef.current();
     },
   });
+
+  const overlayOpacity = useMemo(
+    () => Animated.multiply(backdrop, backdropOpacity),
+    [backdrop, backdropOpacity],
+  );
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -140,7 +145,10 @@ export function BottomSheet({
     >
       <View style={styles.root}>
         <Animated.View
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay, opacity: backdrop }]}
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: colors.overlay, opacity: overlayOpacity },
+          ]}
         >
           <Pressable
             style={StyleSheet.absoluteFill}
