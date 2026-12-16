@@ -6,6 +6,7 @@ Desde `backend/`, con Docker en marcha:
 
 ```bash
 cp .env.example .env               # solo la primera vez
+sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env   # solo la primera vez
 docker compose up -d --wait        # PostgreSQL 16 en localhost:5432
 uv run alembic upgrade head        # crea o actualiza las tablas
 uv run python -m app.db.seed       # grupos musculares y ejercicios
