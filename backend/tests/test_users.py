@@ -50,6 +50,7 @@ def test_get_me(auth_client):
         "height_cm": 180,
         "weight_kg": 75.5,
         "accepts_requests": True,
+        "shares_workouts": True,
         "created_at": body["created_at"],
         "avatar_url": None,
     }
@@ -64,6 +65,7 @@ def test_update_me(auth_client):
         "height_cm": 181,
         "weight_kg": 80.25,
         "accepts_requests": False,
+        "shares_workouts": False,
     }
     response = jorge.patch("/api/v1/users/me", json=changes)
     assert response.status_code == 200
@@ -109,6 +111,7 @@ def test_update_me_taken(auth_client, create_user, fields, code, field):
         {"username": None},
         {"email": None},
         {"accepts_requests": None},
+        {"shares_workouts": None},
         {"username": "jo"},
         {"email": "no-es-un-correo"},
         {"display_name": "x" * 61},

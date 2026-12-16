@@ -411,27 +411,8 @@ def _fetch_feed_exercises(
     return result
 
 
-def get_group_feed(
-    db: Session, user_id: UUID, group_id: UUID, limit: int = 20, offset: int = 0
-) -> GroupFeedResponse:
-    get_membership(db, group_id, user_id)
-
-    base_filter = (
-        CommunityGroupMember.group_id == group_id,
-        Workout.status == WorkoutStatus.finished,
-        Workout.finished_at >= CommunityGroupMember.joined_at,
-    )
-
-    total = (
-        db.scalar(
-            select(func.count())
-            .select_from(Workout)
-            .join(CommunityGroupMember, CommunityGroupMember.user_id == Workout.user_id)
-            .where(*base_filter)
-        )
-        or 0
-    )
-
+def workouts_page(db: Session, filters: tuple, limit: int, offset: int) -> GroupFeedResponse:
+    total = db.scalar(select(func.count()).select_from(Workout).where(*filters)) or 0
     completed_sets_expr = func.count(case((WorkoutSet.completed.is_(True), WorkoutSet.id)))
 
     rows = db.execute(
@@ -445,10 +426,9 @@ def get_group_feed(
             _completed_volume_expr().label("total_volume_kg"),
         )
         .join(User, User.id == Workout.user_id)
-        .join(CommunityGroupMember, CommunityGroupMember.user_id == Workout.user_id)
         .outerjoin(WorkoutExercise, WorkoutExercise.workout_id == Workout.id)
         .outerjoin(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
-        .where(*base_filter)
+        .where(*filters)
         .group_by(Workout.id, User.id)
         .order_by(Workout.finished_at.desc(), Workout.id)
         .limit(limit)
@@ -473,7 +453,24 @@ def get_group_feed(
     return GroupFeedResponse(items=items, total=total)
 
 
-def _week_bounds(week_offset: int) -> tuple[datetime, datetime]:
+def get_group_feed(
+    db: Session, user_id: UUID, group_id: UUID, limit: int = 20, offset: int = 0
+) -> GroupFeedResponse:
+    get_membership(db, group_id, user_id)
+    in_group = (
+        select(CommunityGroupMember.user_id)
+        .where(
+            CommunityGroupMember.group_id == group_id,
+            CommunityGroupMember.user_id == Workout.user_id,
+            CommunityGroupMember.joined_at <= Workout.finished_at,
+        )
+        .exists()
+    )
+    filters = (Workout.status == WorkoutStatus.finished, in_group)
+    return workouts_page(db, filters, limit, offset)
+
+
+def week_bounds(week_offset: int) -> tuple[datetime, datetime]:
     today = datetime.now(LOCAL_TIMEZONE).date()
     monday = today - timedelta(days=today.weekday()) + timedelta(weeks=week_offset)
     return (
@@ -486,7 +483,7 @@ def get_group_weekly_ranking(
     db: Session, user_id: UUID, group_id: UUID, week_offset: int = 0
 ) -> GroupWeeklyRankingOut:
     group, _ = get_membership(db, group_id, user_id)
-    week_start, week_end = _week_bounds(week_offset)
+    week_start, week_end = week_bounds(week_offset)
 
     stats = (
         select(
