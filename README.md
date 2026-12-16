@@ -20,6 +20,22 @@ Levanta la base de datos, la API y la app, y muestra un QR para abrirla en Expo 
 
 `bash start.sh stop` la para, `logs` enseña los logs y `reset` borra los datos.
 
+## Tests
+
+Backend, con la base de datos levantada (usa una aparte, `<POSTGRES_DB>_test`):
+
+```bash
+cd backend && docker compose up -d --wait db && uv run pytest
+```
+
+Frontend:
+
+```bash
+cd frontend && npm ci && npm test
+```
+
+`npm run test:coverage` enseña la cobertura. `npm run typecheck` y `npm run lint` revisan tipos y estilo.
+
 ## Despliegue
 
 Con Docker y Caddy en el servidor, y el dominio apuntando a su IP:
