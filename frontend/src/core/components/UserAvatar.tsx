@@ -32,7 +32,7 @@ export function UserAvatar({
   const showImage = source !== null && failedUrl !== source;
   const background = tone === 'primary' ? colors.primary : colors.surfaceStrong;
   const textColor = tone === 'primary' ? colors.primaryText : colors.text;
-  const initial = name.replace(/^@/, '').trim().charAt(0).toUpperCase() || '?';
+  const initial = Array.from(name.replace(/^@/, '').trim())[0]?.toUpperCase() ?? '?';
 
   return (
     <View

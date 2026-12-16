@@ -246,6 +246,7 @@ export function SegmentedControl<T extends string>({
             ]}
           >
             <Text
+              numberOfLines={1}
               style={[
                 styles.segmentLabel,
                 { color: selected ? colors.text : colors.textMuted },
