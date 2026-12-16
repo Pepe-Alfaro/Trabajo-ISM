@@ -124,6 +124,14 @@ it('no propone subir peso si alguna serie se quedó corta', async () => {
   expect(screen.queryByRole('button', { name: /Probar con/ })).toBeNull();
 });
 
+it('el teclado va por encima y deja pintado el descanso que hay detrás', async () => {
+  await open({ previous: [{ set_number: 1, weight_kg: 80, reps: 8 }] });
+  await check('Serie 1 completada');
+  await press(/^Peso, Serie 2/);
+  expect(screen.getByRole('button', { name: 'Cerrar teclado' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Saltar descanso' })).toBeOnTheScreen();
+});
+
 it('añade un drop set a la última serie con el botón', async () => {
   await open({ previous: [{ set_number: 1, weight_kg: 80, reps: 8 }] });
   await press('Añadir drop set');

@@ -464,6 +464,8 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         </View>
       </ScrollView>
 
+      <RestTimerBar />
+
       {editing && editingContext ? (
         <Keypad
           field={editing.field}
@@ -486,9 +488,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
           onNext={handleNext}
           onClose={closeKeypad}
         />
-      ) : (
-        <RestTimerBar />
-      )}
+      ) : null}
 
       <ExercisePicker
         visible={pickerVisible}
