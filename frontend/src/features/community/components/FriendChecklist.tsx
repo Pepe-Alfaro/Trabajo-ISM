@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { UserAvatar } from '@/core/components';
 import { font, useTheme } from '@/core/theme';
 
+import { personName } from '../personName';
 import type { UserCard } from '../types';
 
 export function FriendChecklist({
@@ -27,14 +28,14 @@ export function FriendChecklist({
             onPress={() => onToggle(person.user_id)}
             disabled={person.invited}
             accessibilityRole="checkbox"
-            accessibilityLabel={person.display_name || `@${person.username}`}
+            accessibilityLabel={personName(person)}
             accessibilityState={{ checked, disabled: person.invited }}
             style={styles.row}
           >
             <UserAvatar name={person.display_name || person.username} url={person.avatar_url} size={44} />
             <View style={styles.text}>
               <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-                {person.display_name || `@${person.username}`}
+                {personName(person)}
               </Text>
               {person.display_name ? (
                 <Text style={[styles.username, { color: colors.textSecondary }]} numberOfLines={1}>

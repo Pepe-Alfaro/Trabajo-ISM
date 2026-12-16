@@ -12,6 +12,7 @@ import {
 } from '@/core/format';
 import { font, useTheme } from '@/core/theme';
 
+import { personName } from '../personName';
 import type { GroupFeedWorkout, UserCard } from '../types';
 import { PersonLink } from './PersonLink';
 
@@ -30,7 +31,7 @@ export function WorkoutCard({
       {onPressUser ? (
         <PersonLink user={workout.user} onPress={onPressUser} size={40}>
           <Text style={[styles.authorName, { color: colors.text }]} numberOfLines={1}>
-            {workout.user.display_name || `@${workout.user.username}`}
+            {personName(workout.user)}
           </Text>
           <Text style={[styles.feedTime, { color: colors.textMuted }]}>{when}</Text>
         </PersonLink>

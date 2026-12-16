@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 
 import { isApiError } from '@/core/api';
+import { useAuth } from '@/core/auth';
 import {
   ConfirmDialog,
   LargeTitle,
@@ -46,6 +47,7 @@ import { useCommunity } from '../CommunityContext';
 import { InviteFriendSheet } from '../components/InviteSheets';
 import { LoadError } from '../components/LoadError';
 import { PersonRow, PillButton } from '../components/PersonRow';
+import { shortPersonName } from '../personName';
 import { UnreadBadge } from '../components/UnreadBadge';
 import { RoutinePickerSheet, type RoutineChoice } from '../components/RoutinePickerSheet';
 import { PendingInviteCard } from '../components/TrainTogether';
@@ -87,10 +89,11 @@ function friendMeta(friend: Friend): string {
   return 'Aún no habéis entrenado juntos';
 }
 
-function groupPreview(group: GroupListItem): string {
+function groupPreview(group: GroupListItem, userId: string | undefined): string {
   const last = group.last_message;
   if (!last) return pluralize(group.member_count, 'miembro', 'miembros');
-  return `${last.user.display_name || `@${last.user.username}`}: ${last.text.replace(/\s+/g, ' ')}`;
+  const author = last.user.user_id === userId ? 'Tú' : shortPersonName(last.user);
+  return `${author}: ${last.text.replace(/\s+/g, ' ')}`;
 }
 
 function groupTime(date: Date): string {
@@ -103,6 +106,7 @@ export function CommunityScreen(): React.JSX.Element {
   const navigation = useNavigation<NavProp>();
   const { colors } = useTheme();
   const { showToast } = useToast();
+  const { user } = useAuth();
   const community = useCommunity();
   const { isVisible, visibilityBusy, toggleVisibility, friendRequests, sentInvite } = community;
   const { groups, groupsError, groupInvites, reloadGroups } = community;
@@ -455,6 +459,14 @@ export function CommunityScreen(): React.JSX.Element {
                 key={group.id}
                 onPress={() => navigation.navigate('GroupDetail', { groupId: group.id })}
                 accessibilityRole="button"
+                accessibilityLabel={[
+                  group.name,
+                  group.unread_count > 0 &&
+                    pluralize(group.unread_count, 'mensaje nuevo', 'mensajes nuevos'),
+                  groupPreview(group, user?.id),
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
                 style={({ pressed }) => [
                   styles.groupRow,
                   {
@@ -478,7 +490,7 @@ export function CommunityScreen(): React.JSX.Element {
                     ]}
                     numberOfLines={1}
                   >
-                    {groupPreview(group)}
+                    {groupPreview(group, user?.id)}
                   </Text>
                 </View>
                 {group.last_message ? (

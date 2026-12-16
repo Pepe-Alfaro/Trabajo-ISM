@@ -32,7 +32,7 @@ export function PersonLink({
       onPress={() => onPress(user)}
       accessibilityRole="button"
       accessibilityLabel={`Ver perfil de ${name}`}
-      hitSlop={4}
+      hitSlop={Math.max(0, (44 - size) / 2)}
       style={({ pressed }) => [style, { opacity: pressed ? 0.6 : 1 }]}
     >
       {content}

@@ -55,6 +55,7 @@ import {
   removeGroupMember,
 } from '../groupsApi';
 import { useGroupChat } from '../hooks/useGroupChat';
+import { personName } from '../personName';
 import type {
   GroupDetail,
   GroupFeedWorkout,
@@ -86,7 +87,7 @@ export function GroupDetailScreen(): React.JSX.Element {
 
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<GroupView>('chat');
-  const [draft, setDraft] = useState('');
+  const draftRef = useRef('');
   const [group, setGroup] = useState<GroupDetail | null>(null);
   const [feedItems, setFeedItems] = useState<GroupFeedWorkout[]>([]);
   const [feedTotal, setFeedTotal] = useState(0);
@@ -323,8 +324,7 @@ export function GroupDetailScreen(): React.JSX.Element {
           chat={chat}
           userId={currentUser?.id}
           isAdmin={isAdmin}
-          draft={draft}
-          onChangeDraft={setDraft}
+          draftRef={draftRef}
           onPressUser={openProfile}
         />
       ) : (
@@ -581,7 +581,7 @@ function RankingTab({
 
               <PersonLink user={entry.user} size={40} onPress={onPressUser}>
                 <Text style={[styles.rankName, { color: colors.text }]} numberOfLines={1}>
-                  {entry.user.display_name || `@${entry.user.username}`}
+                  {personName(entry.user)}
                 </Text>
                 <Text style={[styles.rankSub, { color: colors.textMuted }]}>
                   {formatNumber(entry.total_volume_kg, 0)} kg ·{' '}
@@ -645,7 +645,7 @@ function MembersTab({
           >
             <PersonLink user={member.user} size={42} onPress={onPressUser}>
               <Text style={[styles.memberName, { color: colors.text }]} numberOfLines={1}>
-                {member.user.display_name || `@${member.user.username}`}
+                {personName(member.user)}
                 {isSelf ? ' (tú)' : ''}
               </Text>
               <Text style={[styles.memberMeta, { color: colors.textSecondary }]}>

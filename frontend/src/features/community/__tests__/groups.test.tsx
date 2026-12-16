@@ -267,7 +267,11 @@ describe('chat del grupo', () => {
     const api = groupApi();
     api.on(MESSAGES, page(message(8, ben, 'a las 8'), message(7, ben, 'mañana pierna?')));
     await open(<GroupDetailScreen />);
-    expect(await screen.findByText('mañana pierna?')).toBeOnTheScreen();
+    await userEvent.type(await screen.findByLabelText('Mensaje'), 'a medias');
+    await userEvent.press(screen.getByText('Ranking'));
+    await press('Abrir chat');
+    expect(screen.getByLabelText('Mensaje')).toHaveDisplayValue('a medias');
+    expect(screen.getByText('mañana pierna?')).toBeOnTheScreen();
     expect(screen.getAllByText('@ben')).toHaveLength(1);
     expect(screen.getAllByText('Hoy')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Abrir chat/ })).toBeNull();
@@ -344,13 +348,14 @@ describe('chat del grupo', () => {
         member_count: 2,
         my_role: 'admin',
         unread_count: 3,
-        last_message: { user: ben, text: 'mañana\npierna?', created_at: new Date().toISOString() },
+        last_message: { user: { ...ben, display_name: 'Aleksandra Wiśniewska-Kowalczyk' }, text: 'mañana\npierna?', created_at: new Date().toISOString() },
       },
     ];
     fakeApi({ 'GET /friends': { body: [] } });
     const view = await open(<CommunityScreen />);
-    expect(screen.getByText('@ben: mañana pierna?')).toBeOnTheScreen();
+    expect(screen.getByText('Aleksandra: mañana pierna?')).toBeOnTheScreen();
     expect(screen.getByText('3')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Los de las 8, 3 mensajes nuevos/ })).toBeOnTheScreen();
     await view.unmount();
   });
 });

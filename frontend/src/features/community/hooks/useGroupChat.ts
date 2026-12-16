@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { isApiError } from '@/core/api';
@@ -144,11 +144,14 @@ export function useGroupChat({
     (message) => message.id > readId && message.user.user_id !== userId,
   ).length;
 
-  const arrived = new Set(messages?.map((message) => message.client_id));
+  const unsettled = useMemo(() => {
+    const arrived = new Set(messages?.map((message) => message.client_id));
+    return pending.filter((item) => !arrived.has(item.client_id));
+  }, [messages, pending]);
 
   return {
     messages,
-    pending: pending.filter((item) => !arrived.has(item.client_id)),
+    pending: unsettled,
     hasMore,
     failed,
     unread,

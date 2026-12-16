@@ -17,10 +17,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isApiError } from '@/core/api';
 import { ActionSheet, type ActionSheetOption, useToast } from '@/core/components';
 import { daysBetween, formatDayMonth, formatTime, isSameDay } from '@/core/format';
+import { haptics } from '@/core/haptics';
+import { useReducedMotion } from '@/core/hooks';
 import { font, useTheme } from '@/core/theme';
 
 import type { PendingMessage } from '../chatOutbox';
 import type { GroupChatState } from '../hooks/useGroupChat';
+import { personName } from '../personName';
 import type { GroupMessage, UserCard } from '../types';
 import { LoadError } from './LoadError';
 import { PersonLink } from './PersonLink';
@@ -90,51 +93,30 @@ export function GroupChat({
   chat,
   userId,
   isAdmin,
-  draft,
-  onChangeDraft,
+  draftRef,
   onPressUser,
 }: {
   chat: GroupChatState;
   userId: string | undefined;
   isAdmin: boolean;
-  draft: string;
-  onChangeDraft: (text: string) => void;
+  draftRef: React.RefObject<string>;
   onPressUser: (user: UserCard) => void;
 }): React.JSX.Element {
   const { colors } = useTheme();
   const { showToast } = useToast();
-  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const listRef = useRef<FlatList<Row>>(null);
   const [selected, setSelected] = useState<Row | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [awayFromEnd, setAwayFromEnd] = useState(false);
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const { messages, pending, hasMore } = chat;
-
-  useEffect(() => {
-    const opened = Keyboard.addListener(SHOW_EVENT, () => setKeyboardOpen(true));
-    const closed = Keyboard.addListener(HIDE_EVENT, () => setKeyboardOpen(false));
-    return () => {
-      opened.remove();
-      closed.remove();
-    };
-  }, []);
 
   const rows = useMemo(
     () => buildRows(messages ?? [], pending, hasMore, userId),
     [messages, pending, hasMore, userId],
   );
 
-  const canSend = draft.trim().length > 0;
-
-  const scrollToEnd = () => listRef.current?.scrollToOffset({ offset: 0, animated: true });
-
-  const handleSend = () => {
-    if (!canSend) return;
-    chat.send(draft);
-    onChangeDraft('');
-    scrollToEnd();
-  };
+  const scrollToEnd = () => listRef.current?.scrollToOffset({ offset: 0, animated: !reducedMotion });
 
   const handleRemove = async (message: GroupMessage) => {
     try {
@@ -177,7 +159,7 @@ export function GroupChat({
     const mine = item.author === null;
     const failed = item.pending?.status === 'failed';
     const sending = item.pending?.status === 'sending';
-    const name = item.author ? item.author.display_name || `@${item.author.username}` : null;
+    const name = item.author ? personName(item.author) : null;
     return (
       <View style={item.first ? styles.firstOfRun : styles.inRun}>
         {item.day ? (
@@ -199,10 +181,11 @@ export function GroupChat({
           <Pressable
             onLongPress={() => {
               if (sending) return;
+              haptics.tap();
               setSelected(item);
               setMenuOpen(true);
             }}
-            accessibilityLabel={`${name ?? 'Tú'}: ${item.text}`}
+            accessibilityLabel={`${name ?? 'Tú'}, ${formatTime(item.date)}: ${item.text}`}
             accessibilityHint="Mantén pulsado para ver opciones"
             style={({ pressed }) => [
               styles.bubble,
@@ -283,46 +266,90 @@ export function GroupChat({
         ) : null}
       </View>
 
-      <View
-        style={[
-          styles.composer,
-          {
-            borderTopColor: colors.border,
-            paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 8),
-          },
-        ]}
-      >
-        <TextInput
-          value={draft}
-          onChangeText={onChangeDraft}
-          placeholder="Mensaje"
-          placeholderTextColor={colors.textFaint}
-          accessibilityLabel="Mensaje"
-          multiline
-          maxLength={MAX_LENGTH}
-          selectionColor={colors.primary}
-          cursorColor={colors.primary}
-          style={[styles.input, { color: colors.text, backgroundColor: colors.surface }]}
-        />
-        <Pressable
-          onPress={handleSend}
-          disabled={!canSend}
-          accessibilityRole="button"
-          accessibilityLabel="Enviar"
-          style={[
-            styles.send,
-            { backgroundColor: canSend ? colors.primary : colors.surfaceStrong },
-          ]}
-        >
-          <Ionicons
-            name="arrow-up"
-            size={22}
-            color={canSend ? colors.primaryText : colors.textMuted}
-          />
-        </Pressable>
-      </View>
+      <Composer
+        draftRef={draftRef}
+        onSend={(text) => {
+          chat.send(text);
+          scrollToEnd();
+        }}
+      />
 
       <ActionSheet visible={menuOpen} options={options} onClose={() => setMenuOpen(false)} />
+    </View>
+  );
+}
+
+function Composer({
+  draftRef,
+  onSend,
+}: {
+  draftRef: React.RefObject<string>;
+  onSend: (text: string) => void;
+}): React.JSX.Element {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [text, setText] = useState(() => draftRef.current);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const canSend = text.trim().length > 0;
+
+  useEffect(() => {
+    const opened = Keyboard.addListener(SHOW_EVENT, () => setKeyboardOpen(true));
+    const closed = Keyboard.addListener(HIDE_EVENT, () => setKeyboardOpen(false));
+    return () => {
+      opened.remove();
+      closed.remove();
+    };
+  }, []);
+
+  const changeText = (next: string) => {
+    draftRef.current = next;
+    setText(next);
+  };
+
+  const handleSend = () => {
+    if (!canSend) return;
+    changeText('');
+    onSend(text);
+  };
+
+  return (
+    <View
+      style={[
+        styles.composer,
+        {
+          borderTopColor: colors.border,
+          paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 8),
+        },
+      ]}
+    >
+      <TextInput
+        value={text}
+        onChangeText={changeText}
+        placeholder="Mensaje"
+        placeholderTextColor={colors.textFaint}
+        accessibilityLabel="Mensaje"
+        multiline
+        maxLength={MAX_LENGTH}
+        selectionColor={colors.primary}
+        cursorColor={colors.primary}
+        style={[styles.input, { color: colors.text, backgroundColor: colors.surface }]}
+      />
+      <Pressable
+        onPress={handleSend}
+        disabled={!canSend}
+        accessibilityRole="button"
+        accessibilityLabel="Enviar"
+        style={[
+          styles.send,
+          { backgroundColor: canSend ? colors.primary : colors.surfaceStrong },
+        ]}
+      >
+        <Ionicons
+          name="arrow-up"
+          size={22}
+          color={canSend ? colors.primaryText : colors.textMuted}
+        />
+      </Pressable>
     </View>
   );
 }

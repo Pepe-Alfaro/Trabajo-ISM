@@ -27,6 +27,7 @@ import { acceptFriendRequest, removeFriend, sendFriendRequest } from '../api';
 import { useCommunity } from '../CommunityContext';
 import { WorkoutCard } from '../components/WorkoutCard';
 import { getPersonProfile, listPersonWorkouts } from '../peopleApi';
+import { personName } from '../personName';
 import type { GroupFeedWorkout, PersonProfile } from '../types';
 
 const PAGE_SIZE = 10;
@@ -163,7 +164,7 @@ export function UserProfileScreen(): React.JSX.Element {
         <View style={styles.header}>
           <UserAvatar name={user.display_name || user.username} url={user.avatar_url} size={96} />
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
-            {user.display_name || `@${user.username}`}
+            {personName(user)}
           </Text>
           {user.display_name ? (
             <Text style={[styles.username, { color: colors.textSecondary }]}>@{user.username}</Text>
