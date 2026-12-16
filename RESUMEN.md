@@ -31,6 +31,7 @@ Ya están en `main`, salvo los arreglos de sesión y de la foto y los ejercicios
 - Al terminar un entreno se cancelan todos los avisos de descanso.
 - El historial usa solo el calendario, sin vista de lista.
 - Drop sets, con un botón en cada ejercicio o tocando el número de la serie. No cuentan como serie anterior.
+- Grupos, en Comunidad. Se entra solo con invitación de un amigo. Dentro se ven los entrenos de cada miembro desde que entró y un ranking semanal por número de entrenos.
 - Ejercicios personalizados, desde el selector de ejercicios. Son privados; si entrenas con alguien, los hace en ese entreno sin que se añadan a su lista.
 - Récords personales nuevos en el resumen al terminar un entreno.
 - Gráfica de líneas en el progreso de cada ejercicio, que se recorre con el dedo.
@@ -44,7 +45,7 @@ Ya están en `main`, salvo los arreglos de sesión y de la foto y los ejercicios
 
 ### Backend
 
-- Migraciones de la `0002` a la `0008`: sesiones compartidas en vivo, invitaciones, fotos, visibilidad sin entreno, amistades, drop sets y ejercicios personalizados.
+- Migraciones de la `0002` a la `0009`: sesiones compartidas en vivo, invitaciones, fotos, visibilidad sin entreno, amistades, drop sets, ejercicios personalizados y grupos.
 - Las inserciones simultáneas devuelven un conflicto en lugar de un error 500.
 - La subida de fotos se ejecuta en el threadpool.
 
@@ -76,7 +77,7 @@ Referencias: [inicio de sesión en Expo Go](https://docs.expo.dev/troubleshootin
 
 ## Comprobado
 
-- Los 181 tests del backend y los 204 del frontend pasan.
+- Los 197 tests del backend y los 213 del frontend pasan.
 - Los tipos y el lint del frontend no dan errores.
 - La API de producción funciona en local detrás de Caddy con HTTPS.
 - El servidor de la app entrega los bundles y todos los recursos de iOS y Android con el hash correcto.
