@@ -4,7 +4,6 @@ import {
   Dimensions,
   Easing,
   Modal,
-  PanResponder,
   Platform,
   Pressable,
   StyleSheet,
@@ -14,13 +13,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useReducedMotion } from '@/core/hooks';
+import { useDragToDismiss, useReducedMotion } from '@/core/hooks';
 import { useTheme } from '@/core/theme';
 
 const DRAWER = Easing.bezier(0.32, 0.72, 0, 1);
 const ENTER_MS = 320;
 const EXIT_MS = 220;
-const FLICK_VELOCITY = 0.5;
 
 export type BottomSheetProps = {
   visible: boolean;
@@ -50,7 +48,6 @@ export function BottomSheet({
   const reducedMotion = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
   const backdrop = useRef(new Animated.Value(0)).current;
-  const offset = useRef(new Animated.Value(Dimensions.get('window').height)).current;
   const fade = useRef(new Animated.Value(reducedMotion ? 0 : 1)).current;
   const heightRef = useRef(Dimensions.get('window').height);
   const closingRef = useRef(false);
@@ -58,13 +55,30 @@ export function BottomSheet({
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
   const wasMountedRef = useRef(false);
-  const dismissibleRef = useRef(dismissible);
+
+  const { offset, backdropOpacity, panHandlers, onLayout } = useDragToDismiss({
+    enabled: dismissible,
+    initialOffset: Dimensions.get('window').height,
+    onDismissStart: () => {
+      closingRef.current = true;
+      Animated.timing(backdrop, { toValue: 0, duration: EXIT_MS, useNativeDriver: true }).start();
+    },
+    onDismiss: () => {
+      enteredRef.current = false;
+      setMounted(false);
+      onCloseRef.current();
+    },
+  });
+
+  const overlayOpacity = useMemo(
+    () => Animated.multiply(backdrop, backdropOpacity),
+    [backdrop, backdropOpacity],
+  );
 
   useEffect(() => {
     onCloseRef.current = onClose;
     onExitedRef.current = onExited;
-    dismissibleRef.current = dismissible;
-  }, [onClose, onExited, dismissible]);
+  }, [onClose, onExited]);
 
   useEffect(() => {
     if (Platform.OS !== 'ios' && wasMountedRef.current && !mounted) onExitedRef.current?.();
@@ -116,44 +130,6 @@ export function BottomSheet({
     ]).start();
   };
 
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => dismissibleRef.current,
-        onMoveShouldSetPanResponder: (_, g) => dismissibleRef.current && Math.abs(g.dy) > 4,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderMove: (_, g) => {
-          offset.setValue(g.dy > 0 ? g.dy : g.dy * 0.15);
-        },
-        onPanResponderRelease: (_, g) => {
-          if (g.dy > heightRef.current * 0.3 || g.vy > FLICK_VELOCITY) {
-            closingRef.current = true;
-            Animated.parallel([
-              Animated.timing(backdrop, { toValue: 0, duration: EXIT_MS, useNativeDriver: true }),
-              Animated.timing(offset, {
-                toValue: heightRef.current,
-                duration: EXIT_MS,
-                easing: DRAWER,
-                useNativeDriver: true,
-              }),
-            ]).start(() => {
-              enteredRef.current = false;
-              setMounted(false);
-              onCloseRef.current();
-            });
-            return;
-          }
-          Animated.spring(offset, {
-            toValue: 0,
-            useNativeDriver: true,
-            bounciness: 0,
-            speed: 18,
-          }).start();
-        },
-      }),
-    [backdrop, offset],
-  );
-
   const close = () => {
     if (dismissible) onClose();
   };
@@ -169,7 +145,10 @@ export function BottomSheet({
     >
       <View style={styles.root}>
         <Animated.View
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay, opacity: backdrop }]}
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: colors.overlay, opacity: overlayOpacity },
+          ]}
         >
           <Pressable
             style={StyleSheet.absoluteFill}
@@ -179,7 +158,11 @@ export function BottomSheet({
           />
         </Animated.View>
         <Animated.View
-          onLayout={(event) => enter(event.nativeEvent.layout.height)}
+          {...(header ? null : panHandlers)}
+          onLayout={(event) => {
+            onLayout(event);
+            enter(event.nativeEvent.layout.height);
+          }}
           style={[
             styles.sheet,
             {
@@ -191,7 +174,7 @@ export function BottomSheet({
             style,
           ]}
         >
-          <View {...pan.panHandlers}>
+          <View {...(header ? panHandlers : null)}>
             <View style={[styles.grab, { marginBottom: handleGap - 10 }]}>
               <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
             </View>

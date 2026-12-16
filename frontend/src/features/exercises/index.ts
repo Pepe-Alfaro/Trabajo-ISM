@@ -1,6 +1,7 @@
-export { getExercise, getMuscleGroups, searchExercises } from './api';
+export { createExercise, getExercise, getMuscleGroups, searchExercises } from './api';
 export { ExercisePicker } from './components/ExercisePicker';
 export type {
+  CreateExercisePayload,
   ExerciseDetail,
   ExercisePickerProps,
   ExerciseSummary,

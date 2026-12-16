@@ -1,3 +1,5 @@
+import { File } from 'expo-file-system';
+
 import { apiClient, USE_MOCKS } from '@/core/api';
 import { mockDelay } from '@/core/api/mock';
 import { getMockAuthUser, updateMockAuthUser } from '@/core/auth';
@@ -88,7 +90,7 @@ export async function uploadAvatar(uri: string): Promise<UserProfile> {
     const blob = await (await fetch(uri)).blob();
     form.append('file', blob, 'avatar.jpg');
   } else {
-    form.append('file', { uri, name: 'avatar.jpg', type: 'image/jpeg' } as unknown as Blob);
+    form.append('file', new File(uri), 'avatar.jpg');
   }
   return apiClient.put<UserProfile>('/users/me/avatar', form);
 }

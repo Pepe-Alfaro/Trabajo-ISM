@@ -11,7 +11,6 @@ export type WeekStats = {
   end: Date;
   workouts: number;
   volumeKg: number;
-  volumeChangePct: number | null;
 };
 
 export type TrainingOverview = {
@@ -26,11 +25,9 @@ export type TrainingOverview = {
 function computeOverview(routines: RoutineSummary[], recent: HistoryItem[]): TrainingOverview {
   const now = new Date();
   const weekStart = startOfWeek(now);
-  const prevWeekStart = addDays(weekStart, -7);
 
   let workouts = 0;
   let volumeKg = 0;
-  let prevVolume = 0;
   const lastDoneByRoutine: Record<string, Date> = {};
 
   for (const item of recent) {
@@ -38,8 +35,6 @@ function computeOverview(routines: RoutineSummary[], recent: HistoryItem[]): Tra
     if (date >= weekStart) {
       workouts += 1;
       volumeKg += item.total_volume_kg;
-    } else if (date >= prevWeekStart) {
-      prevVolume += item.total_volume_kg;
     }
     if (item.routine_name) {
       const key = item.routine_name.trim().toLowerCase();
@@ -68,7 +63,6 @@ function computeOverview(routines: RoutineSummary[], recent: HistoryItem[]): Tra
       end: addDays(weekStart, 6),
       workouts,
       volumeKg,
-      volumeChangePct: prevVolume > 0 ? ((volumeKg - prevVolume) / prevVolume) * 100 : null,
     },
     lastWorkout: recent[0] ?? null,
     suggested,

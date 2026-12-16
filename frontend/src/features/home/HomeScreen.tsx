@@ -65,7 +65,7 @@ function HomeSkeleton(): React.JSX.Element {
 
 export function HomeScreen(): React.JSX.Element {
   const navigation = useNavigation<HomeNavProp>();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { user } = useAuth();
   const { showToast } = useToast();
   const weeklyGoal = useSettings((state) => state.weeklyGoal);
@@ -77,7 +77,6 @@ export function HomeScreen(): React.JSX.Element {
   const now = new Date();
   const name = user?.display_name?.trim() || user?.username || '';
   const firstName = name.split(' ')[0];
-  const accent = isDark ? colors.primary : colors.primaryStrong;
 
   const begin = async (routineId: string | null) => {
     if (starting) return;
@@ -147,7 +146,11 @@ export function HomeScreen(): React.JSX.Element {
         </View>
 
         {week ? (
-          <Card style={styles.card}>
+          <Card
+            style={styles.card}
+            onPress={() => navigation.navigate('History')}
+            accessibilityLabel={`Esta semana: ${week.workouts} de ${weeklyGoal} entrenos, ${formatNumber(week.volumeKg, 0)} kg. Ver historial`}
+          >
             <View style={styles.rowBetween}>
               <Text style={[styles.cardTitle, { color: colors.text }]}>Esta semana</Text>
               <Text style={[styles.muted, { color: colors.textSecondary }]}>
@@ -180,13 +183,6 @@ export function HomeScreen(): React.JSX.Element {
                 </Text>
                 <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
                   volumen
-                  {week.volumeChangePct !== null && week.volumeKg > 0 ? (
-                    <Text style={{ color: week.volumeChangePct >= 0 ? accent : colors.danger }}>
-                      {' · '}
-                      {week.volumeChangePct >= 0 ? '+' : ''}
-                      {formatNumber(week.volumeChangePct, 0)} %
-                    </Text>
-                  ) : null}
                 </Text>
               </View>
             </View>
@@ -226,9 +222,6 @@ export function HomeScreen(): React.JSX.Element {
             <Overline>Empieza por aquí</Overline>
             <Text style={[styles.suggestedName, { color: colors.text, marginTop: 10 }]}>
               Crea tu primera rutina
-            </Text>
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>
-              Elige ejercicios, series y descansos.
             </Text>
           </Card>
         )}
@@ -276,7 +269,6 @@ export function HomeScreen(): React.JSX.Element {
             : []),
           {
             label: 'Entreno libre',
-            description: 'Añade ejercicios sobre la marcha',
             icon: 'flash-outline',
             onPress: () => void begin(null),
           },

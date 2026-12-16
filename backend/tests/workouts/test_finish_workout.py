@@ -1,6 +1,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -350,3 +351,68 @@ def test_finish_reports_new_personal_records(auth_client) -> None:
     ]
     assert finish([(90, 6)])["records"] == []
     assert finish([(90, 10)])["records"][0]["reps"] == 10
+
+
+@pytest.mark.parametrize(
+    "sets",
+    [
+        [{"set_number": 1, "weight_kg": None, "reps": 8, "completed": True}],
+        [{"set_number": 1, "weight_kg": 80, "reps": None, "completed": True}],
+        [{"set_number": 1, "weight_kg": -1, "reps": 8, "completed": True}],
+        [
+            {"set_number": 1, "weight_kg": 80, "reps": 8, "completed": True},
+            {"set_number": 1, "weight_kg": 80, "reps": 7, "completed": True},
+        ],
+    ],
+    ids=["no-weight", "no-reps", "negative-weight", "repeated-number"],
+)
+def test_invalid_sets_leave_the_workout_active(auth_client, sets) -> None:
+    client = auth_client()
+    with SessionLocal.begin() as db:
+        exercise = Exercise(name="Press inválido", muscle_group_id=1, equipment="barra", is_bodyweight=False)
+        db.add(exercise)
+        db.flush()
+        exercise_id = exercise.id
+    workout_id = client.post("/api/v1/workouts", json={"routine_id": None}).json()["id"]
+
+    res = client.post(
+        f"/api/v1/workouts/{workout_id}/finish",
+        json={
+            "finished_at": datetime.now(UTC).isoformat(),
+            "exercises": [{"exercise_id": exercise_id, "position": 0, "sets": sets}],
+        },
+    )
+    assert res.status_code == 422
+    assert client.get("/api/v1/workouts/active").json()["id"] == workout_id
+
+
+def test_records_ignore_other_users_and_bodyweight_sets(auth_client) -> None:
+    strong, novice = auth_client(), auth_client()
+    with SessionLocal.begin() as db:
+        exercise = Exercise(name="Dominadas récord", muscle_group_id=2, equipment="peso corporal", is_bodyweight=True)
+        db.add(exercise)
+        db.flush()
+        exercise_id = exercise.id
+
+    def records(client, weight: float, reps: int) -> list[dict]:
+        workout_id = client.post("/api/v1/workouts", json={"routine_id": None}).json()["id"]
+        res = client.post(
+            f"/api/v1/workouts/{workout_id}/finish",
+            json={
+                "finished_at": datetime.now(UTC).isoformat(),
+                "exercises": [
+                    {
+                        "exercise_id": exercise_id,
+                        "position": 0,
+                        "sets": [{"set_number": 1, "weight_kg": weight, "reps": reps, "completed": True}],
+                    }
+                ],
+            },
+        )
+        assert res.status_code == 200
+        return res.json()["records"]
+
+    assert records(strong, 50, 10) == []
+    assert records(novice, 0, 8) == []
+    assert records(novice, 0, 12) == []
+    assert [(r["weight_kg"], r["reps"]) for r in records(novice, 5, 5)] == [(5.0, 5)]

@@ -179,3 +179,44 @@ def test_history_detail_and_deleted_partner(auth_client):
 def test_history_requires_auth(client):
     assert client.get("/api/v1/history").status_code == 401
     assert client.get(f"/api/v1/history/{uuid4()}").status_code == 401
+
+
+def test_history_detail_keeps_exercise_and_set_order(auth_client):
+    authed = auth_client()
+    with SessionLocal.begin() as db:
+        bench = Exercise(name="Press banca", muscle_group_id=1, equipment="barra", is_bodyweight=False)
+        squat = Exercise(name="Sentadilla", muscle_group_id=6, equipment="barra", is_bodyweight=False)
+        db.add_all([bench, squat])
+        db.flush()
+        bench_id, squat_id = bench.id, squat.id
+
+    workout_id = authed.post("/api/v1/workouts", json={"routine_id": None}).json()["id"]
+    finished = authed.post(
+        f"/api/v1/workouts/{workout_id}/finish",
+        json={
+            "finished_at": datetime.now(UTC).isoformat(),
+            "exercises": [
+                {
+                    "exercise_id": bench_id,
+                    "position": 1,
+                    "sets": [
+                        {"set_number": 2, "weight_kg": 60, "reps": 12, "completed": True, "is_drop": True},
+                        {"set_number": 1, "weight_kg": 80, "reps": 8, "completed": True},
+                    ],
+                },
+                {
+                    "exercise_id": squat_id,
+                    "position": 0,
+                    "sets": [{"set_number": 1, "weight_kg": 100, "reps": 5, "completed": True}],
+                },
+            ],
+        },
+    )
+    assert finished.status_code == 200
+
+    exercises = authed.get(f"/api/v1/history/{workout_id}").json()["exercises"]
+    assert [item["exercise"]["id"] for item in exercises] == [squat_id, bench_id]
+    assert [(s["set_number"], s["weight_kg"], s["is_drop"]) for s in exercises[1]["sets"]] == [
+        (1, 80.0, False),
+        (2, 60.0, True),
+    ]

@@ -123,7 +123,6 @@ export function ExerciseProgressScreen(): React.JSX.Element {
         <EmptyState
           icon="stats-chart-outline"
           title="Sin datos todavía"
-          message="Completa series de este ejercicio para ver cómo progresas."
         />
       );
     }

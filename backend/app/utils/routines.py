@@ -17,7 +17,7 @@ from app.models.routines import (
     RoutineUpsert,
     RoutineWorkoutExercise,
 )
-from app.utils.exercises import get_exercises_by_ids
+from app.utils.exercises import get_exercises_by_ids, visible_to
 
 ROUTINE_NAME_CONSTRAINT = "uq_routines_user_id_name_lower"
 
@@ -35,7 +35,9 @@ def _get_user_routine(db: Session, user_id: UUID, routine_id: UUID) -> Routine:
     return routine
 
 
-def _validate_routine_exercises(db: Session, items: list[RoutineExerciseInput]) -> None:
+def _validate_routine_exercises(
+    db: Session, user_id: UUID, items: list[RoutineExerciseInput]
+) -> None:
     if not items:
         raise AppError(
             422,
@@ -44,7 +46,7 @@ def _validate_routine_exercises(db: Session, items: list[RoutineExerciseInput]) 
             "exercises",
         )
     requested_ids = [item.exercise_id for item in items]
-    found = get_exercises_by_ids(db, requested_ids)
+    found = get_exercises_by_ids(db, requested_ids, visible_to(user_id))
     if len(found) != len(set(requested_ids)):
         raise AppError(
             422,
@@ -169,7 +171,7 @@ def list_routines(db: Session, user_id: UUID) -> list[RoutineListItem]:
 
 def create_routine(db: Session, user_id: UUID, body: RoutineUpsert) -> RoutineDetail:
     """Create a new routine with ordered exercises in a single transaction."""
-    _validate_routine_exercises(db, body.exercises)
+    _validate_routine_exercises(db, user_id, body.exercises)
     _ensure_name_available(db, user_id, body.name)
 
     routine = Routine(user_id=user_id, name=body.name)
@@ -191,7 +193,7 @@ def update_routine(
 ) -> RoutineDetail:
     """Replace a routine's name and exercises in a single transaction."""
     routine = _get_user_routine(db, user_id, routine_id)
-    _validate_routine_exercises(db, body.exercises)
+    _validate_routine_exercises(db, user_id, body.exercises)
     _ensure_name_available(db, user_id, body.name, exclude_id=routine.id)
 
     routine.name = body.name

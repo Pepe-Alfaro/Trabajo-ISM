@@ -1,9 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { apiClient, configureApiAuth, USE_MOCKS } from '@/core/api';
+import { apiClient, configureApiAuth, isApiError, USE_MOCKS } from '@/core/api';
 import { mockDelay } from '@/core/api/mock';
 
-import { clearStoredTokens, getStoredTokens, saveStoredTokens } from './tokenStorage';
+import {
+  clearStoredSession,
+  getStoredTokens,
+  getStoredUser,
+  saveStoredTokens,
+  saveStoredUser,
+} from './tokenStorage';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
 
@@ -91,7 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
   const clearSession = useCallback(async () => {
     accessTokenRef.current = null;
     refreshTokenRef.current = null;
-    await clearStoredTokens();
+    await clearStoredSession();
     setUser(null);
     setStatus('anonymous');
   }, []);
@@ -120,11 +126,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
       });
       await applySession(res);
       return res.access_token;
-    } catch {
+    } catch (error) {
+      if (!isApiError(error) || error.status !== 401) throw error;
       await clearSession();
       return null;
     }
   }, [applySession, clearSession]);
+
+  useEffect(() => {
+    if (user) void saveStoredUser(user);
+  }, [user]);
 
   useEffect(() => {
     configureApiAuth({
@@ -156,9 +167,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
           setStatus('anonymous');
         }
       } catch {
-        if (active) {
-          setStatus('anonymous');
-        }
+        const storedUser = await getStoredUser();
+        if (!active) return;
+        setUser(storedUser);
+        setStatus(storedUser ? 'authenticated' : 'anonymous');
       }
     }
 

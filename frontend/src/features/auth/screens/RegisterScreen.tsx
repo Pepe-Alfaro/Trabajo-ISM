@@ -2,11 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { isApiError } from '@/core/api';
 import { useAuth } from '@/core/auth';
-import { Button, TextField } from '@/core/components';
+import { BottomSheet, Button, TextField } from '@/core/components';
 import type { AuthStackParamList } from '@/core/navigation/types';
 import { font, useTheme } from '@/core/theme';
 
@@ -205,46 +205,35 @@ export function RegisterScreen(): React.JSX.Element {
         ) : null}
       </View>
 
-      <Modal
+      <BottomSheet
         visible={privacyModalVisible}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setPrivacyModalVisible(false)}
+        onClose={() => setPrivacyModalVisible(false)}
+        style={styles.sheet}
+        header={
+          <Text style={[styles.sheetTitle, { color: colors.text }]}>Política de privacidad</Text>
+        }
       >
-        <Pressable
-          style={[styles.backdrop, { backgroundColor: colors.overlay }]}
-          onPress={() => setPrivacyModalVisible(false)}
+        <ScrollView
+          alwaysBounceVertical={false}
+          style={styles.sheetBody}
         >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            style={[styles.sheet, { backgroundColor: colors.surface }]}
-          >
-            <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
-            <Text style={[styles.sheetTitle, { color: colors.text }]}>Política de privacidad</Text>
-            <ScrollView
-              alwaysBounceVertical={false}
-              style={styles.sheetBody}
-            >
-              <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
-                GymTracker almacena únicamente los datos necesarios para tu cuenta, rutinas e
-                historial de entrenamientos.
-              </Text>
-              <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
-                Si activas la visibilidad social durante un entrenamiento, tu ubicación solo se usa
-                para calcular la distancia aproximada respecto a otros usuarios cercanos mientras
-                estás visible. Al desactivarla o cerrar sesión, se elimina del servidor y nunca se
-                comparte tu posición exacta.
-              </Text>
-              <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
-                Puedes modificar tus datos o eliminar tu cuenta de forma permanente desde Perfil en
-                cualquier momento.
-              </Text>
-            </ScrollView>
-            <Button title="Entendido" onPress={() => setPrivacyModalVisible(false)} />
-          </Pressable>
-        </Pressable>
-      </Modal>
+          <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
+            GymTracker almacena únicamente los datos necesarios para tu cuenta, rutinas e
+            historial de entrenamientos.
+          </Text>
+          <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
+            Si activas la visibilidad social durante un entrenamiento, tu ubicación solo se usa
+            para calcular la distancia aproximada respecto a otros usuarios cercanos mientras
+            estás visible. Al desactivarla o cerrar sesión, se elimina del servidor y nunca se
+            comparte tu posición exacta.
+          </Text>
+          <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
+            Puedes modificar tus datos o eliminar tu cuenta de forma permanente desde Perfil en
+            cualquier momento.
+          </Text>
+        </ScrollView>
+        <Button title="Entendido" onPress={() => setPrivacyModalVisible(false)} />
+      </BottomSheet>
     </AuthLayout>
   );
 }
@@ -280,24 +269,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 8,
   },
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
   sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 34,
     maxHeight: '80%',
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 18,
   },
   sheetTitle: {
     ...font('700'),

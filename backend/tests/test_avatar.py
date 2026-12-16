@@ -1,4 +1,5 @@
 JPEG = b"\xff\xd8\xff\xe0" + b"0" * 200
+WEBP = b"RIFF\x00\x00\x00\x00WEBP" + b"0" * 200
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 200
 
 
@@ -38,3 +39,15 @@ def test_avatar_validation(auth_client, client) -> None:
     big = b"\xff\xd8\xff" + b"0" * 1_600_000
     res = user.put("/api/v1/users/me/avatar", files={"file": ("a.jpg", big, "image/jpeg")})
     assert res.status_code == 413
+
+
+def test_avatar_accepts_webp_but_not_other_riff_files(auth_client, client) -> None:
+    user = auth_client(username="avatar_webp")
+    wav = b"RIFF\x00\x00\x00\x00WAVE" + b"0" * 200
+    assert user.put("/api/v1/users/me/avatar", files={"file": ("a.webp", wav, "image/webp")}).status_code == 415
+
+    res = user.put("/api/v1/users/me/avatar", files={"file": ("a.webp", WEBP, "image/webp")})
+    assert res.status_code == 200
+    image = client.get(res.json()["avatar_url"])
+    assert image.headers["content-type"] == "image/webp"
+    assert image.content == WEBP

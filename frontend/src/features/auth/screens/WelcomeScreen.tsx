@@ -23,15 +23,12 @@ type WelcomeNavProp = NativeStackNavigationProp<AuthStackParamList, 'Welcome'>;
 const SLIDES = [
   {
     title: 'Registra cada serie en dos toques',
-    body: 'Peso y repeticiones con un teclado pensado para usar entre series, con una mano.',
   },
   {
     title: 'Supera lo que hiciste la última vez',
-    body: 'Cada serie muestra tu marca anterior para que sepas exactamente qué levantar.',
   },
   {
     title: 'Mira cómo progresas',
-    body: 'Récords personales, 1RM estimado y volumen de cada ejercicio, semana a semana.',
   },
 ];
 
@@ -174,7 +171,6 @@ export function WelcomeScreen(): React.JSX.Element {
                 <Illustration />
               </View>
               <Text style={[styles.title, { color: colors.text }]}>{slide.title}</Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>{slide.body}</Text>
             </View>
           );
         })}
@@ -257,12 +253,6 @@ const styles = StyleSheet.create({
     fontSize: 30,
     lineHeight: 34,
     letterSpacing: -0.6,
-  },
-  body: {
-    ...font('400'),
-    fontSize: 16,
-    lineHeight: 24,
-    marginTop: 12,
   },
   dots: {
     flexDirection: 'row',

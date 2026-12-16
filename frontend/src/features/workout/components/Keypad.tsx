@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatNumber } from '@/core/format';
+import { useDragToDismiss } from '@/core/hooks';
 import { font, useTheme } from '@/core/theme';
 
 export type KeypadField = 'weight' | 'reps';
@@ -82,46 +83,51 @@ export function Keypad({
 }): React.JSX.Element {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { offset, panHandlers, onLayout } = useDragToDismiss({ onDismiss: onClose });
   const isWeight = field === 'weight';
   const stepLabel = formatNumber(step, 2);
 
   return (
-    <View
+    <Animated.View
+      onLayout={onLayout}
       style={[
         styles.sheet,
         {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           paddingBottom: Math.max(insets.bottom, 12) + 12,
+          transform: [{ translateY: offset }],
         },
       ]}
     >
-      <Pressable
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel="Cerrar teclado"
-        hitSlop={12}
-        style={styles.handleHit}
-      >
-        <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
-      </Pressable>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>
-          {isWeight ? 'Peso (kg)' : 'Repeticiones'} · {setLabel}
-        </Text>
-        {previousLabel ? (
-          <Text style={[styles.previous, { color: colors.textMuted }]}>Anterior {previousLabel}</Text>
+      <View {...panHandlers}>
+        <Pressable
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar teclado"
+          hitSlop={12}
+          style={styles.handleHit}
+        >
+          <View style={[styles.handle, { backgroundColor: colors.surfaceStrong }]} />
+        </Pressable>
+        <View style={styles.header}>
+          <Text style={[styles.title, { color: colors.text }]}>
+            {isWeight ? 'Peso (kg)' : 'Repeticiones'} · {setLabel}
+          </Text>
+          {previousLabel ? (
+            <Text style={[styles.previous, { color: colors.textMuted }]}>Anterior {previousLabel}</Text>
+          ) : null}
+        </View>
+        {isWeight && platesLabel ? (
+          <Text
+            style={[styles.plates, { color: colors.textSecondary }]}
+            numberOfLines={1}
+            accessibilityLiveRegion="polite"
+          >
+            {platesLabel}
+          </Text>
         ) : null}
       </View>
-      {isWeight && platesLabel ? (
-        <Text
-          style={[styles.plates, { color: colors.textSecondary }]}
-          numberOfLines={1}
-          accessibilityLiveRegion="polite"
-        >
-          {platesLabel}
-        </Text>
-      ) : null}
       <View style={styles.grid}>
         <View style={styles.row}>
           <Key label="1" onPress={() => onDigit('1')} />
@@ -167,12 +173,16 @@ export function Keypad({
           />
         </View>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: StyleSheet.hairlineWidth,

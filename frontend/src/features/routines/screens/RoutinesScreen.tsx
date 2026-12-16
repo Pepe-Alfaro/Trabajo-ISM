@@ -142,7 +142,6 @@ export function RoutinesScreen(): React.JSX.Element {
         <EmptyState
           icon="barbell-outline"
           title="Aún no tienes rutinas"
-          message="Crea una con tus ejercicios y series objetivo, o empieza un entreno libre desde Inicio."
         />
       );
     }

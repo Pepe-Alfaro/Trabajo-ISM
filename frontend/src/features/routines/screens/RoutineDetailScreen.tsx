@@ -229,7 +229,6 @@ export function RoutineDetailScreen(): React.JSX.Element {
 
       <InviteFriendSheet
         visible={inviteOpen}
-        routineName={routine?.name ?? null}
         onClose={() => setInviteOpen(false)}
         onSelect={(candidate) => void handleTrainTogether(candidate)}
       />

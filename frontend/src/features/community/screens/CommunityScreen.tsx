@@ -312,16 +312,6 @@ export function CommunityScreen(): React.JSX.Element {
               >
                 {isVisible ? 'Eres visible' : 'No eres visible'}
               </Text>
-              <Text
-                style={[
-                  styles.heroBody,
-                  { color: isVisible ? colors.primaryText : colors.textSecondary },
-                ]}
-              >
-                {isVisible
-                  ? 'La gente de tu gimnasio puede verte e invitarte a entrenar.'
-                  : 'Hazte visible para ver quién entrena cerca y que te puedan invitar.'}
-              </Text>
             </View>
           </View>
           <View
@@ -355,11 +345,6 @@ export function CommunityScreen(): React.JSX.Element {
           </View>
           <View style={styles.trainText}>
             <Text style={[styles.trainTitle, { color: colors.text }]}>Entrenar juntos</Text>
-            <Text style={[styles.trainBody, { color: colors.textSecondary }]}>
-              {hasActive
-                ? 'Invita a un amigo a tu entreno de ahora.'
-                : 'Elige un amigo y una rutina. A los dos os saldrá el mismo entreno.'}
-            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
         </Pressable>
@@ -401,84 +386,83 @@ export function CommunityScreen(): React.JSX.Element {
           </>
         ) : null}
 
-        <Overline style={styles.section}>
-          Cerca de ti{nearby && nearby.length > 0 ? ` · ${nearby.length}` : ''}
-        </Overline>
-        <View style={[styles.group, { backgroundColor: colors.surface }]}>
-          {!isVisible ? (
-            <Hint
-              icon="radio-outline"
-              text="Hazte visible para ver quién está entrenando en tu gimnasio."
-            />
-          ) : nearby === null && nearbyError ? (
-            <LoadError onRetry={() => void loadNearby()} />
-          ) : nearby === null ? (
-            <ActivityIndicator color={colors.textMuted} style={styles.loader} />
-          ) : nearby.length === 0 ? (
-            <Hint icon="search-outline" text="No hay nadie visible cerca ahora mismo." />
-          ) : (
-            nearby.map((person, index) => {
-              const relation = friendIds.has(person.user_id)
-                ? 'friend'
-                : (person.friend_relation ?? 'none');
-              return (
-                <PersonRow
-                  key={person.user_id}
-                  first={index === 0}
-                  name={person.display_name ?? null}
-                  username={person.username}
-                  avatarUrl={person.avatar_url}
-                  status={person.training ? 'training' : 'visible'}
-                  meta={[
-                    person.training
-                      ? person.muscle_group
-                        ? `Entrenando · ${person.muscle_group.name}`
-                        : 'Entrenando'
-                      : 'En el gimnasio',
-                    person.distance_label,
-                  ].join(' · ')}
-                  right={
-                    <View style={styles.actions}>
-                      {relation === 'none' || relation === 'received' ? (
-                        <Pressable
-                          onPress={() => void addFriend(person)}
-                          disabled={busyIds.has(person.user_id)}
-                          accessibilityRole="button"
-                          accessibilityLabel={
-                            relation === 'received'
-                              ? `Aceptar a ${person.username}`
-                              : `Añadir a ${person.username}`
-                          }
-                          hitSlop={6}
-                          style={[styles.iconAction, { backgroundColor: colors.surfaceStrong }]}
-                        >
-                          <Ionicons
-                            name={relation === 'received' ? 'checkmark' : 'person-add-outline'}
-                            size={17}
-                            color={colors.text}
-                          />
-                        </Pressable>
-                      ) : relation === 'sent' ? (
-                        <Ionicons
-                          name="time-outline"
-                          size={18}
-                          color={colors.textMuted}
-                          accessibilityLabel="Solicitud enviada"
-                        />
-                      ) : null}
-                      {person.accepts_requests ? (
-                        <PillButton
-                          label="Entrenar"
-                          onPress={() => startTraining(toCandidate(person))}
-                        />
-                      ) : null}
-                    </View>
-                  }
-                />
-              );
-            })
-          )}
-        </View>
+        {isVisible ? (
+          <>
+            <Overline style={styles.section}>
+              Cerca de ti{nearby && nearby.length > 0 ? ` · ${nearby.length}` : ''}
+            </Overline>
+            <View style={[styles.group, { backgroundColor: colors.surface }]}>
+              {nearby === null && nearbyError ? (
+                <LoadError onRetry={() => void loadNearby()} />
+              ) : nearby === null ? (
+                <ActivityIndicator color={colors.textMuted} style={styles.loader} />
+              ) : nearby.length === 0 ? (
+                <Hint icon="search-outline" text="Nadie por ahora" />
+              ) : (
+                nearby.map((person, index) => {
+                  const relation = friendIds.has(person.user_id)
+                    ? 'friend'
+                    : (person.friend_relation ?? 'none');
+                  return (
+                    <PersonRow
+                      key={person.user_id}
+                      first={index === 0}
+                      name={person.display_name ?? null}
+                      username={person.username}
+                      avatarUrl={person.avatar_url}
+                      status={person.training ? 'training' : 'visible'}
+                      meta={[
+                        person.training
+                          ? person.muscle_group
+                            ? `Entrenando · ${person.muscle_group.name}`
+                            : 'Entrenando'
+                          : 'En el gimnasio',
+                        person.distance_label,
+                      ].join(' · ')}
+                      right={
+                        <View style={styles.actions}>
+                          {relation === 'none' || relation === 'received' ? (
+                            <Pressable
+                              onPress={() => void addFriend(person)}
+                              disabled={busyIds.has(person.user_id)}
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                relation === 'received'
+                                  ? `Aceptar a ${person.username}`
+                                  : `Añadir a ${person.username}`
+                              }
+                              hitSlop={6}
+                              style={[styles.iconAction, { backgroundColor: colors.surfaceStrong }]}
+                            >
+                              <Ionicons
+                                name={relation === 'received' ? 'checkmark' : 'person-add-outline'}
+                                size={17}
+                                color={colors.text}
+                              />
+                            </Pressable>
+                          ) : relation === 'sent' ? (
+                            <Ionicons
+                              name="time-outline"
+                              size={18}
+                              color={colors.textMuted}
+                              accessibilityLabel="Solicitud enviada"
+                            />
+                          ) : null}
+                          {person.accepts_requests ? (
+                            <PillButton
+                              label="Entrenar"
+                              onPress={() => startTraining(toCandidate(person))}
+                            />
+                          ) : null}
+                        </View>
+                      }
+                    />
+                  );
+                })
+              )}
+            </View>
+          </>
+        ) : null}
 
         <Overline style={styles.section}>
           Amigos{friends && friends.length > 0 ? ` · ${friends.length}` : ''}
@@ -491,9 +475,6 @@ export function CommunityScreen(): React.JSX.Element {
           ) : friends.length === 0 ? (
             <View style={styles.emptyFriends}>
               <Text style={[styles.emptyTitle, { color: colors.text }]}>Aún no tienes amigos</Text>
-              <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
-                Añade a la gente con la que entrenas para invitarles en un toque.
-              </Text>
               <PillButton label="Buscar amigos" onPress={() => navigation.navigate('AddFriends')} />
             </View>
           ) : (
@@ -518,12 +499,6 @@ export function CommunityScreen(): React.JSX.Element {
 
       <InviteFriendSheet
         visible={pickFriendOpen}
-        routineName={null}
-        subtitle={
-          hasActive
-            ? 'Se unirá a tu entreno de ahora y veréis el progreso del otro.'
-            : 'Después eliges la rutina. A los dos os saldrá la misma.'
-        }
         actionLabel={hasActive ? 'Invitar' : 'Elegir'}
         onClose={() => setPickFriendOpen(false)}
         onSelect={(candidate) => {
@@ -650,12 +625,6 @@ const styles = StyleSheet.create({
     fontSize: 24,
     letterSpacing: -0.4,
   },
-  heroBody: {
-    ...font('400'),
-    fontSize: 14,
-    lineHeight: 19,
-    marginTop: 4,
-  },
   heroButton: {
     height: 50,
     borderRadius: 16,
@@ -707,12 +676,6 @@ const styles = StyleSheet.create({
     ...font('600'),
     fontSize: 17,
   },
-  trainBody: {
-    ...font('400'),
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 2,
-  },
   section: {
     marginHorizontal: 20,
     marginTop: 24,
@@ -752,19 +715,12 @@ const styles = StyleSheet.create({
   },
   emptyFriends: {
     alignItems: 'center',
-    gap: 6,
+    gap: 14,
     paddingVertical: 22,
     paddingHorizontal: 24,
   },
   emptyTitle: {
     ...font('600'),
     fontSize: 16,
-  },
-  emptyBody: {
-    ...font('400'),
-    fontSize: 14,
-    lineHeight: 19,
-    textAlign: 'center',
-    marginBottom: 8,
   },
 });

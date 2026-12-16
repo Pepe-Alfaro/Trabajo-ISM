@@ -235,10 +235,6 @@ export function PartnerSheet({
               />
             ))}
           </View>
-        ) : status === 'training' ? (
-          <Text style={[styles.empty, { color: colors.textSecondary }]}>
-            Cuando @{username} empiece a registrar series las verás aquí.
-          </Text>
         ) : null}
 
         {updatedAgo !== null && status === 'training' ? (
@@ -398,13 +394,6 @@ const styles = StyleSheet.create({
     height: 16,
     borderRadius: 8,
     borderWidth: 2,
-  },
-  empty: {
-    ...font('400'),
-    fontSize: 15,
-    lineHeight: 21,
-    textAlign: 'center',
-    marginTop: 24,
   },
   updated: {
     ...font('400'),

@@ -369,3 +369,44 @@ def test_two_users_shared_session_full_flow(auth_client) -> None:
         assert {w.user_id for w in finished_shared} == {user_a.user.id, user_b.user.id}
         all_sets = list(db.scalars(select(WorkoutSet)).all())
         assert len(all_sets) == 2
+
+
+def test_accept_request_rules(auth_client) -> None:
+    alice = auth_client(username="alice_rules")
+    bob = auth_client(username="bob_rules")
+    alice.post("/api/v1/social/visibility", json={"lat": 37.88, "lon": -4.77})
+    bob.post("/api/v1/social/visibility", json={"lat": 37.8801, "lon": -4.77})
+
+    unknown = alice.post("/api/v1/social/requests", json={"receiver_id": str(uuid.uuid4())})
+    assert unknown.status_code == 404
+    assert unknown.json()["error"]["code"] == "USER_NOT_FOUND"
+
+    created = alice.post(
+        "/api/v1/social/requests", json={"receiver_id": str(bob.user.id), "message": "   "}
+    ).json()
+    assert created["message"] is None
+    path = f"/api/v1/social/requests/{created['id']}/accept"
+
+    assert alice.post(path).status_code == 404
+    without_workouts = bob.post(path)
+    assert without_workouts.status_code == 409
+    assert without_workouts.json()["error"]["code"] == "SENDER_NOT_AVAILABLE"
+
+    with SessionLocal() as db:
+        assert db.get(TrainingRequest, uuid.UUID(created["id"])).status == RequestStatus.pending
+        assert db.scalar(select(SharedSession)) is None
+
+
+def test_accept_request_twice_is_rejected(auth_client) -> None:
+    alice = auth_client(username="alice_twice")
+    bob = auth_client(username="bob_twice")
+    for user in (alice, bob):
+        _start_workout(user)
+        user.post("/api/v1/social/visibility", json={"lat": 37.88, "lon": -4.77})
+    created = alice.post("/api/v1/social/requests", json={"receiver_id": str(bob.user.id)}).json()
+    path = f"/api/v1/social/requests/{created['id']}/accept"
+
+    assert bob.post(path).status_code == 200
+    again = bob.post(path)
+    assert again.status_code == 409
+    assert again.json()["error"]["code"] == "REQUEST_NOT_PENDING"

@@ -1,3 +1,6 @@
+from uuid import uuid4
+
+
 def test_friend_request_flow(auth_client) -> None:
     ana = auth_client(username="ana_f", display_name="Ana López")
     ben = auth_client(username="ben_f")
@@ -74,3 +77,41 @@ def test_friend_activity_and_partner_candidates(auth_client) -> None:
     assert ana.post("/api/v1/social/visibility", json={"lat": 37.88, "lon": -4.7701}).status_code == 200
     nearby = ana.get("/api/v1/social/nearby", params={"lat": 37.88, "lon": -4.7701}).json()
     assert [(n["username"], n["training"], n["friend_relation"]) for n in nearby] == [("cid_a", False, "friend")]
+
+
+def test_friend_requests_reject_unknown_users_and_third_parties(auth_client) -> None:
+    ana = auth_client(username="ana_t")
+    ben = auth_client(username="ben_t")
+    cid = auth_client(username="cid_t")
+
+    unknown = ana.post("/api/v1/friends/requests", json={"user_id": str(uuid4())})
+    assert unknown.status_code == 404
+    assert unknown.json()["error"]["code"] == "USER_NOT_FOUND"
+
+    request_id = ana.post("/api/v1/friends/requests", json={"user_id": str(ben.user.id)}).json()["request_id"]
+    assert ana.post(f"/api/v1/friends/requests/{request_id}/accept").status_code == 404
+    assert cid.delete(f"/api/v1/friends/requests/{request_id}").status_code == 404
+    assert ana.delete(f"/api/v1/friends/{ben.user.id}").status_code == 404
+
+    assert ben.post(f"/api/v1/friends/requests/{request_id}/accept").status_code == 200
+    assert ben.post(f"/api/v1/friends/requests/{request_id}/accept").status_code == 404
+    assert ana.delete(f"/api/v1/friends/requests/{request_id}").status_code == 404
+    assert len(ana.get("/api/v1/friends").json()) == 1
+
+
+def test_friend_search_treats_wildcards_as_text(auth_client) -> None:
+    ana = auth_client(username="ana_w")
+    auth_client(username="ben.w")
+
+    assert ana.get("/api/v1/friends/search", params={"q": "%"}).json() == []
+    assert ana.get("/api/v1/friends/search", params={"q": "ben_"}).json() == []
+    assert len(ana.get("/api/v1/friends/search", params={"q": "ben."}).json()) == 1
+    assert ana.get("/api/v1/friends/search", params={"q": " @ "}).json() == []
+
+
+def test_friends_require_auth(client) -> None:
+    assert client.get("/api/v1/friends").status_code == 401
+    assert client.get("/api/v1/friends/requests").status_code == 401
+    assert client.get("/api/v1/friends/search", params={"q": "ana"}).status_code == 401
+    assert client.post("/api/v1/friends/requests", json={"user_id": str(uuid4())}).status_code == 401
+    assert client.delete(f"/api/v1/friends/{uuid4()}").status_code == 401

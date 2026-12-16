@@ -1,10 +1,10 @@
 # Resumen del trabajo
 
-Estado a 15 de diciembre de 2026.
+Estado a 16 de diciembre de 2026.
 
 ## Funcionalidades nuevas
 
-Ya están en `main`.
+Ya están en `main`, salvo los arreglos de sesión y de la foto y los ejercicios personalizados, que están en `profile-community`.
 
 ### Entrenar juntos
 
@@ -30,10 +30,21 @@ Ya están en `main`.
 - Los valores de una serie pasan a las siguientes sin tocar, atenuados.
 - Al terminar un entreno se cancelan todos los avisos de descanso.
 - El historial usa solo el calendario, sin vista de lista.
+- Drop sets, con un botón en cada ejercicio o tocando el número de la serie. No cuentan como serie anterior.
+- Ejercicios personalizados, desde el selector de ejercicios. Son privados; si entrenas con alguien, los hace en ese entreno sin que se añadan a su lista.
+- Récords personales nuevos en el resumen al terminar un entreno.
+- Gráfica de líneas en el progreso de cada ejercicio, que se recorre con el dedo.
+- Sugerencia de subir peso al cumplir todas las repeticiones y discos por lado al escribir el peso de la barra.
+- Las series se completan en orden y cada una muestra su último resultado.
+
+### Sesión
+
+- La sesión se guarda en el almacenamiento seguro del móvil y se mantiene al cerrar la app.
+- Abrir la app sin conexión, o perderla a mitad de uso, ya no cierra la sesión.
 
 ### Backend
 
-- Migraciones de la `0002` a la `0006`: sesiones compartidas en vivo, invitaciones, fotos, visibilidad sin entreno y amistades.
+- Migraciones de la `0002` a la `0008`: sesiones compartidas en vivo, invitaciones, fotos, visibilidad sin entreno, amistades, drop sets y ejercicios personalizados.
 - Las inserciones simultáneas devuelven un conflicto en lugar de un error 500.
 - La subida de fotos se ejecuta en el threadpool.
 
@@ -46,7 +57,7 @@ También en `main`.
 
 ## Despliegue
 
-En la rama `deploy`.
+En `main`, desplegado en `lift.jmuniz.es`.
 
 - `docker-compose.prod.yml` levanta PostgreSQL, la API y la app. La API aplica las migraciones y carga los ejercicios al arrancar.
 - `frontend/Dockerfile` exporta la app para iOS y Android en JavaScript plano.
@@ -65,7 +76,7 @@ Referencias: [inicio de sesión en Expo Go](https://docs.expo.dev/troubleshootin
 
 ## Comprobado
 
-- Los 145 tests del backend pasan.
+- Los 181 tests del backend y los 204 del frontend pasan.
 - Los tipos y el lint del frontend no dan errores.
 - La API de producción funciona en local detrás de Caddy con HTTPS.
 - El servidor de la app entrega los bundles y todos los recursos de iOS y Android con el hash correcto.
@@ -74,7 +85,8 @@ Referencias: [inicio de sesión en Expo Go](https://docs.expo.dev/troubleshootin
 ## Pendiente
 
 - [ ] Confirmar que abre en el iPhone de otra persona con su propia cuenta de Expo.
-- [ ] Desplegar en el servidor y configurar el proxy.
+- [ ] Probar en un móvil la subida de la foto y que la sesión se mantiene al cerrar la app.
+- [ ] Desplegar los arreglos de sesión y de la foto.
 - [ ] Repetir la prueba con `exps://lift.jmuniz.es` y datos móviles.
 - [ ] Generar el QR y probarlo con la cámara del iPhone.
 - [ ] Preparar cuentas con historial y progreso para la demo.

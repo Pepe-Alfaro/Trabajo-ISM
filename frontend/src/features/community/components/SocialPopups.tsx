@@ -9,15 +9,23 @@ export function Sheet({
   visible,
   onClose,
   children,
+  header,
   dismissible = true,
 }: {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  header?: React.ReactNode;
   dismissible?: boolean;
 }): React.JSX.Element {
   return (
-    <BottomSheet visible={visible} onClose={onClose} handleGap={20} dismissible={dismissible}>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      handleGap={20}
+      dismissible={dismissible}
+      header={header}
+    >
       {children}
     </BottomSheet>
   );
@@ -57,10 +65,6 @@ export function PartnerJoinedSheet({
             <Text style={[styles.title, styles.centerText, { color: colors.text }]}>
               @{username} ha aceptado
             </Text>
-            <Text style={[styles.body, styles.centerText, { color: colors.textSecondary }]}>
-              Ya entrenáis juntos. En tu entreno verás por qué ejercicio va y cuándo está
-              descansando.
-            </Text>
           </View>
           <Button title="¡A entrenar!" onPress={onClose} />
         </>
@@ -75,12 +79,6 @@ const styles = StyleSheet.create({
     fontSize: 24,
     letterSpacing: -0.3,
     marginTop: 2,
-  },
-  body: {
-    ...font('400'),
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: 16,
   },
   centered: {
     alignItems: 'center',

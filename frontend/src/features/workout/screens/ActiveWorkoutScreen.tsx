@@ -297,7 +297,6 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         <EmptyState
           icon="barbell-outline"
           title="Sin entrenamiento activo"
-          message="Empieza una rutina o un entreno libre desde Inicio."
           actionLabel="Volver"
           onAction={() => navigation.goBack()}
         />
@@ -397,7 +396,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
       />
       <View style={styles.socialRow}>
         <VisibilityToggle />
-        <InviteFriendButton routineName={routineName} />
+        <InviteFriendButton />
       </View>
       <PendingInviteCard />
       <PartnerCard />
@@ -413,7 +412,6 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
             <EmptyState
               icon="barbell-outline"
               title="Entreno libre"
-              message="Añade el primer ejercicio y empieza a registrar series."
             />
           </View>
         ) : (
@@ -464,6 +462,8 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
         </View>
       </ScrollView>
 
+      <RestTimerBar />
+
       {editing && editingContext ? (
         <Keypad
           field={editing.field}
@@ -486,9 +486,7 @@ export function ActiveWorkoutScreen(): React.JSX.Element {
           onNext={handleNext}
           onClose={closeKeypad}
         />
-      ) : (
-        <RestTimerBar />
-      )}
+      ) : null}
 
       <ExercisePicker
         visible={pickerVisible}

@@ -47,7 +47,7 @@ export function RoutinePickerSheet({
     key: string,
     icon: keyof typeof Ionicons.glyphMap,
     title: string,
-    meta: string,
+    meta: string | null,
     choice: RoutineChoice,
     accent = false,
   ) => (
@@ -72,61 +72,68 @@ export function RoutinePickerSheet({
         <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={[styles.rowMeta, { color: colors.textSecondary }]} numberOfLines={1}>
-          {meta}
-        </Text>
+        {meta ? (
+          <Text style={[styles.rowMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+            {meta}
+          </Text>
+        ) : null}
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
     </Pressable>
   );
 
   return (
-    <Sheet visible={friend !== null} onClose={onClose}>
-      {friend ? (
-        <>
+    <Sheet
+      visible={friend !== null}
+      onClose={onClose}
+      header={
+        friend ? (
           <View style={styles.header}>
             <Avatar name={friend.username} url={friend.avatar_url} size={44} />
             <View style={styles.headerText}>
               <Text style={[styles.title, { color: colors.text }]}>¿Qué vais a entrenar?</Text>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={2}>
-                A ti y a @{friend.username} os saldrá la misma rutina.
+              <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
+                Con @{friend.username}
               </Text>
             </View>
           </View>
-          <ScrollView
-            alwaysBounceVertical={false}
-            style={styles.list}
-            contentContainerStyle={styles.listContent}
-          >
-            {option('new', 'add', 'Crear rutina nueva', 'Diseñadla ahora y empezad', { kind: 'new' }, true)}
-            {routines === null && failed ? (
-              <LoadError
-                message="No se han podido cargar tus rutinas."
-                onRetry={() => setAttempt((n) => n + 1)}
-              />
-            ) : routines === null ? (
-              <ActivityIndicator color={colors.primary} style={styles.loader} />
-            ) : (
-              routines.map((routine) =>
-                option(
-                  routine.id,
-                  'barbell-outline',
-                  routine.name,
-                  [
-                    pluralize(routine.exercise_count, 'ejercicio', 'ejercicios'),
-                    routine.muscle_groups.slice(0, 2).join(', '),
-                  ]
-                    .filter(Boolean)
-                    .join(' · '),
-                  { kind: 'routine', id: routine.id },
-                ),
-              )
-            )}
-            {option('free', 'flash-outline', 'Entreno libre', 'Sin rutina, añadís ejercicios sobre la marcha', {
-              kind: 'free',
-            })}
-          </ScrollView>
-        </>
+        ) : null
+      }
+    >
+      {friend ? (
+        <ScrollView
+          alwaysBounceVertical={false}
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+        >
+          {option('new', 'add', 'Crear rutina nueva', null, { kind: 'new' }, true)}
+          {routines === null && failed ? (
+            <LoadError
+              message="No se han podido cargar tus rutinas."
+              onRetry={() => setAttempt((n) => n + 1)}
+            />
+          ) : routines === null ? (
+            <ActivityIndicator color={colors.primary} style={styles.loader} />
+          ) : (
+            routines.map((routine) =>
+              option(
+                routine.id,
+                'barbell-outline',
+                routine.name,
+                [
+                  pluralize(routine.exercise_count, 'ejercicio', 'ejercicios'),
+                  routine.muscle_groups.slice(0, 2).join(', '),
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+                { kind: 'routine', id: routine.id },
+              ),
+            )
+          )}
+          {option('free', 'flash-outline', 'Entreno libre', null, {
+            kind: 'free',
+          })}
+        </ScrollView>
       ) : null}
     </Sheet>
   );

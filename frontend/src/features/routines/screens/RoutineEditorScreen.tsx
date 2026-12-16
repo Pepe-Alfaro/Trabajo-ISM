@@ -356,7 +356,7 @@ export function RoutineEditorScreen(): React.JSX.Element {
               <View style={[styles.trainBanner, { backgroundColor: colors.primarySoft }]}>
                 <Ionicons name="people" size={18} color={colors.primaryStrong} />
                 <Text style={[styles.trainBannerText, { color: colors.text }]}>
-                  Al pulsar Empezar, @{trainWith.username} y tú haréis esta rutina juntos.
+                  Con @{trainWith.username}
                 </Text>
               </View>
             ) : null}
@@ -384,9 +384,6 @@ export function RoutineEditorScreen(): React.JSX.Element {
               <Ionicons name="add" size={26} color={colors.primaryText} />
             </View>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>Añadir ejercicios</Text>
-            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-              Elige los ejercicios de esta rutina y luego ajusta sus series, repeticiones y descanso.
-            </Text>
           </Pressable>
         }
         ListFooterComponent={
@@ -536,12 +533,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     alignItems: 'center',
     gap: 8,
-  },
-  emptyText: {
-    ...font('400'),
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
   },
   exerciseCard: {
     borderRadius: 20,

@@ -16,6 +16,11 @@ def _escape_like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def accent_insensitive_equals(column: ColumnElement[str], value: str) -> ColumnElement[bool]:
+    normalized_column = func.translate(func.lower(column), ACCENT_SRC, ACCENT_DST)
+    return normalized_column == normalize_search_text(value)
+
+
 def accent_insensitive_contains(column: ColumnElement[str], query: str) -> ColumnElement[bool]:
     """Return a SQLAlchemy predicate matching substring without accents or case."""
     normalized_query = _escape_like(normalize_search_text(query))

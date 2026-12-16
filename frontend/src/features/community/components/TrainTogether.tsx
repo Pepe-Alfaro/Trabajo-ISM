@@ -8,7 +8,7 @@ import { font, useTheme } from '@/core/theme';
 import { useOptionalCommunity } from '../CommunityContext';
 import { InviteFriendSheet } from './InviteSheets';
 
-export function InviteFriendButton({ routineName }: { routineName: string | null }): React.JSX.Element | null {
+export function InviteFriendButton(): React.JSX.Element | null {
   const community = useOptionalCommunity();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -32,7 +32,6 @@ export function InviteFriendButton({ routineName }: { routineName: string | null
       </Pressable>
       <InviteFriendSheet
         visible={open}
-        routineName={routineName}
         onClose={() => setOpen(false)}
         onSelect={(candidate) => {
           setOpen(false);
