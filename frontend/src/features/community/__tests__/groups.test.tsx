@@ -92,7 +92,9 @@ const message = (id: number, user: typeof ana, text: string) => ({
   text,
   created_at: new Date(Date.now() - 60_000 + id).toISOString(),
 });
-const page = (...items: ReturnType<typeof message>[]) => ({ body: { items, has_more: false } });
+const page = (...items: ReturnType<typeof message>[]) => ({
+  body: { items, has_more: false, last_read_id: 0 },
+});
 
 const press = (name: string | RegExp) => userEvent.press(screen.getByRole('button', { name }));
 const open = (element: React.JSX.Element) => render(<ToastProvider>{element}</ToastProvider>);
@@ -112,7 +114,7 @@ function groupApi(role: 'admin' | 'member' = 'admin') {
       ],
     },
     'POST /social/groups/g1/invites': { status: 204 },
-    'GET /social/groups/g1/messages': { body: { items: [], has_more: false } },
+    'GET /social/groups/g1/messages': { body: { items: [], has_more: false, last_read_id: 0 } },
     'PUT /social/groups/g1/messages/read': { status: 204 },
   });
 }
@@ -139,6 +141,9 @@ describe('crear un grupo', () => {
     await userEvent.type(screen.getByPlaceholderText('Ej. Los de las 8'), ' Los de las 8 ');
     await userEvent.press(screen.getByRole('checkbox', { name: '@cris' }));
     await press('Crear grupo');
+    expect(screen.getByText(/El grupo verá los entrenos/)).toBeOnTheScreen();
+    expect(api.sent('POST /social/groups')).toHaveLength(0);
+    await press('Crear');
     expect(api.sent('POST /social/groups')[0].body).toEqual({
       name: 'Los de las 8',
       friend_ids: ['u3'],
@@ -300,10 +305,11 @@ describe('chat del grupo', () => {
     expect(screen.getByLabelText('Mensaje')).toHaveDisplayValue('');
     expect(await screen.findByText('No enviado · Reintentar')).toBeOnTheScreen();
 
-    api.on(POST, ({ body }) => ({
-      status: 201,
-      body: { ...message(9, ana, 'voy'), client_id: (body as { client_id: string }).client_id },
-    }));
+    api.on(POST, ({ body }) => {
+      const sent = { ...message(9, ana, 'voy'), client_id: (body as { client_id: string }).client_id };
+      api.on(MESSAGES, page(sent));
+      return { status: 201, body: sent };
+    });
     await press('Reintentar');
     await waitFor(() => expect(screen.queryByText('No enviado · Reintentar')).toBeNull());
     expect(screen.getAllByText('voy')).toHaveLength(1);

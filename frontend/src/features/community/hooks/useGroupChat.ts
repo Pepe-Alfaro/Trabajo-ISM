@@ -5,28 +5,22 @@ import { AppState } from 'react-native';
 import { isApiError } from '@/core/api';
 
 import {
+  deliveredIds,
+  discardMessages,
+  type PendingMessage,
+  retryMessage,
+  sendMessage,
+  usePendingMessages,
+} from '../chatOutbox';
+import {
   deleteGroupMessage,
   listGroupMessages,
   markGroupRead,
-  sendGroupMessage,
 } from '../groupsApi';
 import type { GroupMessage } from '../types';
 
 const POLL_MS = 3_000;
 const PAGE_SIZE = 30;
-
-export type PendingMessage = {
-  client_id: string;
-  text: string;
-  created_at: string;
-  failed: boolean;
-};
-
-function newClientId(): string {
-  return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () =>
-    Math.floor(Math.random() * 16).toString(16),
-  );
-}
 
 export function useGroupChat({
   groupId,
@@ -39,8 +33,9 @@ export function useGroupChat({
   reading: boolean;
   onUnavailable: () => void;
 }) {
+  const outboxKey = `${userId}:${groupId}`;
+  const pending = usePendingMessages(outboxKey);
   const [messages, setMessages] = useState<GroupMessage[] | null>(null);
-  const [pending, setPending] = useState<PendingMessage[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [failed, setFailed] = useState(false);
   const [readId, setReadId] = useState(0);
@@ -50,6 +45,7 @@ export function useGroupChat({
   const loadingRef = useRef(false);
   const loadingOlderRef = useRef(false);
   const sentReadRef = useRef(0);
+  const settledRef = useRef<string[]>([]);
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
 
@@ -57,18 +53,13 @@ export function useGroupChat({
     changeRef.current += 1;
     messagesRef.current = next;
     setMessages(next);
-    const arrived = new Set(next.map((message) => message.client_id));
-    setPending((prev) =>
-      prev.some((item) => arrived.has(item.client_id))
-        ? prev.filter((item) => !arrived.has(item.client_id))
-        : prev,
-    );
   }, []);
 
   const load = useCallback(async () => {
     if (loadingRef.current) return;
     loadingRef.current = true;
     const change = changeRef.current;
+    const delivered = deliveredIds(outboxKey);
     try {
       const page = await listGroupMessages(groupId, PAGE_SIZE);
       if (change !== changeRef.current) return;
@@ -77,6 +68,8 @@ export function useGroupChat({
       const connected = page.has_more && oldest <= newestKnown;
       const older = connected ? messagesRef.current.filter((item) => item.id < oldest) : [];
       store([...page.items, ...older]);
+      settledRef.current = [...delivered, ...page.items.map((message) => message.client_id)];
+      setReadId((prev) => Math.max(prev, page.last_read_id));
       if (older.length === 0) setHasMore(page.has_more);
       setFailed(false);
     } catch (error) {
@@ -85,7 +78,9 @@ export function useGroupChat({
     } finally {
       loadingRef.current = false;
     }
-  }, [groupId, store]);
+  }, [groupId, outboxKey, store]);
+
+  useEffect(() => discardMessages(outboxKey, settledRef.current), [outboxKey, messages]);
 
   useFocusEffect(
     useCallback(() => {
@@ -101,8 +96,8 @@ export function useGroupChat({
     }, [load]),
   );
 
-  const newestId = messages?.[0]?.id ?? 0;
   useEffect(() => {
+    const newestId = messages?.[0]?.id ?? 0;
     if (!reading || !focused || newestId === 0) return;
     setReadId((prev) => Math.max(prev, newestId));
     if (newestId <= sentReadRef.current) return;
@@ -111,7 +106,7 @@ export function useGroupChat({
     markGroupRead(groupId, newestId).catch(() => {
       sentReadRef.current = previous;
     });
-  }, [reading, focused, newestId, groupId]);
+  }, [reading, focused, messages, groupId]);
 
   const loadOlder = useCallback(async () => {
     const oldest = messagesRef.current[messagesRef.current.length - 1]?.id;
@@ -130,41 +125,15 @@ export function useGroupChat({
     }
   }, [groupId, store]);
 
-  const deliver = async (item: PendingMessage) => {
-    try {
-      const sent = await sendGroupMessage(groupId, item.client_id, item.text);
-      const rest = messagesRef.current.filter((message) => message.id !== sent.id);
-      store([...rest, sent].sort((a, b) => b.id - a.id));
-    } catch {
-      setPending((prev) =>
-        prev.map((entry) =>
-          entry.client_id === item.client_id ? { ...entry, failed: true } : entry,
-        ),
-      );
-    }
-  };
-
   const send = (text: string) => {
-    const item: PendingMessage = {
-      client_id: newClientId(),
-      text: text.trim(),
-      created_at: new Date().toISOString(),
-      failed: false,
-    };
-    setPending((prev) => [item, ...prev]);
-    void deliver(item);
+    void sendMessage(outboxKey, groupId, text).then(load);
   };
 
   const retry = (item: PendingMessage) => {
-    const again = { ...item, failed: false };
-    setPending((prev) =>
-      prev.map((entry) => (entry.client_id === item.client_id ? again : entry)),
-    );
-    void deliver(again);
+    void retryMessage(outboxKey, groupId, item).then(load);
   };
 
-  const discard = (clientId: string) =>
-    setPending((prev) => prev.filter((item) => item.client_id !== clientId));
+  const discard = (clientId: string) => discardMessages(outboxKey, [clientId]);
 
   const remove = async (message: GroupMessage) => {
     await deleteGroupMessage(groupId, message.id);
@@ -175,9 +144,11 @@ export function useGroupChat({
     (message) => message.id > readId && message.user.user_id !== userId,
   ).length;
 
+  const arrived = new Set(messages?.map((message) => message.client_id));
+
   return {
     messages,
-    pending,
+    pending: pending.filter((item) => !arrived.has(item.client_id)),
     hasMore,
     failed,
     unread,

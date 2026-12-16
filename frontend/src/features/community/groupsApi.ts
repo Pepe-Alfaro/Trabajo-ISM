@@ -181,7 +181,7 @@ export async function listGroupMessages(
     const items = mockMessages.filter(
       (item) => item.group_id === groupId && (before === undefined || item.id < before),
     );
-    return { items: items.slice(0, limit), has_more: items.length > limit };
+    return { items: items.slice(0, limit), has_more: items.length > limit, last_read_id: 0 };
   }
   return apiClient.get<GroupMessagesPage>(`/social/groups/${groupId}/messages`, {
     params: { limit, before },

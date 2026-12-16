@@ -197,6 +197,7 @@ export type GroupMessage = {
 export type GroupMessagesPage = {
   items: GroupMessage[];
   has_more: boolean;
+  last_read_id: number;
 };
 
 export type GroupDetail = GroupSummary & {

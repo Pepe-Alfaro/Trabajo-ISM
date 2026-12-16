@@ -291,7 +291,7 @@ export function GroupDetailScreen(): React.JSX.Element {
   }
 
   return (
-    <Screen>
+    <Screen avoidKeyboard>
       <NavBar
         title={group.name}
         onBack={() => navigation.goBack()}

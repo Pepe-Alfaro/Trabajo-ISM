@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   FlatList,
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -18,12 +19,15 @@ import { ActionSheet, type ActionSheetOption, useToast } from '@/core/components
 import { daysBetween, formatDayMonth, formatTime, isSameDay } from '@/core/format';
 import { font, useTheme } from '@/core/theme';
 
-import type { GroupChatState, PendingMessage } from '../hooks/useGroupChat';
+import type { PendingMessage } from '../chatOutbox';
+import type { GroupChatState } from '../hooks/useGroupChat';
 import type { GroupMessage, UserCard } from '../types';
 import { LoadError } from './LoadError';
 import { PersonLink } from './PersonLink';
 
 const MAX_LENGTH = 1000;
+const SHOW_EVENT = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+const HIDE_EVENT = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
 type Row = {
   key: string;
@@ -108,8 +112,8 @@ export function GroupChat({
   const { messages, pending, hasMore } = chat;
 
   useEffect(() => {
-    const opened = Keyboard.addListener('keyboardWillShow', () => setKeyboardOpen(true));
-    const closed = Keyboard.addListener('keyboardWillHide', () => setKeyboardOpen(false));
+    const opened = Keyboard.addListener(SHOW_EVENT, () => setKeyboardOpen(true));
+    const closed = Keyboard.addListener(HIDE_EVENT, () => setKeyboardOpen(false));
     return () => {
       opened.remove();
       closed.remove();
@@ -159,7 +163,7 @@ export function GroupChat({
         onPress: () => void handleRemove(message),
       });
     }
-    if (unsent) {
+    if (unsent?.status === 'failed') {
       options.push({
         label: 'Descartar',
         icon: 'trash-outline',
@@ -171,7 +175,8 @@ export function GroupChat({
 
   const renderRow = ({ item }: { item: Row }) => {
     const mine = item.author === null;
-    const failed = item.pending?.failed ?? false;
+    const failed = item.pending?.status === 'failed';
+    const sending = item.pending?.status === 'sending';
     const name = item.author ? item.author.display_name || `@${item.author.username}` : null;
     return (
       <View style={item.first ? styles.firstOfRun : styles.inRun}>
@@ -193,7 +198,7 @@ export function GroupChat({
           ) : null}
           <Pressable
             onLongPress={() => {
-              if (item.pending && !failed) return;
+              if (sending) return;
               setSelected(item);
               setMenuOpen(true);
             }}
@@ -203,7 +208,7 @@ export function GroupChat({
               styles.bubble,
               {
                 backgroundColor: mine ? colors.primary : colors.surface,
-                opacity: pressed || (item.pending && !failed) ? 0.6 : 1,
+                opacity: pressed || sending ? 0.6 : 1,
               },
             ]}
           >
