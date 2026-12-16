@@ -163,6 +163,24 @@ export type GroupSummary = {
   my_role: GroupRole;
 };
 
+export type GroupListItem = GroupSummary & {
+  unread_count: number;
+  last_message: { user: UserCard; text: string; created_at: string } | null;
+};
+
+export type GroupMessage = {
+  id: number;
+  client_id: string;
+  user: UserCard;
+  text: string;
+  created_at: string;
+};
+
+export type GroupMessagesPage = {
+  items: GroupMessage[];
+  has_more: boolean;
+};
+
 export type GroupDetail = GroupSummary & {
   created_at: string;
   members: GroupMember[];

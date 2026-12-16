@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -12,6 +13,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isApiError } from '@/core/api';
 import { useAuth } from '@/core/auth';
@@ -41,9 +43,11 @@ import {
 import type { RootStackParamList } from '@/core/navigation/types';
 import { font, useTheme } from '@/core/theme';
 
+import { GroupChat } from '../components/GroupChat';
 import { GroupInviteSheet } from '../components/GroupInviteSheet';
 import { LoadError } from '../components/LoadError';
 import { PillButton } from '../components/PersonRow';
+import { UnreadBadge } from '../components/UnreadBadge';
 import {
   deleteGroup,
   getGroupDetail,
@@ -52,6 +56,7 @@ import {
   leaveGroup,
   removeGroupMember,
 } from '../groupsApi';
+import { useGroupChat } from '../hooks/useGroupChat';
 import type {
   GroupDetail,
   GroupFeedWorkout,
@@ -61,7 +66,7 @@ import type {
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'GroupDetail'>;
-type GroupTab = 'feed' | 'ranking' | 'members';
+type GroupView = 'chat' | 'feed' | 'ranking' | 'members';
 
 const FEED_PAGE_SIZE = 15;
 
@@ -80,7 +85,9 @@ export function GroupDetailScreen(): React.JSX.Element {
   const { showToast } = useToast();
   const { user: currentUser } = useAuth();
 
-  const [tab, setTab] = useState<GroupTab>('feed');
+  const insets = useSafeAreaInsets();
+  const [view, setView] = useState<GroupView>('chat');
+  const [draft, setDraft] = useState('');
   const [group, setGroup] = useState<GroupDetail | null>(null);
   const [feedItems, setFeedItems] = useState<GroupFeedWorkout[]>([]);
   const [feedTotal, setFeedTotal] = useState(0);
@@ -118,6 +125,13 @@ export function GroupDetailScreen(): React.JSX.Element {
       setError(isApiError(err) ? err.message : 'No se pudo cargar el grupo');
     }
   }, [params.groupId]);
+
+  const chat = useGroupChat({
+    groupId: params.groupId,
+    userId: currentUser?.id,
+    reading: view === 'chat',
+    onUnavailable: () => void loadGroup(),
+  });
 
   const loadRanking = useCallback(async () => {
     const request = ++rankingRequest.current;
@@ -288,52 +302,91 @@ export function GroupDetailScreen(): React.JSX.Element {
         }
       />
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void handleRefresh()}
-            tintColor={colors.textMuted}
-          />
-        }
-      >
-        <SegmentedControl
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'feed', label: 'Entrenos' },
-            { value: 'ranking', label: 'Ranking' },
-            { value: 'members', label: `Miembros · ${group.member_count}` },
-          ]}
-          style={styles.tabs}
-        />
+      <SegmentedControl
+        value={view}
+        onChange={(next) => {
+          Keyboard.dismiss();
+          setView(next);
+        }}
+        options={[
+          { value: 'feed', label: 'Entrenos' },
+          { value: 'ranking', label: 'Ranking' },
+          { value: 'members', label: `Miembros · ${group.member_count}` },
+        ]}
+        style={styles.tabs}
+      />
 
-        {tab === 'feed' ? (
-          <FeedTab
-            items={feedItems}
-            total={feedTotal}
-            loadingMore={loadingMore}
-            onLoadMore={() => void handleLoadMoreFeed()}
-          />
-        ) : tab === 'ranking' ? (
-          <RankingTab
-            ranking={ranking}
-            failed={rankingFailed}
-            onRetry={() => void loadRanking()}
-            weekOffset={weekOffset}
-            onChangeWeek={changeWeek}
-          />
-        ) : (
-          <MembersTab
-            members={group.members}
-            isAdmin={isAdmin}
-            currentUserId={currentUser?.id}
-            onKick={setKickTarget}
-            onInvite={() => setInviteOpen(true)}
-          />
-        )}
-      </ScrollView>
+      {view === 'chat' ? (
+        <GroupChat
+          chat={chat}
+          userId={currentUser?.id}
+          isAdmin={isAdmin}
+          draft={draft}
+          onChangeDraft={setDraft}
+        />
+      ) : (
+        <View style={styles.flex}>
+          <ScrollView
+            contentContainerStyle={styles.content}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => void handleRefresh()}
+                tintColor={colors.textMuted}
+              />
+            }
+          >
+            {view === 'feed' ? (
+              <FeedTab
+                items={feedItems}
+                total={feedTotal}
+                loadingMore={loadingMore}
+                onLoadMore={() => void handleLoadMoreFeed()}
+              />
+            ) : view === 'ranking' ? (
+              <RankingTab
+                ranking={ranking}
+                failed={rankingFailed}
+                onRetry={() => void loadRanking()}
+                weekOffset={weekOffset}
+                onChangeWeek={changeWeek}
+              />
+            ) : (
+              <MembersTab
+                members={group.members}
+                isAdmin={isAdmin}
+                currentUserId={currentUser?.id}
+                onKick={setKickTarget}
+                onInvite={() => setInviteOpen(true)}
+              />
+            )}
+          </ScrollView>
+          <Pressable
+            onPress={() => setView('chat')}
+            accessibilityRole="button"
+            accessibilityLabel={
+              chat.unread > 0
+                ? `Abrir chat, ${pluralize(chat.unread, 'mensaje nuevo', 'mensajes nuevos')}`
+                : 'Abrir chat'
+            }
+            style={({ pressed }) => [
+              styles.chatBubble,
+              {
+                backgroundColor: colors.primary,
+                bottom: Math.max(insets.bottom, 16) + 8,
+                transform: [{ scale: pressed ? 0.94 : 1 }],
+              },
+            ]}
+          >
+            <Ionicons name="chatbubble-ellipses" size={26} color={colors.primaryText} />
+            {chat.unread > 0 ? (
+              <View style={[styles.chatBadge, { borderColor: colors.background }]}>
+                <UnreadBadge count={chat.unread} />
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+      )}
 
       <GroupInviteSheet
         groupId={group.id}
@@ -704,11 +757,31 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 20,
-    paddingBottom: 40,
+    paddingBottom: 120,
+  },
+  flex: {
+    flex: 1,
   },
   tabs: {
-    marginTop: 16,
-    marginBottom: 16,
+    marginHorizontal: 20,
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  chatBubble: {
+    position: 'absolute',
+    right: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    borderWidth: 2,
+    borderRadius: 12,
   },
   emptyCard: {
     borderRadius: 18,

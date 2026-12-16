@@ -29,6 +29,7 @@ async function renderCommunity() {
     'GET /social/session': { body: { session: null } },
     'GET /friends/requests': { body: { received: [], sent: [] } },
     'GET /social/groups/invites': { body: [] },
+    'GET /social/groups': { body: [] },
   });
   const { result } = await renderHook(() => useCommunity(), { wrapper: CommunityProvider });
   await waitFor(() => expect(api.sent('GET /friends/requests')).toHaveLength(1));

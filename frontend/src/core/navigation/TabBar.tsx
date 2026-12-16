@@ -78,7 +78,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps): React.JSX.Elem
                     ]}
                   >
                     <Text style={[styles.badgeText, { color: colors.primaryText }]}>
-                      {badges[route.name as keyof MainTabParamList]}
+                      {Math.min(badges[route.name as keyof MainTabParamList] ?? 0, 99)}
                     </Text>
                   </View>
                 ) : null}

@@ -25,7 +25,13 @@ import {
   TextAction,
   useToast,
 } from '@/core/components';
-import { formatRelativeDays, pluralize } from '@/core/format';
+import {
+  daysBetween,
+  formatDayMonth,
+  formatRelativeDays,
+  formatTime,
+  pluralize,
+} from '@/core/format';
 import { useReducedMotion } from '@/core/hooks';
 import type { RootStackParamList } from '@/core/navigation/types';
 import { font, useTheme } from '@/core/theme';
@@ -43,11 +49,12 @@ import { useCommunity } from '../CommunityContext';
 import { InviteFriendSheet } from '../components/InviteSheets';
 import { LoadError } from '../components/LoadError';
 import { PersonRow, PillButton } from '../components/PersonRow';
+import { UnreadBadge } from '../components/UnreadBadge';
 import { RoutinePickerSheet, type RoutineChoice } from '../components/RoutinePickerSheet';
 import { PendingInviteCard } from '../components/TrainTogether';
-import { acceptGroupInvite, listGroups, rejectGroupInvite } from '../groupsApi';
+import { acceptGroupInvite, rejectGroupInvite } from '../groupsApi';
 import { getCurrentLocationCoords } from '../location';
-import type { Friend, GroupInvite, GroupSummary, NearbyUser, PartnerCandidate } from '../types';
+import type { Friend, GroupInvite, GroupListItem, NearbyUser, PartnerCandidate } from '../types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -83,21 +90,31 @@ function friendMeta(friend: Friend): string {
   return 'Aún no habéis entrenado juntos';
 }
 
+function groupPreview(group: GroupListItem): string {
+  const last = group.last_message;
+  if (!last) return pluralize(group.member_count, 'miembro', 'miembros');
+  return `${last.user.display_name || `@${last.user.username}`}: ${last.text.replace(/\s+/g, ' ')}`;
+}
+
+function groupTime(date: Date): string {
+  const days = daysBetween(date, new Date());
+  if (days <= 0) return formatTime(date);
+  return days === 1 ? 'Ayer' : formatDayMonth(date);
+}
+
 export function CommunityScreen(): React.JSX.Element {
   const navigation = useNavigation<NavProp>();
   const { colors } = useTheme();
   const { showToast } = useToast();
   const community = useCommunity();
-  const { isVisible, visibilityBusy, toggleVisibility, friendRequests, groupInvites, sentInvite } =
-    community;
+  const { isVisible, visibilityBusy, toggleVisibility, friendRequests, sentInvite } = community;
+  const { groups, groupsError, groupInvites, reloadGroups } = community;
   const hasActive = useWorkoutStore((state) => state.workoutId !== null);
 
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [nearby, setNearby] = useState<NearbyUser[] | null>(null);
   const [friendsError, setFriendsError] = useState(false);
   const [nearbyError, setNearbyError] = useState(false);
-  const [groups, setGroups] = useState<GroupSummary[] | null>(null);
-  const [groupsError, setGroupsError] = useState(false);
   const [joinTarget, setJoinTarget] = useState<GroupInvite | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [pickFriendOpen, setPickFriendOpen] = useState(false);
@@ -131,24 +148,15 @@ export function CommunityScreen(): React.JSX.Element {
     }
   }, [isVisible]);
 
-  const loadGroups = useCallback(async () => {
-    try {
-      setGroups(await listGroups());
-      setGroupsError(false);
-    } catch {
-      setGroupsError(true);
-    }
-  }, []);
-
   const loadAll = useCallback(async () => {
     await Promise.all([
       loadFriends(),
       loadNearby(),
-      loadGroups(),
       community.reloadFriendRequests(),
       community.reloadGroupInvites(),
+      community.reloadGroups(),
     ]);
-  }, [community, loadFriends, loadGroups, loadNearby]);
+  }, [community, loadFriends, loadNearby]);
 
   const loadAllRef = useRef(loadAll);
   loadAllRef.current = loadAll;
@@ -256,7 +264,7 @@ export function CommunityScreen(): React.JSX.Element {
           type: 'error',
         });
       }
-      await Promise.all([community.reloadGroupInvites(), loadGroups()]);
+      await Promise.all([community.reloadGroupInvites(), reloadGroups()]);
     });
 
   const confirmRemove = async () => {
@@ -474,7 +482,7 @@ export function CommunityScreen(): React.JSX.Element {
         </View>
         <View style={[styles.group, { backgroundColor: colors.surface }]}>
           {groups === null && groupsError ? (
-            <LoadError onRetry={() => void loadGroups()} />
+            <LoadError onRetry={() => void reloadGroups()} />
           ) : groups === null ? (
             <ActivityIndicator color={colors.textMuted} style={styles.loader} />
           ) : groups.length === 0 ? (
@@ -504,11 +512,26 @@ export function CommunityScreen(): React.JSX.Element {
                   <Text style={[styles.groupRowTitle, { color: colors.text }]} numberOfLines={1}>
                     {group.name}
                   </Text>
-                  <Text style={[styles.groupRowMeta, { color: colors.textSecondary }]}>
-                    {pluralize(group.member_count, 'miembro', 'miembros')}
+                  <Text
+                    style={[
+                      styles.groupRowMeta,
+                      { color: group.unread_count > 0 ? colors.text : colors.textSecondary },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {groupPreview(group)}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+                {group.last_message ? (
+                  <View style={styles.groupRowSide}>
+                    <Text style={[styles.groupRowTime, { color: colors.textMuted }]}>
+                      {groupTime(new Date(group.last_message.created_at))}
+                    </Text>
+                    {group.unread_count > 0 ? <UnreadBadge count={group.unread_count} /> : null}
+                  </View>
+                ) : (
+                  <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+                )}
               </Pressable>
             ))
           )}
@@ -856,6 +879,15 @@ const styles = StyleSheet.create({
   groupRowTitle: {
     ...font('600'),
     fontSize: 16,
+  },
+  groupRowSide: {
+    alignItems: 'flex-end',
+    alignSelf: 'stretch',
+    gap: 4,
+  },
+  groupRowTime: {
+    ...font('400'),
+    fontSize: 12,
   },
   groupRowMeta: {
     ...font('400'),

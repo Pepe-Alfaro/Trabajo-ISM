@@ -1,4 +1,4 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
 import { ToastProvider } from '@/core/components';
@@ -15,6 +15,9 @@ const mockCommunity = {
   groupInvites: [] as unknown[],
   reloadFriendRequests: jest.fn(async () => undefined),
   reloadGroupInvites: jest.fn(async () => undefined),
+  groups: [] as unknown[],
+  groupsError: false,
+  reloadGroups: jest.fn(async () => undefined),
 };
 let mockParams: unknown;
 
@@ -82,6 +85,15 @@ const ranking = (count: number, hasPrevious: boolean) => ({
   })),
 });
 
+const message = (id: number, user: typeof ana, text: string) => ({
+  id,
+  client_id: `c${id}`,
+  user,
+  text,
+  created_at: new Date(Date.now() - 60_000 + id).toISOString(),
+});
+const page = (...items: ReturnType<typeof message>[]) => ({ body: { items, has_more: false } });
+
 const press = (name: string | RegExp) => userEvent.press(screen.getByRole('button', { name }));
 const open = (element: React.JSX.Element) => render(<ToastProvider>{element}</ToastProvider>);
 
@@ -100,12 +112,15 @@ function groupApi(role: 'admin' | 'member' = 'admin') {
       ],
     },
     'POST /social/groups/g1/invites': { status: 204 },
+    'GET /social/groups/g1/messages': { body: { items: [], has_more: false } },
+    'PUT /social/groups/g1/messages/read': { status: 204 },
   });
 }
 
 beforeEach(() => {
   jest.replaceProperty(Platform, 'OS', 'android');
   mockCommunity.groupInvites = [];
+  mockCommunity.groups = [];
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -156,7 +171,6 @@ describe('invitaciones en Comunidad', () => {
     mockCommunity.groupInvites = [invite];
     const api = fakeApi({
       'GET /friends': { body: [] },
-      'GET /social/groups': { body: [] },
       'POST /social/groups/invites/i1/accept': { body: detail('member') },
     });
     const view = await open(<CommunityScreen />);
@@ -175,7 +189,6 @@ describe('invitaciones en Comunidad', () => {
     mockCommunity.groupInvites = [invite];
     const api = fakeApi({
       'GET /friends': { body: [] },
-      'GET /social/groups': { body: [] },
       'POST /social/groups/invites/i1/reject': { status: 204 },
     });
     const view = await open(<CommunityScreen />);
@@ -190,7 +203,8 @@ describe('dentro del grupo', () => {
   it('enseña ejercicios, series y kilos', async () => {
     groupApi();
     await open(<GroupDetailScreen />);
-    expect(await screen.findByText('Remo con barra')).toBeOnTheScreen();
+    await userEvent.press(await screen.findByText('Entrenos'));
+    expect(screen.getByText('Remo con barra')).toBeOnTheScreen();
     expect(screen.getByText(/3 series · máx 70 kg/)).toBeOnTheScreen();
   });
 
@@ -238,5 +252,99 @@ describe('dentro del grupo', () => {
     api.on('GET /social/groups/g1', apiError(404, 'GROUP_NOT_FOUND', 'Grupo no encontrado'));
     await open(<GroupDetailScreen />);
     expect(await screen.findByText('Grupo no encontrado')).toBeOnTheScreen();
+  });
+});
+
+describe('chat del grupo', () => {
+  const MESSAGES = 'GET /social/groups/g1/messages';
+
+  it('es lo primero que se ve y marca los mensajes como leídos', async () => {
+    const api = groupApi();
+    api.on(MESSAGES, page(message(8, ben, 'a las 8'), message(7, ben, 'mañana pierna?')));
+    await open(<GroupDetailScreen />);
+    expect(await screen.findByText('mañana pierna?')).toBeOnTheScreen();
+    expect(screen.getAllByText('@ben')).toHaveLength(1);
+    expect(screen.getAllByText('Hoy')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Abrir chat/ })).toBeNull();
+    await waitFor(() =>
+      expect(api.sent('PUT /social/groups/g1/messages/read')[0].body).toEqual({ message_id: 8 }),
+    );
+  });
+
+  it('la burbuja avisa de lo nuevo y vuelve al chat', async () => {
+    jest.useFakeTimers();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const api = groupApi();
+    api.on(MESSAGES, page(message(7, ben, 'uno')));
+    const view = await open(<GroupDetailScreen />);
+    await act(() => jest.advanceTimersByTimeAsync(100));
+    await user.press(screen.getByText('Ranking'));
+    expect(screen.getByRole('button', { name: 'Abrir chat' })).toBeOnTheScreen();
+    api.on(MESSAGES, page(message(9, ana, 'mío'), message(8, ben, 'dos'), message(7, ben, 'uno')));
+    await act(() => jest.advanceTimersByTimeAsync(3_100));
+    expect(api.sent('PUT /social/groups/g1/messages/read')).toHaveLength(1);
+    await user.press(screen.getByRole('button', { name: 'Abrir chat, 1 mensaje nuevo' }));
+    expect(screen.getByText('dos')).toBeOnTheScreen();
+    expect(api.sent('PUT /social/groups/g1/messages/read')).toHaveLength(2);
+    await view.unmount();
+    jest.useRealTimers();
+  });
+
+  it('si falla el envío se puede reintentar sin duplicar el mensaje', async () => {
+    const api = groupApi();
+    const POST = 'POST /social/groups/g1/messages';
+    api.on(POST, 'offline');
+    await open(<GroupDetailScreen />);
+    await userEvent.type(await screen.findByLabelText('Mensaje'), ' voy ');
+    await press('Enviar');
+    expect(screen.getByLabelText('Mensaje')).toHaveDisplayValue('');
+    expect(await screen.findByText('No enviado · Reintentar')).toBeOnTheScreen();
+
+    api.on(POST, ({ body }) => ({
+      status: 201,
+      body: { ...message(9, ana, 'voy'), client_id: (body as { client_id: string }).client_id },
+    }));
+    await press('Reintentar');
+    await waitFor(() => expect(screen.queryByText('No enviado · Reintentar')).toBeNull());
+    expect(screen.getAllByText('voy')).toHaveLength(1);
+    const [first, second] = api.sent(POST).map((request) => request.body);
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({ text: 'voy' });
+  });
+
+  it('un miembro solo puede borrar sus mensajes', async () => {
+    const api = groupApi('member');
+    api.on(MESSAGES, page(message(8, ana, 'mío'), message(7, ben, 'suyo')));
+    api.on('DELETE /social/groups/g1/messages/8', { status: 204 });
+    await open(<GroupDetailScreen />);
+    await userEvent.longPress(await screen.findByText('suyo'));
+    expect(await screen.findByRole('button', { name: 'Copiar' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Borrar' })).toBeNull();
+    await press('Cerrar');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Copiar' })).toBeNull());
+
+    api.on(MESSAGES, page(message(7, ben, 'suyo')));
+    await userEvent.longPress(screen.getByText('mío'));
+    await userEvent.press(await screen.findByRole('button', { name: 'Borrar' }));
+    await waitFor(() => expect(screen.queryByText('mío')).toBeNull());
+    expect(api.sent('DELETE /social/groups/g1/messages/8')).toHaveLength(1);
+  });
+
+  it('en Comunidad se ve el último mensaje y lo que falta por leer', async () => {
+    mockCommunity.groups = [
+      {
+        id: 'g1',
+        name: 'Los de las 8',
+        member_count: 2,
+        my_role: 'admin',
+        unread_count: 3,
+        last_message: { user: ben, text: 'mañana\npierna?', created_at: new Date().toISOString() },
+      },
+    ];
+    fakeApi({ 'GET /friends': { body: [] } });
+    const view = await open(<CommunityScreen />);
+    expect(screen.getByText('@ben: mañana pierna?')).toBeOnTheScreen();
+    expect(screen.getByText('3')).toBeOnTheScreen();
+    await view.unmount();
   });
 });

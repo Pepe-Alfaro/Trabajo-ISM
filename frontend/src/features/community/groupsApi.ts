@@ -10,7 +10,9 @@ import type {
   GroupDetail,
   GroupFeedResponse,
   GroupInvite,
-  GroupSummary,
+  GroupListItem,
+  GroupMessage,
+  GroupMessagesPage,
   GroupWeeklyRanking,
   UserCard,
 } from './types';
@@ -23,6 +25,7 @@ const MOCK_CARLOS: UserCard = {
 };
 
 let mockGroups: GroupDetail[] = [];
+let mockMessages: (GroupMessage & { group_id: string })[] = [];
 let mockInvites: GroupInvite[] = [
   {
     id: 'inv-mock-1',
@@ -68,12 +71,16 @@ function addMockGroup(id: string, name: string, role: 'admin' | 'member', others
   return group;
 }
 
-export async function listGroups(): Promise<GroupSummary[]> {
+export async function listGroups(): Promise<GroupListItem[]> {
   if (USE_MOCKS) {
     await mockDelay(150);
-    return [...mockGroups];
+    return mockGroups.map((group) => ({
+      ...group,
+      unread_count: 0,
+      last_message: mockMessages.find((item) => item.group_id === group.id) ?? null,
+    }));
   }
-  return apiClient.get<GroupSummary[]>('/social/groups');
+  return apiClient.get<GroupListItem[]>('/social/groups');
 }
 
 export async function createGroup(payload: GroupCreatePayload): Promise<GroupDetail> {
@@ -162,6 +169,61 @@ export async function rejectGroupInvite(inviteId: string): Promise<void> {
     return;
   }
   await apiClient.post<void>(`/social/groups/invites/${inviteId}/reject`);
+}
+
+export async function listGroupMessages(
+  groupId: string,
+  limit: number,
+  before?: number,
+): Promise<GroupMessagesPage> {
+  if (USE_MOCKS) {
+    await mockDelay(120);
+    const items = mockMessages.filter(
+      (item) => item.group_id === groupId && (before === undefined || item.id < before),
+    );
+    return { items: items.slice(0, limit), has_more: items.length > limit };
+  }
+  return apiClient.get<GroupMessagesPage>(`/social/groups/${groupId}/messages`, {
+    params: { limit, before },
+  });
+}
+
+export async function sendGroupMessage(
+  groupId: string,
+  clientId: string,
+  text: string,
+): Promise<GroupMessage> {
+  if (USE_MOCKS) {
+    await mockDelay(150);
+    const message = {
+      id: (mockMessages[0]?.id ?? 0) + 1,
+      group_id: groupId,
+      client_id: clientId,
+      user: mockMe(),
+      text,
+      created_at: new Date().toISOString(),
+    };
+    mockMessages = [message, ...mockMessages];
+    return message;
+  }
+  return apiClient.post<GroupMessage>(`/social/groups/${groupId}/messages`, {
+    client_id: clientId,
+    text,
+  });
+}
+
+export async function deleteGroupMessage(groupId: string, messageId: number): Promise<void> {
+  if (USE_MOCKS) {
+    await mockDelay(120);
+    mockMessages = mockMessages.filter((item) => item.id !== messageId);
+    return;
+  }
+  await apiClient.delete<void>(`/social/groups/${groupId}/messages/${messageId}`);
+}
+
+export async function markGroupRead(groupId: string, messageId: number): Promise<void> {
+  if (USE_MOCKS) return;
+  await apiClient.put<void>(`/social/groups/${groupId}/messages/read`, { message_id: messageId });
 }
 
 export async function getGroupFeed(

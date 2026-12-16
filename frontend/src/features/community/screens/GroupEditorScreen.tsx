@@ -3,8 +3,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -83,60 +81,55 @@ export function GroupEditorScreen(): React.JSX.Element {
 
   return (
     <Screen>
-      <KeyboardAvoidingView
+      <NavBar
+        onBack={() => navigation.goBack()}
+        title={isEditing ? 'Cambiar nombre' : 'Nuevo grupo'}
+      />
+      <ScrollView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        contentContainerStyle={styles.content}
+        alwaysBounceVertical={false}
+        keyboardShouldPersistTaps="handled"
       >
-        <NavBar
-          onBack={() => navigation.goBack()}
-          title={isEditing ? 'Cambiar nombre' : 'Nuevo grupo'}
+        <TextField
+          label="Nombre"
+          value={name}
+          onChangeText={(value) => {
+            setName(value);
+            setNameError(null);
+          }}
+          placeholder="Ej. Los de las 8"
+          maxLength={60}
+          error={nameError}
+          autoFocus
         />
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={styles.content}
-          alwaysBounceVertical={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          <TextField
-            label="Nombre"
-            value={name}
-            onChangeText={(value) => {
-              setName(value);
-              setNameError(null);
-            }}
-            placeholder="Ej. Los de las 8"
-            maxLength={60}
-            error={nameError}
-            autoFocus
-          />
-          {isEditing ? null : (
-            <View>
-              <Overline style={styles.section}>Invitar amigos</Overline>
-              {friendsFailed ? (
-                <LoadError onRetry={() => void loadFriends()} />
-              ) : friends === null ? (
-                <ActivityIndicator color={colors.textMuted} style={styles.loader} />
-              ) : friends.length === 0 ? (
-                <View style={styles.noFriends}>
-                  <PillButton
-                    label="Buscar amigos"
-                    onPress={() => navigation.navigate('AddFriends')}
-                  />
-                </View>
-              ) : (
-                <FriendChecklist people={friends} selected={selected} onToggle={toggle} />
-              )}
-            </View>
-          )}
-        </ScrollView>
-        <View style={styles.footer}>
-          <Button
-            title={isEditing ? 'Guardar' : 'Crear grupo'}
-            onPress={() => void save()}
-            loading={saving}
-          />
-        </View>
-      </KeyboardAvoidingView>
+        {isEditing ? null : (
+          <View>
+            <Overline style={styles.section}>Invitar amigos</Overline>
+            {friendsFailed ? (
+              <LoadError onRetry={() => void loadFriends()} />
+            ) : friends === null ? (
+              <ActivityIndicator color={colors.textMuted} style={styles.loader} />
+            ) : friends.length === 0 ? (
+              <View style={styles.noFriends}>
+                <PillButton
+                  label="Buscar amigos"
+                  onPress={() => navigation.navigate('AddFriends')}
+                />
+              </View>
+            ) : (
+              <FriendChecklist people={friends} selected={selected} onToggle={toggle} />
+            )}
+          </View>
+        )}
+      </ScrollView>
+      <View style={styles.footer}>
+        <Button
+          title={isEditing ? 'Guardar' : 'Crear grupo'}
+          onPress={() => void save()}
+          loading={saving}
+        />
+      </View>
     </Screen>
   );
 }
