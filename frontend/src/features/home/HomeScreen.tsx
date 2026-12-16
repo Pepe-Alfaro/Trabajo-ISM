@@ -147,7 +147,11 @@ export function HomeScreen(): React.JSX.Element {
         </View>
 
         {week ? (
-          <Card style={styles.card}>
+          <Card
+            style={styles.card}
+            onPress={() => navigation.navigate('History')}
+            accessibilityLabel={`Esta semana: ${week.workouts} de ${weeklyGoal} entrenos, ${formatNumber(week.volumeKg, 0)} kg. Ver historial`}
+          >
             <View style={styles.rowBetween}>
               <Text style={[styles.cardTitle, { color: colors.text }]}>Esta semana</Text>
               <Text style={[styles.muted, { color: colors.textSecondary }]}>
