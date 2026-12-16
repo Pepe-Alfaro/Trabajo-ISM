@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError
 from app.db.base import Exercise, MuscleGroup, RoutineExercise, SharedSession, WorkoutExercise
 from app.models.exercises import (
+    BODYWEIGHT_EQUIPMENT,
     ExerciseCreate,
     ExerciseDetail,
     ExerciseListResponse,
@@ -43,7 +44,12 @@ def create_custom_exercise(db: Session, user_id: UUID, body: ExerciseCreate) -> 
     if db.scalar(taken.limit(1)) is not None:
         raise NAME_TAKEN
     exercise = Exercise(
-        name=body.name, muscle_group_id=muscle_group.id, is_custom=True, user_id=user_id
+        name=body.name,
+        muscle_group_id=muscle_group.id,
+        equipment=body.equipment,
+        is_bodyweight=body.equipment in BODYWEIGHT_EQUIPMENT,
+        is_custom=True,
+        user_id=user_id,
     )
     db.add(exercise)
     try:

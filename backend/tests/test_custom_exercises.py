@@ -81,6 +81,25 @@ def test_rejects_invalid_data(auth_client, name, group):
     assert create(auth_client(), name, group).status_code == 422
 
 
+@pytest.mark.parametrize(
+    ("equipment", "is_bodyweight"),
+    [("polea", False), ("peso corporal", True), ("anillas", True), (None, False)],
+)
+def test_saves_equipment(auth_client, equipment, is_bodyweight):
+    alice = auth_client()
+    body = {"name": "Remo raro", "muscle_group_id": 2, "equipment": equipment}
+    created = alice.post(URL, json=body)
+    assert created.status_code == 201
+    saved = alice.get(f"{URL}/{created.json()['id']}").json()
+    assert saved["equipment"] == equipment
+    assert saved["is_bodyweight"] is is_bodyweight
+
+
+def test_rejects_unknown_equipment(auth_client):
+    body = {"name": "Remo raro", "muscle_group_id": 2, "equipment": "cohete"}
+    assert auth_client().post(URL, json=body).status_code == 422
+
+
 def test_create_requires_auth(client):
     assert create(client).status_code == 401
 

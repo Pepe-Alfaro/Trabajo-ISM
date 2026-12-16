@@ -13,7 +13,7 @@ const catalog = {
   is_bodyweight: false,
   is_custom: false,
 };
-const mine = { ...catalog, id: 90, name: 'Remo en anilla', equipment: null, is_custom: true };
+const mine = { ...catalog, id: 90, name: 'Remo en anilla', equipment: 'polea', is_custom: true };
 
 const onConfirm = jest.fn();
 const onCancel = jest.fn();
@@ -42,13 +42,15 @@ it('crea un ejercicio propio y lo deja marcado para la rutina', async () => {
   await press('Crear ejercicio personalizado');
   await user.type(screen.getByPlaceholderText('Ej. Remo en anilla'), ' Remo en anilla ');
   await user.press(screen.getByRole('radio', { name: 'Espalda' }));
+  await user.press(screen.getByRole('radio', { name: 'Polea' }));
   await press('Guardar ejercicio');
 
   expect(api.sent('POST /exercises')[0].body).toEqual({
     name: 'Remo en anilla',
     muscle_group_id: 2,
+    equipment: 'polea',
   });
-  expect(screen.getByText('Tuyo · Espalda')).toBeOnTheScreen();
+  expect(screen.getByText('Tuyo · Polea · Espalda')).toBeOnTheScreen();
   await press('Añadir 1 ejercicio');
   expect(onConfirm).toHaveBeenCalledWith([mine]);
 });

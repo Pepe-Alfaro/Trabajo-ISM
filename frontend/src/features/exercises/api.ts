@@ -1,6 +1,7 @@
 import { apiClient, USE_MOCKS } from '@/core/api';
 import { mockDelay } from '@/core/api/mock';
 
+import { BODYWEIGHT_EQUIPMENT } from './equipment';
 import { MOCK_EXERCISES, MOCK_MUSCLE_GROUPS } from './mocks';
 import type {
   CreateExercisePayload,
@@ -88,8 +89,8 @@ export async function createExercise(payload: CreateExercisePayload): Promise<Ex
       muscle_group:
         MOCK_MUSCLE_GROUPS.find((group) => group.id === payload.muscle_group_id) ??
         MOCK_MUSCLE_GROUPS[0],
-      equipment: null,
-      is_bodyweight: false,
+      equipment: payload.equipment,
+      is_bodyweight: BODYWEIGHT_EQUIPMENT.includes(payload.equipment ?? ''),
       is_custom: true,
       description: null,
     };

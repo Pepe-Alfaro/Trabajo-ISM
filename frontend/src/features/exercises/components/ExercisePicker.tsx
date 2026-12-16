@@ -24,6 +24,7 @@ import { font, useTheme } from '@/core/theme';
 
 import { getMuscleGroups, searchExercises } from '../api';
 import type { ExercisePickerProps, ExerciseSummary, MuscleGroup } from '../types';
+import { equipmentLabel } from '../equipment';
 import { CreateExerciseForm } from './CreateExerciseForm';
 
 const PAGE_SIZE = 20;
@@ -186,8 +187,10 @@ export function ExercisePicker({
     ({ item }: { item: ExerciseSummary }) => {
       const isSelected = Boolean(selectedMap[item.id]);
       const isAlreadyAdded = alreadySet.has(item.id);
-      const equipment = item.equipment ? item.equipment.charAt(0).toUpperCase() + item.equipment.slice(1) : null;
-      const meta = [item.is_custom ? 'Tuyo' : equipment, item.muscle_group.name].filter(Boolean).join(' · ');
+      const equipment = item.equipment ? equipmentLabel(item.equipment) : null;
+      const meta = [item.is_custom ? 'Tuyo' : null, equipment, item.muscle_group.name]
+        .filter(Boolean)
+        .join(' · ');
       return (
         <Pressable
           onPress={() => handleToggleExercise(item)}

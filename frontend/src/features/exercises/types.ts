@@ -19,6 +19,7 @@ export type ExerciseDetail = ExerciseSummary & {
 export type CreateExercisePayload = {
   name: string;
   muscle_group_id: number;
+  equipment: string | null;
 };
 
 export type SearchExercisesParams = {

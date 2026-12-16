@@ -15,7 +15,38 @@ import { Button, ErrorState, NavBar, TextField } from '@/core/components';
 import { font, useTheme } from '@/core/theme';
 
 import { createExercise } from '../api';
+import { EQUIPMENT, equipmentLabel } from '../equipment';
 import type { ExerciseSummary, MuscleGroup } from '../types';
+
+function Chip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}): React.JSX.Element {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: selected }}
+      style={[
+        styles.group,
+        { backgroundColor: selected ? colors.chipSelectedBackground : colors.chipBackground },
+      ]}
+    >
+      <Text
+        style={[styles.groupText, { color: selected ? colors.chipSelectedText : colors.chipText }]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
 
 export function CreateExerciseForm({
   initialName,
@@ -36,6 +67,7 @@ export function CreateExerciseForm({
   const insets = useSafeAreaInsets();
   const [name, setName] = useState(initialName);
   const [muscleGroupId, setMuscleGroupId] = useState(initialMuscleGroupId);
+  const [equipment, setEquipment] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [groupError, setGroupError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -52,7 +84,9 @@ export function CreateExerciseForm({
 
     setSaving(true);
     try {
-      onCreated(await createExercise({ name: trimmed, muscle_group_id: muscleGroupId }));
+      onCreated(
+        await createExercise({ name: trimmed, muscle_group_id: muscleGroupId, equipment }),
+      );
     } catch (error) {
       const message = isApiError(error) ? error.message : 'No se pudo crear el ejercicio';
       if (isApiError(error) && error.field === 'name') setNameError(message);
@@ -95,43 +129,35 @@ export function CreateExerciseForm({
             />
           ) : (
             <View style={styles.groups}>
-              {muscleGroups.map((group) => {
-                const selected = group.id === muscleGroupId;
-                return (
-                  <Pressable
-                    key={group.id}
-                    onPress={() => {
-                      setMuscleGroupId(group.id);
-                      setGroupError(null);
-                    }}
-                    accessibilityRole="radio"
-                    accessibilityLabel={group.name}
-                    accessibilityState={{ checked: selected }}
-                    style={[
-                      styles.group,
-                      {
-                        backgroundColor: selected
-                          ? colors.chipSelectedBackground
-                          : colors.chipBackground,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.groupText,
-                        { color: selected ? colors.chipSelectedText : colors.chipText },
-                      ]}
-                    >
-                      {group.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+              {muscleGroups.map((group) => (
+                <Chip
+                  key={group.id}
+                  label={group.name}
+                  selected={group.id === muscleGroupId}
+                  onPress={() => {
+                    setMuscleGroupId(group.id);
+                    setGroupError(null);
+                  }}
+                />
+              ))}
             </View>
           )}
           {groupError ? (
             <Text style={[styles.error, { color: colors.danger }]}>{groupError}</Text>
           ) : null}
+        </View>
+        <View>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>¿Cómo se hace?</Text>
+          <View style={styles.groups}>
+            {EQUIPMENT.map((item) => (
+              <Chip
+                key={item}
+                label={equipmentLabel(item)}
+                selected={item === equipment}
+                onPress={() => setEquipment(item === equipment ? null : item)}
+              />
+            ))}
+          </View>
         </View>
         {formError ? (
           <Text style={[styles.error, { color: colors.danger }]} accessibilityRole="alert">

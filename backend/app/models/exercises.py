@@ -1,6 +1,25 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+
+
+Equipment = Literal[
+    "peso corporal",
+    "barra",
+    "mancuerna",
+    "peso libre",
+    "polea",
+    "máquina",
+    "multipower",
+    "barra Z",
+    "kettlebell",
+    "disco",
+    "banda elástica",
+    "anillas",
+    "TRX",
+    "balón medicinal",
+]
+BODYWEIGHT_EQUIPMENT = {"peso corporal", "anillas", "TRX"}
 
 
 def collapse_spaces(value: object) -> object:
@@ -28,6 +47,7 @@ class ExerciseCreate(BaseModel):
         str, BeforeValidator(collapse_spaces), Field(min_length=2, max_length=80)
     ]
     muscle_group_id: int
+    equipment: Equipment | None = None
 
 
 class ExerciseDetail(ExerciseSummary):
