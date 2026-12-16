@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from sqlalchemy import update
 
@@ -204,3 +205,53 @@ def test_partner_search(auth_client) -> None:
     found = [item["username"] for item in me.get("/api/v1/social/partners?q=@GymBro").json()]
     assert found == ["gymbro_one", "gymbro_two"]
     assert me.get("/api/v1/social/partners?q=search").json() == []
+
+
+def test_only_each_side_can_answer_or_cancel_an_invite(auth_client) -> None:
+    alice = auth_client(username="inv_alice7")
+    bob = auth_client(username="inv_bob7")
+    carol = auth_client(username="inv_carol7")
+    _start(alice)
+
+    unknown = alice.post("/api/v1/social/invites", json={"receiver_id": str(uuid4())})
+    assert unknown.status_code == 404
+    assert unknown.json()["error"]["code"] == "USER_NOT_FOUND"
+
+    invite_id = alice.post("/api/v1/social/invites", json={"receiver_id": str(bob.user.id)}).json()["id"]
+    for intruder in (alice, carol):
+        assert intruder.post(f"/api/v1/social/invites/{invite_id}/accept", json={}).status_code == 404
+        assert intruder.post(f"/api/v1/social/invites/{invite_id}/reject").status_code == 404
+    assert bob.post(f"/api/v1/social/invites/{invite_id}/cancel").status_code == 404
+    assert bob.post(f"/api/v1/social/invites/{invite_id}/accept", json={}).status_code == 200
+
+
+def test_accept_fails_without_touching_own_workout_if_sender_is_gone(auth_client) -> None:
+    alice = auth_client(username="inv_alice8")
+    bob = auth_client(username="inv_bob8")
+    with SessionLocal.begin() as db:
+        exercise = Exercise(name="Remo invitación", muscle_group_id=2, equipment="barra")
+        db.add(exercise)
+        db.flush()
+        exercise_id = exercise.id
+    alice_workout = _start(alice)
+    bob_workout = _start(bob)
+    invite_id = alice.post("/api/v1/social/invites", json={"receiver_id": str(bob.user.id)}).json()["id"]
+    finished = alice.post(
+        f"/api/v1/workouts/{alice_workout}/finish",
+        json={
+            "finished_at": datetime.now(UTC).isoformat(),
+            "exercises": [
+                {
+                    "exercise_id": exercise_id,
+                    "position": 0,
+                    "sets": [{"set_number": 1, "weight_kg": 60, "reps": 10, "completed": True}],
+                }
+            ],
+        },
+    )
+    assert finished.status_code == 200
+
+    gone = bob.post(f"/api/v1/social/invites/{invite_id}/accept", json={"discard_active": True})
+    assert gone.status_code == 409
+    assert gone.json()["error"]["code"] == "INVITE_NOT_PENDING"
+    assert bob.get("/api/v1/workouts/active").json()["id"] == bob_workout

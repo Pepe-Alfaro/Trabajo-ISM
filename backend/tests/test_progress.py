@@ -127,3 +127,38 @@ def test_progress_empty_and_grouping(auth_client):
 def test_progress_requires_auth(client):
     assert client.get("/api/v1/progress/exercises").status_code == 401
     assert client.get("/api/v1/progress/exercises/1").status_code == 401
+
+
+def test_best_set_uses_estimated_one_rep_max_and_skips_uncompleted_sets(auth_client):
+    authed = auth_client()
+    finished_at = datetime(2026, 11, 1, 18, 0, tzinfo=UTC)
+    with SessionLocal.begin() as db:
+        bench = Exercise(name="Press banca", muscle_group_id=1, equipment="barra", is_bodyweight=False)
+        workout = Workout(
+            user_id=authed.user.id,
+            status=WorkoutStatus.finished,
+            started_at=finished_at - timedelta(hours=1),
+            finished_at=finished_at,
+            duration_seconds=3600,
+        )
+        db.add_all([bench, workout])
+        db.flush()
+        entry = WorkoutExercise(workout_id=workout.id, exercise_id=bench.id, position=0)
+        db.add(entry)
+        db.flush()
+        db.add_all(
+            [
+                WorkoutSet(workout_exercise_id=entry.id, set_number=1, weight_kg=Decimal("100"), reps=1, completed=True),
+                WorkoutSet(workout_exercise_id=entry.id, set_number=2, weight_kg=Decimal("90"), reps=9, completed=True),
+                WorkoutSet(workout_exercise_id=entry.id, set_number=3, weight_kg=Decimal("150"), reps=5, completed=False),
+            ]
+        )
+        bench_id = bench.id
+
+    progress = authed.get(f"/api/v1/progress/exercises/{bench_id}").json()
+    assert len(progress["points"]) == 1
+    point = progress["points"][0]
+    assert point["max_weight_kg"] == 100.0
+    assert (point["best_set_weight_kg"], point["best_set_reps"]) == (90.0, 9)
+    assert point["estimated_1rm_kg"] == 117.0
+    assert point["volume_kg"] == 910.0

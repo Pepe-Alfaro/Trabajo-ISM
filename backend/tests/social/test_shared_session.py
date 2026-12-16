@@ -133,3 +133,22 @@ def test_leave_ends_session_for_both(auth_client) -> None:
 
     assert user_b.post("/api/v1/social/session/leave").status_code == 204
     assert user_b.get("/api/v1/social/session").json()["session"]["partner_status"] == "left"
+
+
+def test_session_survives_partner_deleting_the_account(auth_client) -> None:
+    user_a, user_b, _, _ = _pair(auth_client)
+    deleted = user_b.request("DELETE", "/api/v1/users/me", json={"password": "Sentadilla123"})
+    assert deleted.status_code == 204
+
+    session = user_a.get("/api/v1/social/session").json()["session"]
+    assert session["partner"]["username"] == "Usuario eliminado"
+    assert session["partner_status"] == "left"
+    assert session["partner_progress"] is None
+
+
+def test_progress_never_reports_more_completed_than_total(auth_client) -> None:
+    user_a, user_b, _, _ = _pair(auth_client)
+    res = user_b.put("/api/v1/social/session/progress", json={"completed_sets": 9, "total_sets": 4})
+    assert res.status_code == 204
+    progress = user_a.get("/api/v1/social/session").json()["session"]["partner_progress"]
+    assert (progress["completed_sets"], progress["total_sets"]) == (4, 4)
