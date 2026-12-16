@@ -16,8 +16,6 @@ import {
 
 import { isApiError } from '@/core/api';
 import {
-  ActionSheet,
-  type ActionSheetOption,
   ConfirmDialog,
   LargeTitle,
   Overline,
@@ -42,7 +40,6 @@ import {
   deleteFriendRequest,
   getNearbyUsers,
   listFriends,
-  removeFriend,
   sendFriendRequest,
 } from '../api';
 import { useCommunity } from '../CommunityContext';
@@ -119,8 +116,6 @@ export function CommunityScreen(): React.JSX.Element {
   const [refreshing, setRefreshing] = useState(false);
   const [pickFriendOpen, setPickFriendOpen] = useState(false);
   const [trainFriend, setTrainFriend] = useState<PartnerCandidate | null>(null);
-  const [menuFriend, setMenuFriend] = useState<Friend | null>(null);
-  const [removeTarget, setRemoveTarget] = useState<Friend | null>(null);
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
 
   const loadFriends = useCallback(async () => {
@@ -266,42 +261,6 @@ export function CommunityScreen(): React.JSX.Element {
       }
       await Promise.all([community.reloadGroupInvites(), reloadGroups()]);
     });
-
-  const confirmRemove = async () => {
-    const target = removeTarget;
-    setRemoveTarget(null);
-    if (!target) return;
-    try {
-      await removeFriend(target.user_id);
-      setFriends((prev) => prev?.filter((f) => f.user_id !== target.user_id) ?? null);
-    } catch {
-      showToast({ message: 'No se pudo eliminar', type: 'error' });
-    }
-  };
-
-  const menuOptions: ActionSheetOption[] = menuFriend
-    ? [
-        {
-          label: 'Entrenar juntos',
-          icon: 'barbell-outline',
-          tone: 'primary',
-          onPress: () => {
-            const friend = menuFriend;
-            setMenuFriend(null);
-            startTraining(toCandidate(friend));
-          },
-        },
-        {
-          label: 'Eliminar de amigos',
-          icon: 'person-remove-outline',
-          tone: 'danger',
-          onPress: () => {
-            setRemoveTarget(menuFriend);
-            setMenuFriend(null);
-          },
-        },
-      ]
-    : [];
 
   const received = friendRequests.received;
   const friendIds = new Set(friends?.map((f) => f.user_id));
@@ -638,7 +597,7 @@ export function CommunityScreen(): React.JSX.Element {
                 avatarUrl={friend.avatar_url}
                 status={friend.activity}
                 meta={friendMeta(friend)}
-                onPress={() => setMenuFriend(friend)}
+                onPress={() => navigation.navigate('UserProfile', { userId: friend.user_id })}
                 right={
                   <PillButton label="Entrenar" onPress={() => startTraining(toCandidate(friend))} />
                 }
@@ -674,24 +633,6 @@ export function CommunityScreen(): React.JSX.Element {
         friend={trainFriend}
         onPick={handleRoutineChoice}
         onClose={() => setTrainFriend(null)}
-      />
-      <ActionSheet
-        visible={menuFriend !== null}
-        title={menuFriend ? (menuFriend.display_name ?? `@${menuFriend.username}`) : undefined}
-        options={menuOptions}
-        onClose={() => setMenuFriend(null)}
-      />
-      <ConfirmDialog
-        visible={removeTarget !== null}
-        title="Eliminar amigo"
-        message={
-          removeTarget ? `@${removeTarget.username} dejará de estar en tu lista de amigos.` : ''
-        }
-        confirmText="Eliminar"
-        cancelText="Cancelar"
-        variant="danger"
-        onConfirm={() => void confirmRemove()}
-        onCancel={() => setRemoveTarget(null)}
       />
     </Screen>
   );

@@ -127,6 +127,24 @@ export type Friend = UserCard & {
   friends_since: string | null;
 };
 
+export type BestLift = {
+  exercise_id: number;
+  name: string;
+  muscle_group: MuscleGroupRef;
+  weight_kg: number;
+  reps: number;
+};
+
+export type PersonProfile = {
+  user: UserCard;
+  relation: FriendRelation;
+  request_id: string | null;
+  workouts_visible: boolean;
+  workouts_this_week: number;
+  workouts_total: number;
+  best_lifts: BestLift[];
+};
+
 export type FriendRequest = {
   id: string;
   user: UserCard;

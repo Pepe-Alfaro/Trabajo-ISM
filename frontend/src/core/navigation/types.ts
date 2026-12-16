@@ -27,6 +27,7 @@ export type RootStackParamList = {
   AddFriends: undefined;
   GroupEditor: { groupId: string; name: string } | undefined;
   GroupDetail: { groupId: string };
+  UserProfile: { userId: string };
   EditProfile: undefined;
   ChangePassword: undefined;
   DeleteAccount: undefined;

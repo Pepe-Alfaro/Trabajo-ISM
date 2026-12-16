@@ -121,7 +121,7 @@ export function ProfileScreen(): React.JSX.Element {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [togglingRequests, setTogglingRequests] = useState(false);
+  const [togglingPreference, setTogglingPreference] = useState(false);
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [picker, setPicker] = useState<Picker>(null);
@@ -155,6 +155,7 @@ export function ProfileScreen(): React.JSX.Element {
             height_cm: user.height_cm ?? null,
             weight_kg: user.weight_kg ?? null,
             accepts_requests: user.accepts_requests ?? true,
+            shares_workouts: user.shares_workouts ?? true,
             created_at: user.created_at ?? '',
             avatar_url: user.avatar_url ?? null,
           });
@@ -175,13 +176,16 @@ export function ProfileScreen(): React.JSX.Element {
     }, [loadProfile]),
   );
 
-  const handleToggleAcceptsRequests = async (nextValue: boolean) => {
-    if (!profile || togglingRequests) return;
+  const handleTogglePreference = async (
+    preference: 'accepts_requests' | 'shares_workouts',
+    nextValue: boolean,
+  ) => {
+    if (!profile || togglingPreference) return;
     const previous = profile;
-    setProfile({ ...profile, accepts_requests: nextValue });
-    setTogglingRequests(true);
+    setProfile({ ...profile, [preference]: nextValue });
+    setTogglingPreference(true);
     try {
-      const updated = await updateProfile({ accepts_requests: nextValue });
+      const updated = await updateProfile({ [preference]: nextValue });
       setProfile(updated);
       setUser(updated);
     } catch (err) {
@@ -191,7 +195,7 @@ export function ProfileScreen(): React.JSX.Element {
         type: 'error',
       });
     } finally {
-      setTogglingRequests(false);
+      setTogglingPreference(false);
     }
   };
 
@@ -403,8 +407,8 @@ export function ProfileScreen(): React.JSX.Element {
               <View style={styles.switchWrap}>
                 <Switch
                   value={profile?.accepts_requests ?? true}
-                  onValueChange={(value) => void handleToggleAcceptsRequests(value)}
-                  disabled={togglingRequests}
+                  onValueChange={(value) => void handleTogglePreference('accepts_requests', value)}
+                  disabled={togglingPreference}
                   trackColor={{
                     false: colors.surfaceStrong,
                     true: colors.primary,
@@ -412,6 +416,26 @@ export function ProfileScreen(): React.JSX.Element {
                   thumbColor="#FFFFFF"
                   ios_backgroundColor={colors.surfaceStrong}
                   accessibilityLabel="Recibir invitaciones para entrenar"
+                />
+              </View>
+            }
+          />
+          <Row
+            icon="eye-outline"
+            label="Mostrar entrenos a amigos"
+            right={
+              <View style={styles.switchWrap}>
+                <Switch
+                  value={profile?.shares_workouts ?? true}
+                  onValueChange={(value) => void handleTogglePreference('shares_workouts', value)}
+                  disabled={togglingPreference}
+                  trackColor={{
+                    false: colors.surfaceStrong,
+                    true: colors.primary,
+                  }}
+                  thumbColor="#FFFFFF"
+                  ios_backgroundColor={colors.surfaceStrong}
+                  accessibilityLabel="Mostrar mis entrenos a mis amigos"
                 />
               </View>
             }

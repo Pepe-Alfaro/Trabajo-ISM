@@ -22,6 +22,7 @@ export type AuthUser = {
   height_cm?: number | null;
   weight_kg?: number | null;
   accepts_requests?: boolean;
+  shares_workouts?: boolean;
   created_at?: string;
 };
 
@@ -65,6 +66,7 @@ const MOCK_AUTH_USER: AuthUser = {
   height_cm: 178,
   weight_kg: 76.5,
   accepts_requests: true,
+  shares_workouts: true,
   created_at: '2026-11-01T10:00:00Z',
 };
 
@@ -226,6 +228,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
           height_cm: null,
           weight_kg: null,
           accepts_requests: true,
+          shares_workouts: true,
           created_at: new Date().toISOString(),
         };
         updateMockAuthUser(created);

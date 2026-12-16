@@ -7,6 +7,7 @@ export { AddFriendsScreen } from './screens/AddFriendsScreen';
 export { CommunityScreen } from './screens/CommunityScreen';
 export { GroupDetailScreen } from './screens/GroupDetailScreen';
 export { GroupEditorScreen } from './screens/GroupEditorScreen';
+export { UserProfileScreen } from './screens/UserProfileScreen';
 export type {
   Friend,
   MuscleGroupRef,

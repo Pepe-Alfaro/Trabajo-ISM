@@ -14,13 +14,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isApiError } from '@/core/api';
-import { ActionSheet, type ActionSheetOption, UserAvatar, useToast } from '@/core/components';
+import { ActionSheet, type ActionSheetOption, useToast } from '@/core/components';
 import { daysBetween, formatDayMonth, formatTime, isSameDay } from '@/core/format';
 import { font, useTheme } from '@/core/theme';
 
 import type { GroupChatState, PendingMessage } from '../hooks/useGroupChat';
 import type { GroupMessage, UserCard } from '../types';
 import { LoadError } from './LoadError';
+import { PersonLink } from './PersonLink';
 
 const MAX_LENGTH = 1000;
 
@@ -87,12 +88,14 @@ export function GroupChat({
   isAdmin,
   draft,
   onChangeDraft,
+  onPressUser,
 }: {
   chat: GroupChatState;
   userId: string | undefined;
   isAdmin: boolean;
   draft: string;
   onChangeDraft: (text: string) => void;
+  onPressUser: (user: UserCard) => void;
 }): React.JSX.Element {
   const { colors } = useTheme();
   const { showToast } = useToast();
@@ -184,11 +187,7 @@ export function GroupChat({
           {item.author ? (
             <View style={styles.avatar}>
               {item.first ? (
-                <UserAvatar
-                  name={item.author.display_name || item.author.username}
-                  url={item.author.avatar_url}
-                  size={30}
-                />
+                <PersonLink user={item.author} size={30} onPress={onPressUser} />
               ) : null}
             </View>
           ) : null}

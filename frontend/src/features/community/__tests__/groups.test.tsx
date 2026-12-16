@@ -348,3 +348,12 @@ describe('chat del grupo', () => {
     await view.unmount();
   });
 });
+
+it('desde el grupo se abre el perfil de los demás, pero no el propio', async () => {
+  groupApi();
+  await open(<GroupDetailScreen />);
+  await userEvent.press(await screen.findByText(/^Miembros/));
+  expect(screen.queryByRole('button', { name: 'Ver perfil de ana' })).toBeNull();
+  await press('Ver perfil de ben');
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('UserProfile', { userId: 'u2' });
+});

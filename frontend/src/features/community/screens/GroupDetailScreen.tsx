@@ -28,16 +28,12 @@ import {
   NavBar,
   Screen,
   SegmentedControl,
-  UserAvatar,
   useToast,
 } from '@/core/components';
 import {
   formatDayMonth,
   formatMinutes,
   formatNumber,
-  formatRelativeDays,
-  formatTime,
-  formatWeight,
   pluralize,
 } from '@/core/format';
 import type { RootStackParamList } from '@/core/navigation/types';
@@ -46,8 +42,10 @@ import { font, useTheme } from '@/core/theme';
 import { GroupChat } from '../components/GroupChat';
 import { GroupInviteSheet } from '../components/GroupInviteSheet';
 import { LoadError } from '../components/LoadError';
+import { PersonLink } from '../components/PersonLink';
 import { PillButton } from '../components/PersonRow';
 import { UnreadBadge } from '../components/UnreadBadge';
+import { WorkoutCard } from '../components/WorkoutCard';
 import {
   deleteGroup,
   getGroupDetail,
@@ -62,6 +60,7 @@ import type {
   GroupFeedWorkout,
   GroupMember,
   GroupWeeklyRanking,
+  UserCard,
 } from '../types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -267,6 +266,9 @@ export function GroupDetailScreen(): React.JSX.Element {
       ]
     : [];
 
+  const openProfile = (user: UserCard) =>
+    navigation.navigate('UserProfile', { userId: user.user_id });
+
   if (!group && !error) {
     return (
       <Screen>
@@ -323,6 +325,7 @@ export function GroupDetailScreen(): React.JSX.Element {
           isAdmin={isAdmin}
           draft={draft}
           onChangeDraft={setDraft}
+          onPressUser={openProfile}
         />
       ) : (
         <View style={styles.flex}>
@@ -338,6 +341,7 @@ export function GroupDetailScreen(): React.JSX.Element {
           >
             {view === 'feed' ? (
               <FeedTab
+                onPressUser={openProfile}
                 items={feedItems}
                 total={feedTotal}
                 loadingMore={loadingMore}
@@ -345,6 +349,7 @@ export function GroupDetailScreen(): React.JSX.Element {
               />
             ) : view === 'ranking' ? (
               <RankingTab
+                onPressUser={openProfile}
                 ranking={ranking}
                 failed={rankingFailed}
                 onRetry={() => void loadRanking()}
@@ -353,6 +358,7 @@ export function GroupDetailScreen(): React.JSX.Element {
               />
             ) : (
               <MembersTab
+                onPressUser={openProfile}
                 members={group.members}
                 isAdmin={isAdmin}
                 currentUserId={currentUser?.id}
@@ -448,11 +454,13 @@ function FeedTab({
   total,
   loadingMore,
   onLoadMore,
+  onPressUser,
 }: {
   items: GroupFeedWorkout[];
   total: number;
   loadingMore: boolean;
   onLoadMore: () => void;
+  onPressUser: (user: UserCard) => void;
 }): React.JSX.Element {
   const { colors } = useTheme();
 
@@ -467,62 +475,9 @@ function FeedTab({
 
   return (
     <View style={styles.feedList}>
-      {items.map((item) => {
-        const finishedDate = new Date(item.finished_at);
-        return (
-          <View key={item.workout_id} style={[styles.feedCard, { backgroundColor: colors.surface }]}>
-            <View style={styles.feedHeader}>
-              <UserAvatar
-                name={item.user.display_name || item.user.username}
-                url={item.user.avatar_url}
-                size={40}
-              />
-              <View style={styles.feedAuthor}>
-                <Text style={[styles.authorName, { color: colors.text }]} numberOfLines={1}>
-                  {item.user.display_name || `@${item.user.username}`}
-                </Text>
-                <Text style={[styles.feedTime, { color: colors.textMuted }]}>
-                  {formatRelativeDays(finishedDate)} · {formatTime(finishedDate)}
-                </Text>
-              </View>
-            </View>
-
-            <Text style={[styles.routineTitle, { color: colors.text }]}>
-              {item.routine_name || 'Entreno libre'}
-            </Text>
-
-            <View style={styles.statsRow}>
-              <StatChip icon="time-outline" text={formatMinutes(item.duration_seconds)} />
-              <StatChip
-                icon="layers-outline"
-                text={pluralize(item.completed_sets, 'serie', 'series')}
-              />
-              <StatChip icon="barbell-outline" text={`${formatNumber(item.total_volume_kg, 0)} kg`} />
-            </View>
-
-            {item.exercises.length > 0 ? (
-              <View style={[styles.exercisesBox, { borderTopColor: colors.border }]}>
-                {item.exercises.map((ex, index) => (
-                  <View key={index} style={styles.exerciseRow}>
-                    <View style={styles.exerciseMain}>
-                      <Text style={[styles.exerciseName, { color: colors.text }]} numberOfLines={1}>
-                        {ex.name}
-                      </Text>
-                      <Text style={[styles.exerciseMeta, { color: colors.textMuted }]}>
-                        {ex.muscle_group.name}
-                      </Text>
-                    </View>
-                    <Text style={[styles.exerciseStats, { color: colors.textSecondary }]}>
-                      {pluralize(ex.completed_sets, 'serie', 'series')}
-                      {ex.max_weight_kg > 0 ? ` · máx ${formatWeight(ex.max_weight_kg)} kg` : ''}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-          </View>
-        );
-      })}
+      {items.map((item) => (
+        <WorkoutCard key={item.workout_id} workout={item} onPressUser={onPressUser} />
+      ))}
 
       {items.length < total ? (
         <Button
@@ -537,34 +492,20 @@ function FeedTab({
   );
 }
 
-function StatChip({
-  icon,
-  text,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  text: string;
-}): React.JSX.Element {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.statChip, { backgroundColor: colors.surfaceVariant }]}>
-      <Ionicons name={icon} size={13} color={colors.textSecondary} />
-      <Text style={[styles.statText, { color: colors.textSecondary }]}>{text}</Text>
-    </View>
-  );
-}
-
 function RankingTab({
   ranking,
   failed,
   onRetry,
   weekOffset,
   onChangeWeek,
+  onPressUser,
 }: {
   ranking: GroupWeeklyRanking | null;
   failed: boolean;
   onRetry: () => void;
   weekOffset: number;
   onChangeWeek: (nextOffset: number) => void;
+  onPressUser: (user: UserCard) => void;
 }): React.JSX.Element {
   const { colors } = useTheme();
 
@@ -638,13 +579,7 @@ function RankingTab({
                 </Text>
               </View>
 
-              <UserAvatar
-                name={entry.user.display_name || entry.user.username}
-                url={entry.user.avatar_url}
-                size={40}
-              />
-
-              <View style={styles.rankInfo}>
+              <PersonLink user={entry.user} size={40} onPress={onPressUser}>
                 <Text style={[styles.rankName, { color: colors.text }]} numberOfLines={1}>
                   {entry.user.display_name || `@${entry.user.username}`}
                 </Text>
@@ -652,7 +587,7 @@ function RankingTab({
                   {formatNumber(entry.total_volume_kg, 0)} kg ·{' '}
                   {formatMinutes(entry.total_duration_seconds)}
                 </Text>
-              </View>
+              </PersonLink>
 
               <View style={styles.rankScore}>
                 <Text
@@ -681,12 +616,14 @@ function MembersTab({
   currentUserId,
   onKick,
   onInvite,
+  onPressUser,
 }: {
   members: GroupMember[];
   isAdmin: boolean;
   currentUserId: string | undefined;
   onKick: (member: GroupMember) => void;
   onInvite: () => void;
+  onPressUser: (user: UserCard) => void;
 }): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const accent = isDark ? colors.primary : colors.primaryStrong;
@@ -706,12 +643,7 @@ function MembersTab({
               },
             ]}
           >
-            <UserAvatar
-              name={member.user.display_name || member.user.username}
-              url={member.user.avatar_url}
-              size={42}
-            />
-            <View style={styles.memberInfo}>
+            <PersonLink user={member.user} size={42} onPress={onPressUser}>
               <Text style={[styles.memberName, { color: colors.text }]} numberOfLines={1}>
                 {member.user.display_name || `@${member.user.username}`}
                 {isSelf ? ' (tú)' : ''}
@@ -719,7 +651,7 @@ function MembersTab({
               <Text style={[styles.memberMeta, { color: colors.textSecondary }]}>
                 @{member.user.username} · {member.role === 'admin' ? 'Admin' : 'Miembro'}
               </Text>
-            </View>
+            </PersonLink>
             {isAdmin && !isSelf ? (
               <PillButton label="Expulsar" tone="neutral" onPress={() => onKick(member)} />
             ) : null}
@@ -797,75 +729,6 @@ const styles = StyleSheet.create({
   feedList: {
     gap: 12,
   },
-  feedCard: {
-    borderRadius: 18,
-    padding: 16,
-    gap: 12,
-  },
-  feedHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  feedAuthor: {
-    flex: 1,
-    gap: 1,
-  },
-  authorName: {
-    ...font('600'),
-    fontSize: 15,
-  },
-  feedTime: {
-    ...font('400'),
-    fontSize: 12,
-  },
-  routineTitle: {
-    ...font('700'),
-    fontSize: 17,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  statChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  statText: {
-    ...font('500'),
-    fontSize: 12,
-  },
-  exercisesBox: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 10,
-    gap: 8,
-  },
-  exerciseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  exerciseMain: {
-    flex: 1,
-  },
-  exerciseName: {
-    ...font('500'),
-    fontSize: 14,
-  },
-  exerciseMeta: {
-    ...font('400'),
-    fontSize: 12,
-  },
-  exerciseStats: {
-    ...font('500'),
-    fontSize: 13,
-  },
   loader: {
     paddingVertical: 32,
   },
@@ -909,10 +772,6 @@ const styles = StyleSheet.create({
     ...font('700'),
     fontSize: 13,
   },
-  rankInfo: {
-    flex: 1,
-    gap: 2,
-  },
   rankName: {
     ...font('600'),
     fontSize: 15,
@@ -938,10 +797,6 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
-  },
-  memberInfo: {
-    flex: 1,
-    gap: 2,
   },
   memberName: {
     ...font('600'),
