@@ -12,7 +12,7 @@ import {
   CommunityProvider,
   CommunityScreen,
   GroupDetailScreen,
-  GroupsExploreScreen,
+  GroupEditorScreen,
 } from '@/features/community';
 import { HistoryScreen, WorkoutDetailScreen } from '@/features/history';
 import {
@@ -97,7 +97,7 @@ function RootNavigator(): React.JSX.Element {
         <RootStack.Screen name="Progress" component={ProgressScreen} />
         <RootStack.Screen name="ExerciseProgress" component={ExerciseProgressScreen} />
         <RootStack.Screen name="AddFriends" component={AddFriendsScreen} />
-        <RootStack.Screen name="GroupsExplore" component={GroupsExploreScreen} />
+        <RootStack.Screen name="GroupEditor" component={GroupEditorScreen} />
         <RootStack.Screen name="GroupDetail" component={GroupDetailScreen} />
         <RootStack.Screen name="EditProfile" component={EditProfileScreen} />
         <RootStack.Screen name="ChangePassword" component={ChangePasswordScreen} />

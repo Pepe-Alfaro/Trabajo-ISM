@@ -26,7 +26,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps): React.JSX.Elem
   const insets = useSafeAreaInsets();
   const community = useOptionalCommunity();
   const badges: Partial<Record<keyof MainTabParamList, number>> = {
-    Community: community?.friendRequestCount ?? 0,
+    Community: community?.pendingCount ?? 0,
   };
 
   return (

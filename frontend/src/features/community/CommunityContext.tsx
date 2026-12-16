@@ -18,9 +18,10 @@ import { useSharedSession } from './hooks/useSharedSession';
 import { useVisibilityHeartbeat } from './hooks/useVisibilityHeartbeat';
 import { useWorkoutInvites } from './hooks/useWorkoutInvites';
 import { getCurrentLocationCoords, isLocationError, requestLocationPermission } from './location';
-import type { FriendRequests, PartnerCandidate, SharedSession, WorkoutInvite } from './types';
+import { listGroupInvites } from './groupsApi';
+import type { FriendRequests, GroupInvite, PartnerCandidate, SharedSession, WorkoutInvite } from './types';
 
-const FRIEND_REQUESTS_POLL_MS = 20_000;
+const PENDING_POLL_MS = 20_000;
 const EMPTY_REQUESTS: FriendRequests = { received: [], sent: [] };
 
 type CommunityContextValue = {
@@ -28,8 +29,10 @@ type CommunityContextValue = {
   visibilityBusy: boolean;
   toggleVisibility: () => Promise<void>;
   friendRequests: FriendRequests;
-  friendRequestCount: number;
   reloadFriendRequests: () => Promise<void>;
+  groupInvites: GroupInvite[];
+  reloadGroupInvites: () => Promise<void>;
+  pendingCount: number;
   session: SharedSession | null;
   refreshSession: () => Promise<SharedSession | null>;
   leaveSession: () => Promise<void>;
@@ -56,6 +59,7 @@ export function CommunityProvider({
   const [visibilityBusy, setVisibilityBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [friendRequests, setFriendRequests] = useState<FriendRequests>(EMPTY_REQUESTS);
+  const [groupInvites, setGroupInvites] = useState<GroupInvite[]>([]);
   const [joinedPartner, setJoinedPartner] = useState<string | null>(null);
   const knownSessionRef = useRef<string | null>(null);
   const acceptedByMeRef = useRef<Set<string>>(new Set());
@@ -98,11 +102,23 @@ export function CommunityProvider({
     }
   }, []);
 
+  const reloadGroupInvites = useCallback(async () => {
+    try {
+      setGroupInvites(await listGroupInvites());
+    } catch {
+      return;
+    }
+  }, []);
+
   useEffect(() => {
-    void reloadFriendRequests();
-    const intervalId = setInterval(() => void reloadFriendRequests(), FRIEND_REQUESTS_POLL_MS);
+    const reload = () => {
+      void reloadFriendRequests();
+      void reloadGroupInvites();
+    };
+    reload();
+    const intervalId = setInterval(reload, PENDING_POLL_MS);
     return () => clearInterval(intervalId);
-  }, [reloadFriendRequests]);
+  }, [reloadFriendRequests, reloadGroupInvites]);
 
   useEffect(() => {
     if (!session) return;
@@ -195,8 +211,10 @@ export function CommunityProvider({
         visibilityBusy,
         toggleVisibility,
         friendRequests,
-        friendRequestCount: friendRequests.received.length,
         reloadFriendRequests,
+        groupInvites,
+        reloadGroupInvites,
+        pendingCount: friendRequests.received.length + groupInvites.length,
         session,
         refreshSession: refresh,
         leaveSession: leave,

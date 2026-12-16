@@ -149,51 +149,35 @@ export type UserSearchResult = UserCard & {
 };
 
 export type GroupRole = 'admin' | 'member';
-export type GroupListScope = 'mine' | 'discover';
-
-export type GroupUser = {
-  id: string;
-  username: string;
-  display_name: string | null;
-  avatar_url: string | null;
-};
 
 export type GroupMember = {
-  user: GroupUser;
+  user: UserCard;
   role: GroupRole;
   joined_at: string;
 };
 
-export type GroupListItem = {
+export type GroupSummary = {
   id: string;
   name: string;
-  description: string | null;
-  is_public: boolean;
   member_count: number;
-  is_member: boolean;
-  my_role: GroupRole | null;
-  invite_code: string | null;
-  created_at: string;
+  my_role: GroupRole;
 };
 
-export type GroupListResponse = {
-  items: GroupListItem[];
-  total: number;
-};
-
-export type GroupDetail = {
-  id: string;
-  name: string;
-  description: string | null;
-  is_public: boolean;
-  invite_code: string | null;
-  created_by: string | null;
+export type GroupDetail = GroupSummary & {
   created_at: string;
-  updated_at: string;
-  member_count: number;
-  my_role: GroupRole | null;
   members: GroupMember[];
 };
+
+export type GroupInvite = {
+  id: string;
+  group_id: string;
+  group_name: string;
+  member_count: number;
+  sender: UserCard;
+  created_at: string;
+};
+
+export type GroupCandidate = UserCard & { invited: boolean };
 
 export type GroupFeedExercise = {
   id: number;
@@ -206,12 +190,10 @@ export type GroupFeedExercise = {
 
 export type GroupFeedWorkout = {
   workout_id: string;
-  user: GroupUser;
+  user: UserCard;
   routine_name: string | null;
-  started_at: string;
   finished_at: string;
   duration_seconds: number;
-  exercise_count: number;
   completed_sets: number;
   total_volume_kg: number;
   exercises: GroupFeedExercise[];
@@ -224,29 +206,20 @@ export type GroupFeedResponse = {
 
 export type GroupRankingEntry = {
   rank: number;
-  user: GroupUser;
-  role: GroupRole;
+  user: UserCard;
   workouts_count: number;
   total_volume_kg: number;
   total_duration_seconds: number;
 };
 
 export type GroupWeeklyRanking = {
-  group_id: string;
   week_start: string;
   week_end: string;
+  has_previous: boolean;
   items: GroupRankingEntry[];
 };
 
 export type GroupCreatePayload = {
   name: string;
-  description?: string | null;
-  is_public: boolean;
+  friend_ids: string[];
 };
-
-export type GroupUpdatePayload = {
-  name?: string;
-  description?: string | null;
-  is_public?: boolean;
-};
-

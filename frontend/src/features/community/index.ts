@@ -6,13 +6,9 @@ export { VisibilityToggle } from './components/VisibilityToggle';
 export { AddFriendsScreen } from './screens/AddFriendsScreen';
 export { CommunityScreen } from './screens/CommunityScreen';
 export { GroupDetailScreen } from './screens/GroupDetailScreen';
-export { GroupsExploreScreen } from './screens/GroupsExploreScreen';
+export { GroupEditorScreen } from './screens/GroupEditorScreen';
 export type {
   Friend,
-  GroupDetail,
-  GroupFeedWorkout,
-  GroupListItem,
-  GroupWeeklyRanking,
   MuscleGroupRef,
   NearbyUser,
   PartnerCandidate,

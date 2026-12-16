@@ -2,13 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -19,7 +18,6 @@ import { useAuth } from '@/core/auth';
 import {
   ActionSheet,
   type ActionSheetOption,
-  Badge,
   Button,
   ConfirmDialog,
   ErrorState,
@@ -43,17 +41,16 @@ import {
 import type { RootStackParamList } from '@/core/navigation/types';
 import { font, useTheme } from '@/core/theme';
 
+import { GroupInviteSheet } from '../components/GroupInviteSheet';
+import { LoadError } from '../components/LoadError';
 import { PillButton } from '../components/PersonRow';
 import {
   deleteGroup,
   getGroupDetail,
   getGroupFeed,
   getGroupWeeklyRanking,
-  joinPublicGroup,
   leaveGroup,
-  regenerateInviteCode,
   removeGroupMember,
-  updateGroup,
 } from '../groupsApi';
 import type {
   GroupDetail,
@@ -88,133 +85,97 @@ export function GroupDetailScreen(): React.JSX.Element {
   const [feedItems, setFeedItems] = useState<GroupFeedWorkout[]>([]);
   const [feedTotal, setFeedTotal] = useState(0);
   const [ranking, setRanking] = useState<GroupWeeklyRanking | null>(null);
+  const [rankingFailed, setRankingFailed] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
 
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [joining, setJoining] = useState(false);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [leaveConfirm, setLeaveConfirm] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [kickTarget, setKickTarget] = useState<GroupMember | null>(null);
+  const feedRequest = useRef(0);
+  const rankingRequest = useRef(0);
 
-  const loadAll = useCallback(
-    async (targetWeekOffset: number) => {
-      try {
-        const detail = await getGroupDetail(params.groupId);
-        setGroup(detail);
-        setError(null);
+  const loadGroup = useCallback(async () => {
+    const request = ++feedRequest.current;
+    try {
+      const [detail, feed] = await Promise.all([
+        getGroupDetail(params.groupId),
+        getGroupFeed(params.groupId, FEED_PAGE_SIZE, 0),
+      ]);
+      if (request !== feedRequest.current) return;
+      setGroup(detail);
+      setFeedItems(feed.items);
+      setFeedTotal(feed.total);
+      setError(null);
+    } catch (err) {
+      if (request !== feedRequest.current) return;
+      if (isApiError(err) && err.status === 404) setGroup(null);
+      setError(isApiError(err) ? err.message : 'No se pudo cargar el grupo');
+    }
+  }, [params.groupId]);
 
-        if (detail.my_role !== null) {
-          const [feedRes, rankRes] = await Promise.all([
-            getGroupFeed(params.groupId, FEED_PAGE_SIZE, 0),
-            getGroupWeeklyRanking(params.groupId, targetWeekOffset),
-          ]);
-          setFeedItems(feedRes.items);
-          setFeedTotal(feedRes.total);
-          setRanking(rankRes);
-        } else {
-          setFeedItems([]);
-          setFeedTotal(0);
-          setRanking(null);
-        }
-      } catch (err) {
-        setError(isApiError(err) ? err.message : 'No se pudo cargar el grupo');
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [params.groupId],
-  );
+  const loadRanking = useCallback(async () => {
+    const request = ++rankingRequest.current;
+    setRankingFailed(false);
+    try {
+      const next = await getGroupWeeklyRanking(params.groupId, weekOffset);
+      if (request === rankingRequest.current) setRanking(next);
+    } catch {
+      if (request === rankingRequest.current) setRankingFailed(true);
+    }
+  }, [params.groupId, weekOffset]);
+
+  const loadRankingRef = useRef(loadRanking);
+  loadRankingRef.current = loadRanking;
 
   useFocusEffect(
     useCallback(() => {
-      void loadAll(weekOffset);
-    }, [loadAll, weekOffset]),
+      void loadGroup();
+      void loadRankingRef.current();
+    }, [loadGroup]),
   );
 
-  const handleRefresh = () => {
+  const changeWeek = (next: number) => {
+    setRanking(null);
+    setWeekOffset(next);
+  };
+
+  const shownWeek = useRef(weekOffset);
+  useEffect(() => {
+    if (shownWeek.current === weekOffset) return;
+    shownWeek.current = weekOffset;
+    void loadRanking();
+  }, [loadRanking, weekOffset]);
+
+  const reload = () => Promise.all([loadGroup(), loadRanking()]);
+
+  const handleRefresh = async () => {
     setRefreshing(true);
-    void loadAll(weekOffset);
+    await reload();
+    setRefreshing(false);
   };
 
   const handleLoadMoreFeed = async () => {
     if (loadingMore || feedItems.length >= feedTotal) return;
     setLoadingMore(true);
+    const request = feedRequest.current;
     try {
       const next = await getGroupFeed(params.groupId, FEED_PAGE_SIZE, feedItems.length);
-      setFeedItems((prev) => [...prev, ...next.items]);
+      if (request !== feedRequest.current) return;
+      setFeedItems((prev) => {
+        const known = new Set(prev.map((item) => item.workout_id));
+        return [...prev, ...next.items.filter((item) => !known.has(item.workout_id))];
+      });
       setFeedTotal(next.total);
     } catch {
       showToast({ message: 'No se pudieron cargar más entrenos', type: 'error' });
     } finally {
       setLoadingMore(false);
-    }
-  };
-
-  const handleWeekChange = async (nextOffset: number) => {
-    if (nextOffset > 0 || nextOffset < -52) return;
-    setWeekOffset(nextOffset);
-    try {
-      const rankRes = await getGroupWeeklyRanking(params.groupId, nextOffset);
-      setRanking(rankRes);
-    } catch {
-      showToast({ message: 'No se pudo cargar el ranking', type: 'error' });
-    }
-  };
-
-  const handleJoin = async () => {
-    setJoining(true);
-    try {
-      await joinPublicGroup(params.groupId);
-      showToast({ message: 'Te has unido al grupo', type: 'success' });
-      await loadAll(weekOffset);
-    } catch (err) {
-      showToast({
-        message: isApiError(err) ? err.message : 'No se pudo unir al grupo',
-        type: 'error',
-      });
-    } finally {
-      setJoining(false);
-    }
-  };
-
-  const handleShareCode = async () => {
-    if (!group?.invite_code) return;
-    try {
-      await Share.share({
-        message: `Únete a mi grupo "${group.name}" en Lift con el código: ${group.invite_code}`,
-      });
-    } catch {
-      // User dismissed share sheet
-    }
-  };
-
-  const handleRegenerateCode = async () => {
-    try {
-      const updated = await regenerateInviteCode(params.groupId);
-      setGroup(updated);
-      showToast({ message: 'Código de invitación actualizado', type: 'success' });
-    } catch {
-      showToast({ message: 'No se pudo regenerar el código', type: 'error' });
-    }
-  };
-
-  const handleToggleVisibility = async () => {
-    if (!group) return;
-    try {
-      const updated = await updateGroup(params.groupId, { is_public: !group.is_public });
-      setGroup(updated);
-      showToast({
-        message: updated.is_public ? 'Grupo cambiado a público' : 'Grupo cambiado a privado',
-        type: 'success',
-      });
-    } catch {
-      showToast({ message: 'No se pudo actualizar el grupo', type: 'error' });
     }
   };
 
@@ -245,49 +206,31 @@ export function GroupDetailScreen(): React.JSX.Element {
     const target = kickTarget;
     setKickTarget(null);
     try {
-      await removeGroupMember(params.groupId, target.user.id);
-      showToast({ message: `@${target.user.username} eliminado del grupo`, type: 'info' });
-      await loadAll(weekOffset);
+      await removeGroupMember(params.groupId, target.user.user_id);
+      showToast({ message: `@${target.user.username} ya no está en el grupo`, type: 'info' });
+      await reload();
     } catch {
-      showToast({ message: 'No se pudo eliminar al miembro', type: 'error' });
+      showToast({ message: 'No se pudo expulsar', type: 'error' });
     }
   };
 
-  const isMember = group?.my_role !== null;
   const isAdmin = group?.my_role === 'admin';
 
   const menuOptions: ActionSheetOption[] = group
     ? [
-        ...(group.invite_code
-          ? [
-              {
-                label: 'Compartir código de invitación',
-                icon: 'share-outline' as const,
-                tone: 'primary' as const,
-                onPress: () => {
-                  setMenuOpen(false);
-                  void handleShareCode();
-                },
-              },
-            ]
-          : []),
+        {
+          label: 'Invitar amigos',
+          icon: 'person-add-outline',
+          tone: 'primary',
+          onPress: () => setInviteOpen(true),
+        },
         ...(isAdmin
           ? [
               {
-                label: 'Regenerar código de invitación',
-                icon: 'refresh-outline' as const,
-                onPress: () => {
-                  setMenuOpen(false);
-                  void handleRegenerateCode();
-                },
-              },
-              {
-                label: group.is_public ? 'Hacer grupo privado' : 'Hacer grupo público',
-                icon: group.is_public ? ('lock-closed-outline' as const) : ('globe-outline' as const),
-                onPress: () => {
-                  setMenuOpen(false);
-                  void handleToggleVisibility();
-                },
+                label: 'Cambiar nombre',
+                icon: 'create-outline' as const,
+                onPress: () =>
+                  navigation.navigate('GroupEditor', { groupId: group.id, name: group.name }),
               },
             ]
           : []),
@@ -295,10 +238,7 @@ export function GroupDetailScreen(): React.JSX.Element {
           label: 'Salir del grupo',
           icon: 'exit-outline',
           tone: 'danger',
-          onPress: () => {
-            setMenuOpen(false);
-            setLeaveConfirm(true);
-          },
+          onPress: () => setLeaveConfirm(true),
         },
         ...(isAdmin
           ? [
@@ -306,17 +246,14 @@ export function GroupDetailScreen(): React.JSX.Element {
                 label: 'Eliminar grupo',
                 icon: 'trash-outline' as const,
                 tone: 'danger' as const,
-                onPress: () => {
-                  setMenuOpen(false);
-                  setDeleteConfirm(true);
-                },
+                onPress: () => setDeleteConfirm(true),
               },
             ]
           : []),
       ]
     : [];
 
-  if (loading && !group) {
+  if (!group && !error) {
     return (
       <Screen>
         <NavBar onBack={() => navigation.goBack()} />
@@ -325,13 +262,13 @@ export function GroupDetailScreen(): React.JSX.Element {
     );
   }
 
-  if (error || !group) {
+  if (!group) {
     return (
       <Screen>
         <NavBar onBack={() => navigation.goBack()} />
         <ErrorState
           message={error ?? 'Grupo no encontrado'}
-          onRetry={() => void loadAll(weekOffset)}
+          onRetry={() => void reload()}
         />
       </Screen>
     );
@@ -343,13 +280,11 @@ export function GroupDetailScreen(): React.JSX.Element {
         title={group.name}
         onBack={() => navigation.goBack()}
         right={
-          isMember ? (
-            <IconButton
-              icon="ellipsis-horizontal"
-              accessibilityLabel="Opciones del grupo"
-              onPress={() => setMenuOpen(true)}
-            />
-          ) : null
+          <IconButton
+            icon="ellipsis-horizontal"
+            accessibilityLabel="Opciones del grupo"
+            onPress={() => setMenuOpen(true)}
+          />
         }
       />
 
@@ -358,112 +293,53 @@ export function GroupDetailScreen(): React.JSX.Element {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={handleRefresh}
+            onRefresh={() => void handleRefresh()}
             tintColor={colors.textMuted}
           />
         }
       >
-        <View style={[styles.headerCard, { backgroundColor: colors.surface }]}>
-          <View style={styles.headerTop}>
-            <View style={[styles.badgeRow, { backgroundColor: colors.surfaceVariant }]}>
-              <Ionicons
-                name={group.is_public ? 'globe-outline' : 'lock-closed-outline'}
-                size={13}
-                color={colors.textSecondary}
-              />
-              <Text style={[styles.badgeText, { color: colors.textSecondary }]}>
-                {group.is_public ? 'Público' : 'Privado'}
-              </Text>
-            </View>
-            <Text style={[styles.memberCount, { color: colors.textSecondary }]}>
-              {pluralize(group.member_count, 'miembro', 'miembros')}
-            </Text>
-          </View>
+        <SegmentedControl
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'feed', label: 'Entrenos' },
+            { value: 'ranking', label: 'Ranking' },
+            { value: 'members', label: `Miembros · ${group.member_count}` },
+          ]}
+          style={styles.tabs}
+        />
 
-          {group.description ? (
-            <Text style={[styles.description, { color: colors.textSecondary }]}>
-              {group.description}
-            </Text>
-          ) : null}
-
-          {group.invite_code ? (
-            <Pressable
-              onPress={() => void handleShareCode()}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.inviteBox,
-                {
-                  backgroundColor: colors.surfaceVariant,
-                  opacity: pressed ? 0.8 : 1,
-                },
-              ]}
-            >
-              <View>
-                <Text style={[styles.inviteLabel, { color: colors.textMuted }]}>
-                  Código de invitación
-                </Text>
-                <Text style={[styles.inviteCode, { color: colors.text }]}>{group.invite_code}</Text>
-              </View>
-              <View style={[styles.sharePill, { backgroundColor: colors.primarySoft }]}>
-                <Ionicons name="share-outline" size={16} color={colors.primaryStrong} />
-                <Text style={[styles.shareText, { color: colors.primaryStrong }]}>Invitar</Text>
-              </View>
-            </Pressable>
-          ) : (
-            <Button
-              title="Unirme al grupo"
-              size="md"
-              loading={joining}
-              onPress={() => void handleJoin()}
-              style={styles.joinBtn}
-            />
-          )}
-        </View>
-
-        {isMember ? (
-          <>
-            <SegmentedControl
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'feed', label: 'Actividad' },
-                { value: 'ranking', label: 'Ranking' },
-                { value: 'members', label: 'Miembros' },
-              ]}
-              style={styles.tabs}
-            />
-
-            {tab === 'feed' ? (
-              <FeedTab
-                items={feedItems}
-                total={feedTotal}
-                loadingMore={loadingMore}
-                onLoadMore={() => void handleLoadMoreFeed()}
-              />
-            ) : tab === 'ranking' ? (
-              <RankingTab
-                ranking={ranking}
-                weekOffset={weekOffset}
-                onChangeWeek={(next) => void handleWeekChange(next)}
-              />
-            ) : (
-              <MembersTab
-                members={group.members}
-                isAdmin={isAdmin}
-                currentUserId={currentUser?.id}
-                onKick={setKickTarget}
-              />
-            )}
-          </>
+        {tab === 'feed' ? (
+          <FeedTab
+            items={feedItems}
+            total={feedTotal}
+            loadingMore={loadingMore}
+            onLoadMore={() => void handleLoadMoreFeed()}
+          />
+        ) : tab === 'ranking' ? (
+          <RankingTab
+            ranking={ranking}
+            failed={rankingFailed}
+            onRetry={() => void loadRanking()}
+            weekOffset={weekOffset}
+            onChangeWeek={changeWeek}
+          />
         ) : (
           <MembersTab
             members={group.members}
-            isAdmin={false}
+            isAdmin={isAdmin}
             currentUserId={currentUser?.id}
             onKick={setKickTarget}
+            onInvite={() => setInviteOpen(true)}
           />
         )}
       </ScrollView>
+
+      <GroupInviteSheet
+        groupId={group.id}
+        visible={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+      />
 
       <ActionSheet
         visible={menuOpen}
@@ -477,8 +353,8 @@ export function GroupDetailScreen(): React.JSX.Element {
         title="Salir del grupo"
         message={
           group.member_count <= 1
-            ? 'Eres el último miembro. Si sales, el grupo se eliminará.'
-            : `Dejarás de ver la actividad y el ranking de "${group.name}".`
+            ? 'No queda nadie más, así que el grupo se eliminará.'
+            : 'Para volver necesitarás otra invitación.'
         }
         confirmText="Salir"
         cancelText="Cancelar"
@@ -531,12 +407,7 @@ function FeedTab({
     return (
       <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
         <Ionicons name="barbell-outline" size={28} color={colors.textMuted} />
-        <Text style={[styles.emptyTitle, { color: colors.text }]}>
-          Sin entrenamientos finalizados aún
-        </Text>
-        <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
-          Cuando alguien del grupo termine un entrenamiento aparecerá aquí con sus ejercicios.
-        </Text>
+        <Text style={[styles.emptyTitle, { color: colors.text }]}>Aún no hay entrenos</Text>
       </View>
     );
   }
@@ -561,11 +432,10 @@ function FeedTab({
                   {formatRelativeDays(finishedDate)} · {formatTime(finishedDate)}
                 </Text>
               </View>
-              <Badge label="Finalizado" />
             </View>
 
             <Text style={[styles.routineTitle, { color: colors.text }]}>
-              {item.routine_name || 'Entrenamiento libre'}
+              {item.routine_name || 'Entreno libre'}
             </Text>
 
             <View style={styles.statsRow}>
@@ -579,8 +449,8 @@ function FeedTab({
 
             {item.exercises.length > 0 ? (
               <View style={[styles.exercisesBox, { borderTopColor: colors.border }]}>
-                {item.exercises.map((ex) => (
-                  <View key={`${item.workout_id}-${ex.id}`} style={styles.exerciseRow}>
+                {item.exercises.map((ex, index) => (
+                  <View key={index} style={styles.exerciseRow}>
                     <View style={styles.exerciseMain}>
                       <Text style={[styles.exerciseName, { color: colors.text }]} numberOfLines={1}>
                         {ex.name}
@@ -632,14 +502,26 @@ function StatChip({
 
 function RankingTab({
   ranking,
+  failed,
+  onRetry,
   weekOffset,
   onChangeWeek,
 }: {
   ranking: GroupWeeklyRanking | null;
+  failed: boolean;
+  onRetry: () => void;
   weekOffset: number;
   onChangeWeek: (nextOffset: number) => void;
 }): React.JSX.Element {
   const { colors } = useTheme();
+
+  if (failed) {
+    return (
+      <View style={[styles.listCard, { backgroundColor: colors.surface }]}>
+        <LoadError onRetry={onRetry} />
+      </View>
+    );
+  }
 
   if (!ranking) {
     return <ActivityIndicator color={colors.textMuted} style={styles.loader} />;
@@ -652,14 +534,14 @@ function RankingTab({
           icon="chevron-back"
           accessibilityLabel="Semana anterior"
           size={36}
-          onPress={() => onChangeWeek(weekOffset - 1)}
+          color={ranking.has_previous ? colors.text : colors.textFaint}
+          onPress={() => {
+            if (ranking.has_previous) onChangeWeek(weekOffset - 1);
+          }}
         />
         <View style={styles.weekCenter}>
           <Text style={[styles.weekTitle, { color: colors.text }]}>
             {formatWeekRange(ranking.week_start, ranking.week_end, weekOffset)}
-          </Text>
-          <Text style={[styles.weekDates, { color: colors.textMuted }]}>
-            {ranking.week_start} al {ranking.week_end}
           </Text>
         </View>
         <IconButton
@@ -678,7 +560,7 @@ function RankingTab({
           const isLeader = entry.rank === 1 && entry.workouts_count > 0;
           return (
             <View
-              key={entry.user.id}
+              key={entry.user.user_id}
               style={[
                 styles.rankRow,
                 {
@@ -745,21 +627,24 @@ function MembersTab({
   isAdmin,
   currentUserId,
   onKick,
+  onInvite,
 }: {
   members: GroupMember[];
   isAdmin: boolean;
   currentUserId: string | undefined;
   onKick: (member: GroupMember) => void;
+  onInvite: () => void;
 }): React.JSX.Element {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const accent = isDark ? colors.primary : colors.primaryStrong;
 
   return (
     <View style={[styles.listCard, { backgroundColor: colors.surface }]}>
       {members.map((member, index) => {
-        const isSelf = member.user.id === currentUserId;
+        const isSelf = member.user.user_id === currentUserId;
         return (
           <View
-            key={member.user.id}
+            key={member.user.user_id}
             style={[
               styles.memberRow,
               {
@@ -788,80 +673,38 @@ function MembersTab({
           </View>
         );
       })}
+      <Pressable
+        onPress={onInvite}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.memberRow,
+          {
+            borderTopColor: colors.border,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            opacity: pressed ? 0.7 : 1,
+          },
+        ]}
+      >
+        <View style={[styles.inviteIcon, { backgroundColor: colors.primarySoft }]}>
+          <Ionicons name="person-add" size={18} color={accent} />
+        </View>
+        <Text style={[styles.memberName, { color: accent }]}>Invitar amigos</Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  inviteIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   content: {
     paddingHorizontal: 20,
     paddingBottom: 40,
-  },
-  headerCard: {
-    borderRadius: 18,
-    padding: 16,
-    gap: 12,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  badgeText: {
-    ...font('600'),
-    fontSize: 12,
-  },
-  memberCount: {
-    ...font('500'),
-    fontSize: 13,
-  },
-  description: {
-    ...font('400'),
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  inviteBox: {
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  inviteLabel: {
-    ...font('500'),
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  inviteCode: {
-    ...font('700'),
-    fontSize: 18,
-    letterSpacing: 1.5,
-    marginTop: 2,
-  },
-  sharePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  shareText: {
-    ...font('600'),
-    fontSize: 13,
-  },
-  joinBtn: {
-    marginTop: 4,
   },
   tabs: {
     marginTop: 16,
@@ -877,12 +720,6 @@ const styles = StyleSheet.create({
     ...font('600'),
     fontSize: 16,
     textAlign: 'center',
-  },
-  emptyBody: {
-    ...font('400'),
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
   },
   feedList: {
     gap: 12,
@@ -976,11 +813,6 @@ const styles = StyleSheet.create({
   weekTitle: {
     ...font('600'),
     fontSize: 15,
-  },
-  weekDates: {
-    ...font('400'),
-    fontSize: 12,
-    marginTop: 2,
   },
   listCard: {
     borderRadius: 18,

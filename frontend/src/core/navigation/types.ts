@@ -25,7 +25,7 @@ export type RootStackParamList = {
   Progress: undefined;
   ExerciseProgress: { exerciseId: number; exerciseName?: string };
   AddFriends: undefined;
-  GroupsExplore: undefined;
+  GroupEditor: { groupId: string; name: string } | undefined;
   GroupDetail: { groupId: string };
   EditProfile: undefined;
   ChangePassword: undefined;
