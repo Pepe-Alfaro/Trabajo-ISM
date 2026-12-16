@@ -1,10 +1,16 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import * as SecureStore from 'expo-secure-store';
 
 import { apiClient } from '@/core/api';
 import { apiError, fakeApi } from '@/testing/fakeApi';
 
 import { AuthProvider, useAuth } from '..';
-import { clearStoredTokens, getStoredTokens, saveStoredTokens } from '../tokenStorage';
+import {
+  clearStoredSession,
+  getStoredTokens,
+  saveStoredTokens,
+  saveStoredUser,
+} from '../tokenStorage';
 
 const user = { id: 'u1', username: 'jorge_m', email: 'jorge@uco.es', display_name: null };
 const session = { access_token: 'a1', refresh_token: 'r1', token_type: 'bearer', user };
@@ -14,7 +20,7 @@ async function renderAuth() {
   return renderHook(() => useAuth(), { wrapper: AuthProvider });
 }
 
-beforeEach(() => clearStoredTokens());
+beforeEach(() => clearStoredSession());
 
 it('arranca como anónimo si no hay sesión guardada', async () => {
   const api = fakeApi();
@@ -41,13 +47,47 @@ it('cierra la sesión si el servidor rechaza el token guardado', async () => {
   await expect(getStoredTokens()).resolves.toEqual({ accessToken: null, refreshToken: null });
 });
 
-it.failing('conserva los tokens si al abrir la app no hay conexión', async () => {
+it.each<[string, 'offline' | ReturnType<typeof apiError>]>([
+  ['no hay conexión', 'offline'],
+  ['el servidor falla', apiError(503, 'UNAVAILABLE')],
+])('mantiene la sesión al abrir la app si %s', async (_, reply) => {
   await saveStoredTokens('a1', 'r1');
-  const api = fakeApi({ 'POST /auth/refresh': 'offline' });
+  await saveStoredUser(user);
+  fakeApi({ 'POST /auth/refresh': reply });
   const { result } = await renderAuth();
-  await waitFor(() => expect(api.requests).toHaveLength(1));
-  await waitFor(() => expect(result.current.status).not.toBe('loading'));
+  await waitFor(() => expect(result.current.status).toBe('authenticated'));
+  expect(result.current.user).toEqual(user);
+  await expect(getStoredTokens()).resolves.toEqual({ accessToken: 'a1', refreshToken: 'r1' });
+});
+
+it('no cierra la sesión si se pierde la conexión al renovar el token a mitad de uso', async () => {
+  const api = fakeApi({
+    'POST /auth/login': { body: session },
+    'GET /routines': apiError(401, 'INVALID_TOKEN'),
+    'POST /auth/refresh': 'offline',
+  });
+  const { result } = await renderAuth();
+  await waitFor(() => expect(result.current.status).toBe('anonymous'));
+  await act(async () => {
+    await result.current.login({ identifier: 'jorge_m', password: 'Sentadilla123' });
+  });
+  await act(async () => {
+    await expect(apiClient.get('/routines')).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+  });
+  expect(api.sent('POST /auth/refresh')).toHaveLength(1);
+  expect(result.current.status).toBe('authenticated');
   expect((await getStoredTokens()).refreshToken).toBe('r1');
+});
+
+it('guarda la sesión en el almacenamiento seguro del móvil', async () => {
+  fakeApi({ 'POST /auth/login': { body: session } });
+  const { result } = await renderAuth();
+  await waitFor(() => expect(result.current.status).toBe('anonymous'));
+  await act(async () => {
+    await result.current.login({ identifier: 'jorge_m', password: 'Sentadilla123' });
+  });
+  await expect(SecureStore.getItemAsync('gymtracker.refresh_token')).resolves.toBe('r1');
+  expect(JSON.parse((await SecureStore.getItemAsync('gymtracker.user')) ?? '')).toEqual(user);
 });
 
 it('inicia sesión con el formulario que espera el backend y usa el token', async () => {

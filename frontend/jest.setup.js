@@ -27,3 +27,11 @@ jest.mock('expo-notifications', () => ({
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: Object.assign(() => null, { glyphMap: {} }),
 }));
+jest.mock('expo-secure-store', () => {
+  const items = new Map();
+  return {
+    getItemAsync: async (key) => items.get(key) ?? null,
+    setItemAsync: async (key, value) => void items.set(key, value),
+    deleteItemAsync: async (key) => void items.delete(key),
+  };
+});

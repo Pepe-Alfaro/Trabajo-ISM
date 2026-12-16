@@ -1,75 +1,29 @@
-type SecureStoreModule = {
-  getItemAsync: (key: string) => Promise<string | null>;
-  setItemAsync: (key: string, value: string) => Promise<void>;
-  deleteItemAsync: (key: string) => Promise<void>;
-};
+import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store';
 
-const SECURE_STORE_PKG = 'expo-secure-store';
+import type { AuthUser } from './AuthContext';
+
 const ACCESS_TOKEN_KEY = 'gymtracker.access_token';
 const REFRESH_TOKEN_KEY = 'gymtracker.refresh_token';
+const USER_KEY = 'gymtracker.user';
 
 const memoryStore = new Map<string, string>();
-let cachedModule: SecureStoreModule | null | undefined;
-
-async function getSecureStore(): Promise<SecureStoreModule | null> {
-  if (cachedModule !== undefined) {
-    return cachedModule;
-  }
-  try {
-    const loaded = (await import(SECURE_STORE_PKG)) as Partial<SecureStoreModule>;
-    if (
-      typeof loaded.getItemAsync === 'function' &&
-      typeof loaded.setItemAsync === 'function' &&
-      typeof loaded.deleteItemAsync === 'function'
-    ) {
-      cachedModule = {
-        getItemAsync: loaded.getItemAsync,
-        setItemAsync: loaded.setItemAsync,
-        deleteItemAsync: loaded.deleteItemAsync,
-      };
-      return cachedModule;
-    }
-  } catch {
-    // expo-secure-store aún no instalado o plataforma sin soporte nativo
-  }
-  cachedModule = null;
-  return null;
-}
 
 async function readItem(key: string): Promise<string | null> {
-  const store = await getSecureStore();
-  if (store) {
-    try {
-      return await store.getItemAsync(key);
-    } catch {
-      return memoryStore.get(key) ?? null;
-    }
+  try {
+    return await getItemAsync(key);
+  } catch {
+    return memoryStore.get(key) ?? null;
   }
-  return memoryStore.get(key) ?? null;
 }
 
 async function writeItem(key: string, value: string): Promise<void> {
   memoryStore.set(key, value);
-  const store = await getSecureStore();
-  if (store) {
-    try {
-      await store.setItemAsync(key, value);
-    } catch {
-      // Mantiene copia en memoria si falla en entornos web/test
-    }
-  }
+  await setItemAsync(key, value).catch(() => undefined);
 }
 
 async function removeItem(key: string): Promise<void> {
   memoryStore.delete(key);
-  const store = await getSecureStore();
-  if (store) {
-    try {
-      await store.deleteItemAsync(key);
-    } catch {
-      // Ignora fallo si la clave no existe
-    }
-  }
+  await deleteItemAsync(key).catch(() => undefined);
 }
 
 export async function getStoredTokens(): Promise<{
@@ -93,9 +47,24 @@ export async function saveStoredTokens(
   ]);
 }
 
-export async function clearStoredTokens(): Promise<void> {
+export async function getStoredUser(): Promise<AuthUser | null> {
+  const raw = await readItem(USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as AuthUser;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveStoredUser(user: AuthUser): Promise<void> {
+  await writeItem(USER_KEY, JSON.stringify(user));
+}
+
+export async function clearStoredSession(): Promise<void> {
   await Promise.all([
     removeItem(ACCESS_TOKEN_KEY),
     removeItem(REFRESH_TOKEN_KEY),
+    removeItem(USER_KEY),
   ]);
 }
