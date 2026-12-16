@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Path, Query, status
 
 from app.core.deps import CurrentUser, DbSession
 from app.models.groups import (
@@ -123,7 +123,10 @@ def mark_messages_read(
     "/{group_id}/messages/{message_id}", status_code=status.HTTP_204_NO_CONTENT
 )
 def delete_message(
-    group_id: UUID, message_id: int, db: DbSession, user: CurrentUser
+    group_id: UUID,
+    message_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
+    db: DbSession,
+    user: CurrentUser,
 ) -> None:
     group_chat_service.delete_message(db, user.id, group_id, message_id)
 

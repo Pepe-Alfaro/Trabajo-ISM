@@ -41,6 +41,7 @@ def list_messages(
     return GroupMessagesOut(
         items=[_message_out(message, user) for message, user in rows[:limit]],
         has_more=len(rows) > limit,
+        last_read_id=membership.last_read_id,
     )
 
 

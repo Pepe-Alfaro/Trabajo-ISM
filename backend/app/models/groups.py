@@ -70,6 +70,7 @@ class GroupMessageOut(BaseModel):
 class GroupMessagesOut(BaseModel):
     items: list[GroupMessageOut]
     has_more: bool
+    last_read_id: int
 
 
 class GroupReadIn(BaseModel):

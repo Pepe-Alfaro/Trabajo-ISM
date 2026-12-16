@@ -116,6 +116,7 @@ def test_unread_count(group):
 
     read(first)
     assert summary(bob)[0] == 1
+    assert bob.get(f"{URL}/{group_id}/messages").json()["last_read_id"] == first
     read(last + 1000)
     read(first)
     assert summary(bob)[0] == 0
